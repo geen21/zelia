@@ -37,22 +37,28 @@ async function getTransporter() {
   return transporter
 }
 
-export async function sendMail({ to, subject, html }) {
+export async function sendMail({ to, subject, html, replyTo }) {
   const smtpTransporter = await getTransporter()
   const fromAddress = process.env.EMAIL_FROM || 'Zélia <no-reply@zelia.io>'
-  await smtpTransporter.sendMail({ from: fromAddress, to, subject, html })
+  await smtpTransporter.sendMail({
+    from: fromAddress,
+    to,
+    subject,
+    html,
+    ...(replyTo ? { replyTo } : {})
+  })
 }
 
 // Best-effort send: never throws, so callers can fire-and-forget without
 // risking the parent request (e.g. a lead creation) failing because of an
 // email/SMTP issue.
-export async function sendMailSafe({ to, subject, html }) {
+export async function sendMailSafe({ to, subject, html, replyTo }) {
   if (!isMailerConfigured()) {
     console.warn('Mailer: skipped sending email, SMTP not configured:', subject)
     return false
   }
   try {
-    await sendMail({ to, subject, html })
+    await sendMail({ to, subject, html, replyTo })
     return true
   } catch (error) {
     console.warn('Mailer: failed to send email:', error.message)

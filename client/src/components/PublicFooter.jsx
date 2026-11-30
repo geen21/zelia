@@ -16,6 +16,7 @@ export default function PublicFooter() {
             <Link to="/formations">Formations</Link>
             <Link to="/blog">Le blog</Link>
             <Link to="/parents">Espace parents</Link>
+            <Link to="/equipe">L'équipe</Link>
           </div>
           <div className="public-footer__column">
             <h2>Établissements</h2>

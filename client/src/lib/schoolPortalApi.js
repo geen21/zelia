@@ -15,7 +15,7 @@ const schoolPortalApiClient = axios.create({
 
 schoolPortalApiClient.interceptors.request.use(
   async (config) => {
-    if (['/school-portal/schools/search', '/school-portal/register', '/school-portal/invitations/redeem'].includes(config.url)) return config
+    if (['/school-portal/schools/search', '/school-portal/register', '/school-portal/demo', '/school-portal/invitations/redeem'].includes(config.url)) return config
     const { data, error } = await schoolPortalSupabase.auth.getSession()
     if (error) throw error
     const token = data?.session?.access_token
@@ -31,6 +31,7 @@ schoolPortalApiClient.interceptors.request.use(
 export const schoolPortalAPI = {
   searchSchools: (q) => schoolPortalApiClient.get('/school-portal/schools/search', { params: { q } }),
   register: (payload) => schoolPortalApiClient.post('/school-portal/register', payload),
+  requestDemo: (payload) => schoolPortalApiClient.post('/school-portal/demo', payload),
   getMe: () => schoolPortalApiClient.get('/school-portal/me'),
   updateMe: (payload) => schoolPortalApiClient.put('/school-portal/me', payload),
   getLeads: (params = {}) => schoolPortalApiClient.get('/school-portal/leads', { params }),

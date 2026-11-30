@@ -11,6 +11,25 @@ const schoolFields = ['name','email','contact_first_name','contact_last_name']
 const customFields = ['company_id','title','description','diploma_level','city','domain','image_url','link','contact_email','is_published']
 const partnerFields = ['school_name','formation_name','city','department','domain','diploma_level','description','link','contact_email','is_active','show_in_results','highlight_in_results','results_priority']
 
+function csvSafeCell(value) {
+  let text = value === null || value === undefined ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  if (/[",\r\n;]/.test(text)) return `"${text.replace(/"/g, '""')}"`
+  return text
+}
+
+function parseStatsFilters(query = {}) {
+  const activity = query.activity || 'all'
+  if (!['all', 'active', 'inactive'].includes(activity)) throw invalid('Filtre d’activité invalide.')
+  const rawDepartment = String(query.department || '').trim()
+  let department = ''
+  if (rawDepartment) {
+    department = getDepartmentCode(rawDepartment)
+    if (!department) throw invalid('Département invalide.')
+  }
+  return { department, activity }
+}
+
 function validatePartnerPatch(body, required = []) {
   const patch = validatePatch(body, partnerFields, required)
   if (Object.hasOwn(patch, 'city') && !Object.hasOwn(patch, 'department')) throw invalid('Renseigne le département du campus avec sa ville.')
@@ -38,15 +57,17 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
       const code = error.code || ''
       const missingCampusMigration = code === 'BACKOFFICE_PARTNER_CAMPUSES_MIGRATION_REQUIRED'
       const missingPartnerMigration = code === 'BACKOFFICE_PARTNER_RESULTS_MIGRATION_REQUIRED'
+      const missingUserStatsMigration = code === 'BACKOFFICE_USER_STATS_MIGRATION_REQUIRED'
       const missingDepartmentMigration = code === 'PARTNER_DEPARTMENTS_MIGRATION_REQUIRED' || (['42703','PGRST204'].includes(code) && String(error.message).includes('department'))
       const missingAutoSpaces = ['42703','PGRST204'].includes(code) && String(error.message).includes('portal_company_id')
-      const missingMigration = missingCampusMigration || missingPartnerMigration || missingDepartmentMigration || missingAutoSpaces || ['42P01','42703','42883','PGRST202','PGRST205'].includes(code)
+      const missingMigration = missingCampusMigration || missingPartnerMigration || missingUserStatsMigration || missingDepartmentMigration || missingAutoSpaces || ['42P01','42703','42883','PGRST202','PGRST205'].includes(code)
       const status = error.status || (missingMigration ? 503 : ['P0002','PGRST116'].includes(code) ? 404
         : code === '42501' ? 403 : ['23505','40001'].includes(code) ? 409
           : ['22023','22P02','23503','23502','23514'].includes(code) ? 400 : 500)
       const message = partnerPortalMessages[error.message] || (error.status === 400 ? error.message : error.message === 'PARTNER_DEPARTMENT_REQUIRED'
         ? 'Renseigne un département valide pour le campus.' : missingAutoSpaces
-        ? 'Les dashboards automatiques nécessitent la migration migration_partner_dashboards_auto_spaces.sql dans Supabase.' : missingDepartmentMigration
+        ? 'Les dashboards automatiques nécessitent la migration migration_partner_dashboards_auto_spaces.sql dans Supabase.' : missingUserStatsMigration
+        ? 'Les filtres de statistiques utilisateurs nécessitent la migration migration_backoffice_user_stats_filters.sql dans Supabase.' : missingDepartmentMigration
         ? 'Les départements partenaires nécessitent la migration migration_partner_departments.sql dans Supabase.' : missingCampusMigration
         ? 'La creation multi-campus necessite la migration migration_backoffice_partner_campuses.sql dans Supabase.' : missingPartnerMigration
         ? 'Les reglages partenaires necessitent la migration migration_backoffice_partner_results.sql dans Supabase.' : missingMigration
@@ -101,14 +122,30 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
   router.get('/student-growth', run(async (req, res) => {
     const days = Number(req.query.days ?? 30)
     if (![30,90,365].includes(days)) throw invalid('Periode invalide.')
-    res.json(await rpc('backoffice_student_growth', { p_days: days }))
+    const { department, activity } = parseStatsFilters(req.query)
+    try {
+      res.json(await rpc('backoffice_student_growth', { p_days: days, p_department: department, p_activity: activity }))
+    } catch (error) {
+      if (['42883', 'PGRST202'].includes(error.code)) {
+        throw Object.assign(new Error('BACKOFFICE_USER_STATS_MIGRATION_REQUIRED'), { code: 'BACKOFFICE_USER_STATS_MIGRATION_REQUIRED' })
+      }
+      throw error
+    }
   }))
   router.get('/users', run(async (req, res) => {
     const { limit, offset } = pagination(req.query)
     const status = req.query.status || 'all'
     const type = req.query.type || 'all'
     if (!['all','active','suspended'].includes(status) || !['all','school','student'].includes(type)) throw invalid('Filtre invalide.')
-    res.json({ ...await rpc('backoffice_users', { p_query: searchText(req.query.q), p_status: status, p_type: type, p_limit: limit, p_offset: offset }), limit, offset })
+    const { department, activity } = parseStatsFilters(req.query)
+    try {
+      res.json({ ...await rpc('backoffice_users', { p_query: searchText(req.query.q), p_status: status, p_type: type, p_limit: limit, p_offset: offset, p_department: department, p_activity: activity }), limit, offset })
+    } catch (error) {
+      if (['42883', 'PGRST202'].includes(error.code)) {
+        throw Object.assign(new Error('BACKOFFICE_USER_STATS_MIGRATION_REQUIRED'), { code: 'BACKOFFICE_USER_STATS_MIGRATION_REQUIRED' })
+      }
+      throw error
+    }
   }))
   router.get('/users/:id', run(async (req, res) => {
     const id = identifier(req.params.id, true)
@@ -149,6 +186,38 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     const search = searchText(req.query.q)
     if (search) builder = builder.or(`school_name.ilike.%${search}%,email.ilike.%${search}%,contact_first_name.ilike.%${search}%,contact_last_name.ilike.%${search}%`)
     await list(builder, req, res)
+  }))
+  router.get('/parent-kit-leads', run(async (req, res) => {
+    let builder = db.from('parent_kit_leads')
+      .select('id,first_name,last_name,email,phone,marketing_consent,source,download_count,email_sent,created_at,updated_at', { count: 'exact' })
+      .order('created_at', { ascending: false }).order('id')
+    const search = searchText(req.query.q)
+    if (search) builder = builder.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`)
+    await list(builder, req, res)
+  }))
+  router.get('/parent-kit-leads/export.csv', run(async (req, res) => {
+    let builder = db.from('parent_kit_leads')
+      .select('first_name,last_name,email,phone,marketing_consent,download_count,email_sent,source,created_at')
+      .order('created_at', { ascending: false }).order('id')
+      .limit(5000)
+    const search = searchText(req.query.q)
+    if (search) builder = builder.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`)
+    const { data } = await query(builder)
+    const header = ['prenom', 'nom', 'email', 'telephone', 'consentement', 'telechargements', 'email_envoye', 'source', 'date']
+    const rows = (data || []).map((row) => [
+      row.first_name,
+      row.last_name,
+      row.email,
+      row.phone,
+      row.marketing_consent ? 'oui' : 'non',
+      row.download_count ?? 1,
+      row.email_sent ? 'oui' : 'non',
+      row.source || 'parents_page',
+      row.created_at || ''
+    ].map(csvSafeCell).join(';'))
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="kit-parents-leads.csv"')
+    res.send(`\uFEFF${[header.join(';'), ...rows].join('\n')}`)
   }))
   router.get('/schools', run(async (req, res) => {
     let builder = db.from('companies').select('id,name,email,owner_id,contact_first_name,contact_last_name,approved_at,created_at', { count: 'exact' }).order('created_at', { ascending: false }).order('id')

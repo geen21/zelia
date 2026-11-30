@@ -149,6 +149,7 @@ async function fillRegistration(page) {
   await page.getByLabel('Nom', { exact: true }).fill('Martin')
   await page.getByLabel('Genre', { exact: true }).selectOption('Femme')
   await page.getByLabel('Département', { exact: true }).selectOption('75')
+  await page.getByLabel('Téléphone', { exact: true }).fill('06 12 34 56 78')
   await page.getByLabel('Email', { exact: true }).fill('camille@example.com')
   await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
 }
@@ -230,6 +231,8 @@ try {
       }
       await page.getByRole('button', { name: 'Continuer', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Pour tes études, tu préfères...' })).toBeVisible()
+      await expect(page.getByRole('button', { name: "N'importe où", exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Les deux', exact: true })).toHaveCount(0)
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_micro_profile')).formation_preferences),
         draft.includes('master') ? ['bts', 'but', 'licence'] : [])
       assert.equal(state.analyses, 0)
@@ -585,11 +588,11 @@ try {
     try {
       await page.goto(`${base}/register?after=orientation-analysis`)
       const checkboxes = page.getByRole('checkbox')
-      const phoneInput = page.getByLabel('Téléphone (facultatif)', { exact: true })
+      const phoneInput = page.getByLabel('Téléphone', { exact: true })
       await expect(phoneInput).toBeVisible()
       await expect(phoneInput).toHaveAttribute('type', 'tel')
       await expect(phoneInput).toHaveAttribute('autocomplete', 'tel')
-      assert.equal(await phoneInput.evaluate((input) => input.required), false)
+      assert.equal(await phoneInput.evaluate((input) => input.required), true)
       await expect(checkboxes).toHaveCount(2)
       await expect(checkboxes.nth(0)).not.toBeChecked()
       await expect(checkboxes.nth(1)).not.toBeChecked()
@@ -601,6 +604,10 @@ try {
       assert.equal(await checkboxes.nth(0).evaluate((input) => input.validity.valueMissing), true)
       await checkboxes.nth(0).check()
       if (!failure) {
+        await phoneInput.fill('')
+        await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
+        assert.equal(await phoneInput.evaluate((input) => input.validity.valueMissing), true)
+        assert.equal(state.registrations.length, 0)
         await phoneInput.fill('abc')
         await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
         await expect(page.getByRole('alert')).toContainText('numéro de téléphone valide')
@@ -636,9 +643,9 @@ try {
       assert.equal(registration.acceptTerms, true)
       assert.equal(registration.acceptDataTransfer, true)
       assert.equal(registration.newsletterOptIn, optedIn)
-      assert.equal(registration.userData.phone_number, failure ? '' : '06 12 34 56 78')
+      assert.equal(registration.userData.phone_number, '06 12 34 56 78')
       const profile = state.profiles.findLast((item) => item.institution_data?.accept_terms)
-      assert.equal(profile.phone_number, failure ? null : '06 12 34 56 78')
+      assert.equal(profile.phone_number, '06 12 34 56 78')
       assert.equal(profile.institution_data.accept_data_transfer, true)
       assert.equal(profile.institution_data.newsletter_opt_in, optedIn)
       assert.ok(Number.isFinite(Date.parse(profile.institution_data.terms_accepted_at)))

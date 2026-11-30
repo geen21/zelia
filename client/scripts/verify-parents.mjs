@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
 import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
+import { withZeliaUtm } from '../src/lib/outboundUrl.js'
 
 const base = process.env.PARENTS_TEST_URL || 'http://127.0.0.1:5191'
 const browser = await chromium.launch({ headless: true })
 const videoUrl = 'https://www.youtube.com/embed/__cJzw_RYnM?si=pdYeNzrpT6uN0tOO'
+const bookingFormUrl = withZeliaUtm('https://forms.gle/8gD7Uyab8Xf31HgV7')
 const bookingNote = "Le choix du créneau d'une heure se fait juste après le règlement."
 const checkoutPath = '/__parent-checkout-test'
 
@@ -14,12 +16,14 @@ async function prepare(viewport, options = {}) {
   page.setDefaultTimeout(15000)
   const state = {
     enabled: true,
-    priceAmount: 2500,
+    priceAmount: 2490,
     paid: true,
     checkoutError: null,
     verificationError: null,
+    kitError: null,
     checkoutRequests: [],
     verificationRequests: [],
+    kitRequests: [],
     scriptErrors: [],
     ...options
   }
@@ -30,6 +34,17 @@ async function prepare(viewport, options = {}) {
     const reply = (data, status = 200) => route.fulfill({
       status, contentType: 'application/json', body: JSON.stringify(data)
     })
+    if (url.pathname.endsWith('/parents/kit/leads')) {
+      state.kitRequests.push(request.postDataJSON())
+      return state.kitError
+        ? reply({ error: state.kitError }, 503)
+        : reply({
+            ok: true,
+            downloadUrl: '/static/downloads/zelia-kit-allie-orientation.pdf',
+            fileName: "Zélia – Le kit de l'allié orientation.pdf",
+            emailSent: true
+          }, 201)
+    }
     if (url.pathname.endsWith('/payments/parent-training/config')) {
       if (state.configDelay) await new Promise((resolve) => setTimeout(resolve, state.configDelay))
       return reply({ enabled: state.enabled, priceAmount: state.priceAmount, priceCurrency: 'eur' })
@@ -72,9 +87,9 @@ async function verifyLayout(page) {
     const root = document.querySelector('.parents-landing')
     const issues = root.scrollWidth > root.clientWidth + 1 ? ['Landing overflow'] : []
     for (const element of document.querySelectorAll(
-      '.public-header, .parents-hero, .parents-hero-cta, .parents-video iframe, .parents-module-card, .parents-situation-card, ' +
-      '.parents-cta-block .primary-action, .parents-pricing-card, .identity-form-grid input, ' +
-      '.parents-confirmation, .calendly-inline-widget'
+      '.public-header, .parents-hero, .parents-hero-cta, .parents-video iframe, .parents-kit-band, .parents-kit-card, .parents-kit-preview, .parents-module-card, .parents-situation-card, ' +
+      '.parents-cta-block .primary-action, .parents-cta-block .parents-kit-alt-cta, .parents-pricing-card, .identity-form-grid input, ' +
+      '.parents-confirmation, .parents-booking-link'
     )) {
       const rect = element.getBoundingClientRect()
       if (rect.left < -1 || rect.right > innerWidth + 1) issues.push(element.className || element.tagName)
@@ -114,24 +129,28 @@ async function verifyLayout(page) {
   }
 }
 
-async function verifyInscriptionScroll(page) {
+async function verifySectionScroll(page, id) {
   try {
-    await expect.poll(() => page.evaluate(() => {
-      const top = document.getElementById('inscription').getBoundingClientRect().top
+    await expect.poll(() => page.evaluate((targetId) => {
+      const top = document.getElementById(targetId).getBoundingClientRect().top
       const headerBottom = document.querySelector('.public-header').getBoundingClientRect().bottom
-      const target = parseFloat(getComputedStyle(document.getElementById('inscription')).scrollMarginTop)
+      const target = parseFloat(getComputedStyle(document.getElementById(targetId)).scrollMarginTop)
       return top >= headerBottom - 1 && Math.abs(top - target) < 1
-    })).toBe(true)
+    }, id)).toBe(true)
   } catch (error) {
-    console.error('Inscription scroll position:', await page.evaluate(() => ({
+    console.error(`${id} scroll position:`, await page.evaluate((targetId) => ({
       url: location.href, width: innerWidth, height: innerHeight, scrollY,
-      top: document.getElementById('inscription').getBoundingClientRect().top,
+      top: document.getElementById(targetId).getBoundingClientRect().top,
       headerBottom: document.querySelector('.public-header').getBoundingClientRect().bottom,
-      margin: getComputedStyle(document.getElementById('inscription')).scrollMarginTop,
+      margin: getComputedStyle(document.getElementById(targetId)).scrollMarginTop,
       focused: document.activeElement?.tagName
-    })))
+    }), id))
     throw error
   }
+}
+
+async function verifyInscriptionScroll(page) {
+  return verifySectionScroll(page, 'inscription')
 }
 
 try {
@@ -141,7 +160,12 @@ try {
   ]) {
     const { context, page, state } = await prepare(viewport)
     await page.goto(`${base}/parents`)
-    await expect(page.locator('.parents-price-value')).toHaveText(/25,00\s*€/)
+    await expect(page.locator('.parents-price-value')).toHaveText(/24,9\s*€/)
+    await expect(page.locator('.parents-price-original')).toHaveCount(5)
+    for (let i = 0; i < 5; i++) {
+      await expect(page.locator('.parents-price-original').nth(i)).toHaveText('49,9 €')
+      await expect(page.locator('.parents-promo-validity').nth(i)).toHaveText('Offre valable du 1 décembre au 30 décembre')
+    }
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: 'Aller au contenu', exact: true })).toBeFocused()
     await page.keyboard.press('Enter')
@@ -152,6 +176,8 @@ try {
     await expect(page.locator('.parents-hero-lead')).toHaveText(
       'Devenez un allié orientation pour votre enfant et retrouvez le dialogue avec lui.'
     )
+    await expect(page.locator('.parents-hero-panel-note')).toContainText('Une formation pensée pour les parents, créée avec eux.')
+    await expect(page.locator('.parents-hero-panel-note')).toContainText('pertinente, pratique et ludique.')
     await expect(page.locator('.parents-stat-value')).toHaveText(['48%', '70%', '20%'])
     await expect(page.locator('.parents-situations-grid h4')).toHaveText([
       'Le mur du silence', 'Le sentiment de désarroi', 'La jungle administrative'
@@ -165,16 +191,26 @@ try {
     await expect(video).toHaveAttribute('title', 'Présentation de la formation Zélia pour les parents')
     await expect(video).toHaveAttribute('allowfullscreen', '')
     await expect(video).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+    await expect(page.getByRole('heading', { name: "Le kit de l'allié orientation.", exact: true })).toBeVisible()
+    await expect(page.locator('.parents-kit-metric-value')).toHaveText(['7', '8', '3'])
+    const checkboxBox = await page.locator('#kit-consent').boundingBox()
+    assert.ok(checkboxBox && checkboxBox.width <= 22 && checkboxBox.height <= 22, `Consent checkbox oversized: ${JSON.stringify(checkboxBox)}`)
     const ctas = page.getByRole('button', { name: /Obtenir mon accès immédiat à la formation/ })
     await expect(ctas).toHaveCount(3)
+    const altKitCtas = page.locator('.parents-cta-block .parents-kit-alt-cta')
+    await expect(altKitCtas).toHaveCount(3)
     for (let index = 0; index < 3; index++) {
       const block = page.locator('.parents-cta-block').nth(index)
-      await expect(ctas.nth(index)).toHaveText(/Obtenir mon accès immédiat à la formation.*25,00\s*€/)
+      await expect(ctas.nth(index)).toHaveText(/Obtenir mon accès immédiat à la formation.*24,9\s*€/)
       await expect(block).toContainText('100% satisfait ou remboursé sous 14 jours.')
       await expect(block.locator('.parents-booking-note')).toHaveText(bookingNote)
       await ctas.nth(index).click()
       await verifyInscriptionScroll(page)
     }
+    await altKitCtas.first().click()
+    await verifySectionScroll(page, 'kit-allie')
+    await page.getByRole('button', { name: 'Télécharger le kit gratuit', exact: true }).click()
+    await verifySectionScroll(page, 'kit-allie')
     await page.getByRole('button', { name: "Je m'inscris", exact: true }).click()
     await verifyInscriptionScroll(page)
     await page.getByRole('link', { name: 'Découvrir le programme', exact: true }).click()
@@ -182,7 +218,7 @@ try {
       const top = element.getBoundingClientRect().top
       return Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) < 1
     })).toBe(true)
-    for (const target of ['#constat', '#programme', '#plan-action', '#inscription']) {
+    for (const target of ['#kit-allie', '#constat', '#programme', '#plan-action', '#inscription']) {
       await expect(page.locator(`.parents-page-nav a[href="${target}"]`)).toHaveCount(1)
       await expect(page.locator(target)).toHaveCount(1)
     }
@@ -195,19 +231,48 @@ try {
 
   const { context, page, state } = await prepare({ width: 1280, height: 900 })
   await page.goto(`${base}/parents`)
-  const submit = page.getByRole('button', { name: "Je m'inscris et je paie" })
+  const kitSection = page.locator('#kit-allie')
+  const kitSubmit = kitSection.getByRole('button', { name: 'Recevoir mon kit', exact: true })
+  await kitSubmit.click()
+  await expect(kitSection.locator('.parents-kit-error')).toHaveText('Merci de renseigner votre prénom, nom et adresse e-mail.')
+  assert.equal(state.kitRequests.length, 0)
+  await kitSection.getByLabel('Prénom', { exact: true }).fill(' Claire ')
+  await kitSection.getByLabel('Nom', { exact: true }).fill(' Durand ')
+  await kitSection.getByLabel('E-mail', { exact: true }).fill('claire@example.test')
+  await kitSection.getByLabel('Téléphone', { exact: true }).fill('12')
+  await kitSubmit.click()
+  await expect(kitSection.locator('.parents-kit-error')).toHaveText('Merci de renseigner un numéro de téléphone valide.')
+  await kitSection.getByLabel('Téléphone', { exact: true }).fill('06 12 34 56 78')
+  await kitSubmit.click()
+  await expect(kitSection.locator('.parents-kit-error')).toHaveText('Merci de cocher la case pour recevoir le kit et nos conseils orientation.')
+  await kitSection.locator('#kit-consent').check()
+  await kitSubmit.click()
+  const downloadLink = kitSection.getByRole('link', { name: 'Télécharger le kit (PDF)', exact: true })
+  await expect(downloadLink).toHaveAttribute('href', '/static/downloads/zelia-kit-allie-orientation.pdf')
+  await expect(downloadLink).toHaveAttribute('download', "Zélia – Le kit de l'allié orientation.pdf")
+  assert.deepEqual(state.kitRequests[0], {
+    firstName: 'Claire',
+    lastName: 'Durand',
+    email: 'claire@example.test',
+    phone: '06 12 34 56 78',
+    consent: true,
+    source: 'parents_page'
+  })
+
+  const pricingCard = page.locator('#inscription .parents-pricing-card')
+  const submit = pricingCard.getByRole('button', { name: "Je m'inscris et je paie" })
   await submit.click()
   assert.equal(state.checkoutRequests.length, 0)
-  await page.getByLabel('Prénom', { exact: true }).fill('   ')
-  await page.getByLabel('Nom', { exact: true }).fill(' Martin ')
-  await page.getByLabel('Email', { exact: true }).fill('camille@example.test')
+  await pricingCard.getByLabel('Prénom', { exact: true }).fill('   ')
+  await pricingCard.getByLabel('Nom', { exact: true }).fill(' Martin ')
+  await pricingCard.getByLabel('Email', { exact: true }).fill('camille@example.test')
   await submit.click()
-  await expect(page.locator('.identity-error')).toHaveText('Merci de renseigner votre prénom, nom et email.')
+  await expect(pricingCard.locator('.identity-error')).toHaveText('Merci de renseigner votre prénom, nom et email.')
   assert.equal(state.checkoutRequests.length, 0)
-  await page.getByLabel('Prénom', { exact: true }).fill(' Camille ')
+  await pricingCard.getByLabel('Prénom', { exact: true }).fill(' Camille ')
   state.checkoutError = 'Paiement indisponible pour le test.'
   await submit.click()
-  await expect(page.locator('.identity-error')).toHaveText(state.checkoutError)
+  await expect(pricingCard.locator('.identity-error')).toHaveText(state.checkoutError)
   await expect(submit).toBeEnabled()
   assert.deepEqual(state.checkoutRequests[0], { firstName: 'Camille', lastName: 'Martin', email: 'camille@example.test' })
   state.checkoutError = null
@@ -230,17 +295,19 @@ try {
     const prepared = await prepare(scenario.viewport || { width: 390, height: 844 }, scenario)
     await prepared.page.goto(`${base}/parents${scenario.query}`)
     if (scenario.banner) await expect(prepared.page.locator('.parents-banner')).toContainText(scenario.banner)
-    if (scenario.configDelay) await expect(prepared.page.locator('.parents-cta-block .primary-action').first()).toHaveText(/25,00\s*€/)
+    if (scenario.configDelay) await expect(prepared.page.locator('.parents-cta-block .primary-action').first()).toHaveText(/24,9\s*€/)
     if (scenario.query) await verifyInscriptionScroll(prepared.page)
     if (scenario.calendar) {
       await expect(prepared.page.locator('.parents-confirmation')).toContainText("Choisissez votre créneau d'une heure")
-      await expect(prepared.page.locator('.calendly-inline-widget')).toHaveAttribute(
-        'data-url', 'https://calendly.com/nicolas-wiegele-zelia/formation-orientation-zelia'
-      )
-      await expect(prepared.page.locator('script[src="https://assets.calendly.com/assets/external/widget.js"]')).toHaveCount(1)
+      const bookingLink = prepared.page.locator('.parents-booking-link')
+      await expect(bookingLink).toHaveAttribute('href', bookingFormUrl)
+      await expect(bookingLink).toHaveAttribute('target', '_blank')
+      await expect(bookingLink).toHaveAttribute('rel', 'noopener noreferrer')
+      await expect(prepared.page.locator('script[src*="calendly"]')).toHaveCount(0)
+      await expect(prepared.page.locator('.calendly-inline-widget')).toHaveCount(0)
       await expect(prepared.page.locator('.parents-pricing-card')).toHaveCount(0)
     } else {
-      await expect(prepared.page.locator('.calendly-inline-widget')).toHaveCount(0)
+      await expect(prepared.page.locator('.parents-booking-link')).toHaveCount(0)
       await expect(prepared.page.locator('.parents-pricing-card')).toBeVisible()
     }
     if (scenario.priceAmount) {

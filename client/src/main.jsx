@@ -52,6 +52,7 @@ const AdminDashboard = adminPage('AdminDashboard')
 const AdminUsers = adminPage('AdminUsers')
 const AdminSchools = adminPage('AdminSchools')
 const AdminSchoolRegistrations = adminPage('AdminSchoolRegistrations')
+const AdminParentKitLeads = adminPage('AdminParentKitLeads')
 const AdminFormations = adminPage('AdminFormations')
 const AdminPartners = adminPage('AdminPartners')
 const AdminResults = adminPage('AdminResults')
@@ -93,6 +94,7 @@ const FormationDetail = lazy(() => import('./pages/FormationDetail.jsx'))
 const FormationsDirectory = lazy(() => import('./pages/FormationsDirectory.jsx'))
 const FormationPublicPage = lazy(() => import('./pages/FormationPublicPage.jsx'))
 const ParentsFormation = lazy(() => import('./pages/ParentsFormation.jsx'))
+const Equipe = lazy(() => import('./pages/Equipe.jsx'))
 
 function toAppChildRoutePath(path) {
   return String(path || '').replace(/^\/app\/?/, '')
@@ -175,6 +177,7 @@ function App() {
     <Route path="/formations" element={<Suspense fallback={<div className="fp-page" style={{ minHeight: '100vh' }} role="status" aria-label="Chargement des formations" />}><FormationsDirectory /></Suspense>} />
     <Route path="/formations/:slug" element={<Suspense fallback={<div className="fp-page" style={{ minHeight: '100vh' }} role="status" aria-label="Chargement de la formation" />}><FormationPublicPage /></Suspense>} />
     <Route path="/parents" element={<Suspense fallback={<div className="p-6 text-center">Chargement…</div>}><ParentsFormation /></Suspense>} />
+    <Route path="/equipe" element={<Suspense fallback={<div className="p-6 text-center">Chargement…</div>}><Equipe /></Suspense>} />
     <Route path="/espace-ecoles">
       <Route index element={<Suspense fallback={<div className="p-6 text-center">Chargement…</div>}><SchoolPortalHome /></Suspense>} />
       <Route path="inscription" element={<Suspense fallback={<div className="p-6 text-center">Chargement…</div>}><SchoolPortalRegister /></Suspense>} />
@@ -203,6 +206,7 @@ function App() {
             <Route path="equipe" element={<SchoolPortalTeam />} />
           </Route>
           <Route path="inscriptions-ecoles" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminSchoolRegistrations /></Suspense>} />
+          <Route path="kit-parents" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminParentKitLeads /></Suspense>} />
           <Route path="formations" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminFormations /></Suspense>} />
           <Route path="partenaires" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminPartners /></Suspense>} />
           <Route path="resultats" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminResults /></Suspense>} />

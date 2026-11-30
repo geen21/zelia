@@ -8,10 +8,15 @@ import { withZeliaUtm } from '../../lib/outboundUrl.js'
 import Chart from 'react-apexcharts'
 import chartLocale from 'apexcharts/dist/locales/fr.json'
 import AdminSchoolAccess, { PartnerDashboardLink, SchoolDashboardActions } from './AdminSchoolAccess'
-import { DEPARTMENTS } from '../../lib/departments.js'
+import { DEPARTMENTS, getDepartmentCode } from '../../lib/departments.js'
 
 export const dateLabel = (value) => value ? new Date(value).toLocaleDateString('fr-FR') : '—'
 export const nameLabel = (row) => [row.first_name,row.last_name].filter(Boolean).join(' ') || row.email || 'Sans nom'
+const departmentLabel = (value) => {
+  const code = getDepartmentCode(value)
+  const entry = code ? DEPARTMENTS.find(([item]) => item === code) : null
+  return entry ? `${entry[0]} — ${entry[1]}` : value || '—'
+}
 
 export function useAdminList(resource, params = {}) {
   const [state, setState] = useState({ items: [], total: 0, loading: true })
@@ -85,21 +90,44 @@ function SelectionsOverview() {
   </section>
 }
 
+function DepartmentFilter({ value, onChange }) {
+  return <select aria-label="Filtrer par département" value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="">Tous les départements</option>
+    {DEPARTMENTS.map(([code, name]) => <option key={code} value={code}>{code} — {name}</option>)}
+  </select>
+}
+
+function ActivityFilter({ value, onChange }) {
+  return <select aria-label="Filtrer par activité élève" value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="all">Actifs et non actifs</option>
+    <option value="active">Actifs (≥ 1 formation)</option>
+    <option value="inactive">Non actifs</option>
+  </select>
+}
+
 function StudentGrowthChart() {
   const [days,setDays] = useState(30)
-  const data = useAdminList('/student-growth',{ days })
+  const [department,setDepartment] = useState('')
+  const [activity,setActivity] = useState('all')
+  const data = useAdminList('/student-growth',{ days,department,activity })
   const points = data.points || []
+  const seriesLabel = activity === 'active' ? 'Élèves actifs' : activity === 'inactive' ? 'Élèves non actifs' : 'Élèves inscrits'
+  const summaryLabel = activity === 'active' ? 'élèves actifs' : activity === 'inactive' ? 'élèves non actifs' : 'élèves inscrits'
   const options = {
     chart: { toolbar:{ show:false }, zoom:{ enabled:false }, animations:{ enabled:false }, fontFamily:'Bricolage Grotesque, sans-serif',locales:[chartLocale],defaultLocale:'fr' },
     colors:['#3f7256'],stroke:{ curve:'stepline',width:3 },grid:{ borderColor:'#e5e7eb' },
     dataLabels:{ enabled:false },markers:{ size:0 },
     xaxis:{ type:'datetime',labels:{ datetimeUTC:true,format:days === 365 ? 'MMM yy' : 'dd MMM',style:{ fontSize:'11px' } } },
     yaxis:{ min:0,forceNiceScale:true,labels:{ formatter:(value) => Math.round(value).toLocaleString('fr-FR') } },
-    tooltip:{ x:{ format:'dd MMM yyyy' },y:{ formatter:(value) => `${value.toLocaleString('fr-FR')} élèves` } }
+    tooltip:{ x:{ format:'dd MMM yyyy' },y:{ formatter:(value) => `${value.toLocaleString('fr-FR')} ${summaryLabel}` } }
   }
-  return <section className="bo-growth" aria-labelledby="bo-growth-heading"><div className="bo-growth-heading"><h2 id="bo-growth-heading">Évolution des élèves</h2><div className="bo-actions"><select aria-label="Période du graphique" value={days} onChange={(event) => setDays(Number(event.target.value))}><option value="30">30 jours</option><option value="90">90 jours</option><option value="365">1 an</option></select><button className="bo-icon" title="Actualiser le graphique" aria-label="Actualiser le graphique" disabled={data.loading} onClick={data.reload}><PiArrowClockwise /></button></div></div>
-    <div className="bo-growth-summary"><span><strong>{data.loading ? '…' : data.error ? '—' : (data.totalStudents ?? 0).toLocaleString('fr-FR')}</strong> élèves inscrits</span><span>{data.loading ? '…' : data.error ? '—' : `+${(data.newStudents ?? 0).toLocaleString('fr-FR')}`} sur la période</span></div>
-    <div className="bo-growth-plot" aria-busy={data.loading}>{data.error ? <p role="alert" className="bo-error">{data.error}</p> : data.loading ? <p role="status" className="bo-muted">Chargement du graphique…</p> : data.totalStudents === 0 ? <p className="bo-muted">Aucun élève inscrit.</p> : <Chart type="line" height={280} width="100%" options={options} series={[{ name:'Élèves inscrits',data:points.map((point) => [Date.parse(`${point.date}T00:00:00Z`),point.total]) }]} />}</div>
+  return <section className="bo-growth" aria-labelledby="bo-growth-heading"><div className="bo-growth-heading"><div><h2 id="bo-growth-heading">Évolution des élèves</h2><p className="bo-muted bo-growth-note">Élève actif : au moins une formation retenue ou demande d’informations partenaire.</p></div><div className="bo-actions"><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /><select aria-label="Période du graphique" value={days} onChange={(event) => setDays(Number(event.target.value))}><option value="30">30 jours</option><option value="90">90 jours</option><option value="365">1 an</option></select><button className="bo-icon" title="Actualiser le graphique" aria-label="Actualiser le graphique" disabled={data.loading} onClick={data.reload}><PiArrowClockwise /></button></div></div>
+    <div className="bo-growth-summary"><span><strong>{data.loading ? '…' : data.error ? '—' : (data.totalStudents ?? 0).toLocaleString('fr-FR')}</strong> {summaryLabel}</span><span>{data.loading ? '…' : data.error ? '—' : `+${(data.newStudents ?? 0).toLocaleString('fr-FR')}`} sur la période</span>{department && <span>Département : {departmentLabel(department)}</span>}</div>
+    {!data.loading && !data.error && typeof data.activeStudents === 'number' && <div className="bo-growth-breakdown" aria-label="Répartition actifs et non actifs">
+      <span><Badge active>Actifs</Badge> <strong>{data.activeStudents.toLocaleString('fr-FR')}</strong> (+{(data.newActiveStudents ?? 0).toLocaleString('fr-FR')} sur la période)</span>
+      <span><Badge>Non actifs</Badge> <strong>{(data.inactiveStudents ?? 0).toLocaleString('fr-FR')}</strong> (+{(data.newInactiveStudents ?? 0).toLocaleString('fr-FR')} sur la période)</span>
+    </div>}
+    <div className="bo-growth-plot" aria-busy={data.loading}>{data.error ? <p role="alert" className="bo-error">{data.error}</p> : data.loading ? <p role="status" className="bo-muted">Chargement du graphique…</p> : data.totalStudents === 0 ? <p className="bo-muted">{department || activity !== 'all' ? 'Aucun élève correspondant aux filtres.' : 'Aucun élève inscrit.'}</p> : <Chart type="line" height={280} width="100%" options={options} series={[{ name:seriesLabel,data:points.map((point) => [Date.parse(`${point.date}T00:00:00Z`),point.total]) }]} />}</div>
     {!data.loading && !data.error && points.length > 0 && <details className="bo-growth-data"><summary>Données quotidiennes</summary><div className="bo-table-wrap"><table className="bo-table"><thead><tr><th>Date</th><th>Inscriptions</th><th>Cumul</th></tr></thead><tbody>{points.map((point) => <tr key={point.date}><td>{new Date(`${point.date}T00:00:00Z`).toLocaleDateString('fr-FR',{ timeZone:'UTC' })}</td><td>{point.registrations.toLocaleString('fr-FR')}</td><td>{point.total.toLocaleString('fr-FR')}</td></tr>)}</tbody></table></div></details>}
   </section>
 }
@@ -107,11 +135,13 @@ function StudentGrowthChart() {
 export function AdminUsers() {
   const [status,setStatus] = useState('all')
   const [type,setType] = useState('all')
+  const [department,setDepartment] = useState('')
+  const [activity,setActivity] = useState('all')
   const [selected,setSelected] = useState(null)
   const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['gender','Genre'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
-  return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
+  return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => row.account_type === 'school' ? '—' : <Badge active={Boolean(row.is_active_student)}>{row.is_active_student ? 'Actif' : 'Non actif'}</Badge> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
     {selected && <RecordPanel key={selected.row.id} title={nameLabel(selected.row)} path={`/users/${selected.row.id}`} onClose={() => setSelected(null)}>{(data,refresh) => <>
-      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Consentement de recontact</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd></dl>
+      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : data.user.is_active_student ? 'Actif (≥ 1 formation validée)' : 'Non actif'}</dd><dt>Consentement de recontact</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd></dl>
       <div className="bo-actions"><Link className="bo-button" to={`/admin/resultats?user_id=${data.user.id}`}>Formations sélectionnées</Link><ConfirmAction label={data.user.is_suspended ? 'Réactiver le compte' : 'Suspendre le compte'} danger={!data.user.is_suspended} disabled={data.protectedAdmin} description={data.protectedAdmin ? 'Compte administrateur protégé.' : data.user.email} action={(reason) => adminApi.post(`/users/${data.user.id}/${data.user.is_suspended ? 'reactivate' : 'suspend'}`,{ reason })} onDone={() => { selected.reload(); refresh() }} /></div>
       {data.user.sync_pending && <p className="bo-error">Synchronisation Auth en attente. Le compte reste bloqué.</p>}
       <OrientationReview responses={data.orientationResponses} analysis={data.orientationAnalysis} />
@@ -121,6 +151,41 @@ export function AdminUsers() {
       {data.schools.length > 0 && <><h2>Établissements associés</h2><ul className="bo-record-list">{data.schools.map((school) => <li key={school.id}>{school.name} <Badge active={Boolean(school.approved_at)} /></li>)}</ul></>}
       <h2>Informations d’orientation</h2>{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).length ? <dl className="bo-facts">{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).map((entry,index) => <React.Fragment key={`${entry.question_id}-${index}`}><dt>{orientationLabel(entry.question_id)}</dt><dd>{readable(entry.answer_text)}</dd></React.Fragment>)}</dl> : <p className="bo-muted">Non enregistré</p>}
     </>}</RecordPanel>}
+  </>
+}
+export function AdminParentKitLeads() {
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const downloadCsv = async () => {
+    setExporting(true)
+    setExportError('')
+    try {
+      const response = await adminApi.get('/parent-kit-leads/export.csv', { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'kit-parents-leads.csv'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setExportError(adminError(error))
+    } finally {
+      setExporting(false)
+    }
+  }
+  return <><p className="bo-muted">Parents ayant téléchargé le kit de l’allié orientation sur la page <code>/parents</code> (stockés dans la table Supabase <code>public.parent_kit_leads</code>).</p>
+    {exportError && <p className="bo-error" role="alert">{exportError}</p>}
+    <DataTable title="Kit parents" resource="/parent-kit-leads" actions={<button className="bo-button bo-primary" disabled={exporting} onClick={downloadCsv}>{exporting ? 'Export…' : 'Exporter en CSV'}</button>} columns={[
+      { key:'name',label:'Parent',render:nameLabel },
+      { key:'email',label:'Email',render:(row) => <a href={`mailto:${row.email}`}>{row.email}</a> },
+      { key:'phone',label:'Téléphone',render:(row) => row.phone ? <a href={`tel:${row.phone.replace(/\s+/g,'')}`}>{row.phone}</a> : '—' },
+      { key:'marketing_consent',label:'Consentement',render:(row) => <Badge active={Boolean(row.marketing_consent)}>{row.marketing_consent ? 'Oui' : 'Non'}</Badge> },
+      { key:'download_count',label:'Téléchargements' },
+      { key:'email_sent',label:'Email envoyé',render:(row) => <Badge active={Boolean(row.email_sent)}>{row.email_sent ? 'Envoyé' : 'Direct'}</Badge> },
+      { key:'created_at',label:'Date',render:(row) => dateLabel(row.created_at) }
+    ]} />
   </>
 }
 export function AdminSchoolRegistrations() {

@@ -24,6 +24,7 @@ import supportRoutes from './routes/support.js'
 import waitlistRoutes from './routes/waitlist.js'
 import ecolesRoutes from './routes/ecoles.js'
 import schoolPortalRoutes from './routes/schoolPortal.js'
+import { createParentKitRouter } from './routes/parentKit.js'
 import { createPartnerDashboardRouter, createSchoolSharingRouter } from './routes/partnerDashboard.js'
 import { createSitemapRouter } from './routes/sitemap.js'
 import { createFormationSeoIndex } from './utils/formationSeoIndex.js'
@@ -164,6 +165,7 @@ const formationSeoIndex = createFormationSeoIndex({ db: supabase })
 setFormationsSeoIndex(formationSeoIndex)
 
 app.use('/api/waitlist', waitlistRoutes)
+app.use('/api/parents/kit', createParentKitRouter({ db: supabaseAdmin }))
 app.use('/api/ecoles', ecolesRoutes)
 app.use('/api/users/school-sharing', createSchoolSharingRouter({ db: supabaseAdmin, authenticateToken }))
 app.use('/api/school-portal', createPartnerDashboardRouter({ db: supabaseAdmin, authenticateToken }))

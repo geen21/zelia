@@ -5,11 +5,13 @@ import { withFormationDisplayFields } from '../utils/slug.js'
 import { canonicalFormationColumns } from '../utils/formationCanonical.js'
 import { findKnownSchoolName } from '../utils/schoolNames.js'
 import { createSchoolRegistrationHandler } from './schoolRegistration.js'
+import { createSchoolDemoHandler } from './schoolDemo.js'
 import { accessibleCompany, portalHandler, requireVerifiedMfa } from '../utils/schoolDashboard.js'
 
 const router = express.Router()
 router.use((req, res, next) => {
-  if ((req.method === 'GET' && req.path === '/schools/search') || (req.method === 'POST' && req.path === '/register')) return next()
+  if ((req.method === 'GET' && req.path === '/schools/search')
+    || (req.method === 'POST' && (req.path === '/register' || req.path === '/demo'))) return next()
   authenticateToken(req, res, () => portalHandler(async (request, response, proceed) => {
     requireVerifiedMfa(request)
     await accessibleCompany(supabaseAdmin, request.user.id)
@@ -115,6 +117,7 @@ router.get('/schools/search', async (req, res) => {
 
 // Registration requests do not create an Auth user or an active school account.
 router.post('/register', createSchoolRegistrationHandler({ db: supabaseAdmin }))
+router.post('/demo', createSchoolDemoHandler({ db: supabaseAdmin }))
 
 // GET /api/school-portal/me - fetch the company owned by (or the caller is a member of)
 router.get('/me', authenticateToken, async (req, res) => {

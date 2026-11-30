@@ -1,17 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiCompass, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiTool, FiUsers } from 'react-icons/fi'
+import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiCompass, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiTool, FiUsers } from 'react-icons/fi'
 import SEO from '../components/SEO.jsx'
 import PublicHeader from '../components/PublicHeader.jsx'
-import { parentTrainingAPI } from '../lib/api.js'
+import { parentKitAPI, parentTrainingAPI } from '../lib/api.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
 import './ParentsFormation.css'
 
-// Live session booking, embedded via Calendly (same widget for every attendee
-// after payment — not a per-user pre-generated link).
-const CALENDLY_URL = 'https://calendly.com/nicolas-wiegele-zelia/formation-orientation-zelia'
-const CALENDLY_SCRIPT_SRC = 'https://assets.calendly.com/assets/external/widget.js'
+// Live session booking via Google Form (replaces Calendly; invite sent after slot selection).
+const BOOKING_FORM_URL = 'https://forms.gle/8gD7Uyab8Xf31HgV7'
+const ORIGINAL_PRICE_LABEL = '49,9 €'
+const PROMO_PRICE_FALLBACK = '24,9 €'
+const PROMO_OFFER_LABEL = 'Offre valable du 1 décembre au 30 décembre'
+const DEFAULT_KIT_DOWNLOAD_URL = '/static/downloads/zelia-kit-allie-orientation.pdf'
+const DEFAULT_KIT_FILE_NAME = "Zélia – Le kit de l'allié orientation.pdf"
+
+const KIT_HIGHLIGHTS = [
+  { value: '7', label: 'fiches pratiques' },
+  { value: '8', label: 'dates Parcoursup 2027' },
+  { value: '3', label: 'prompts IA prêts à copier' }
+]
 
 const STATS = [
   {
@@ -82,29 +91,67 @@ const SITUATIONS = [
   }
 ]
 
-function TrainingCallToAction({ formattedPrice, onClick, children }) {
+function PromoPriceSummary({ formattedPrice, compact = false }) {
+  const displayPrice = formattedPrice || PROMO_PRICE_FALLBACK
+  return (
+    <div className={`parents-promo-price${compact ? ' is-compact' : ''}`}>
+      <div className="parents-price-line">
+        <s className="parents-price-original" aria-label={`Ancien prix ${ORIGINAL_PRICE_LABEL}`}>{ORIGINAL_PRICE_LABEL}</s>
+        <strong className={compact ? 'parents-price-current' : 'parents-price-value'}>{displayPrice}</strong>
+      </div>
+      <span className="parents-promo-validity">{PROMO_OFFER_LABEL}</span>
+    </div>
+  )
+}
+
+function TrainingCallToAction({ formattedPrice, onClick, onDownloadKit, children }) {
+  const displayPrice = formattedPrice || PROMO_PRICE_FALLBACK
   return (
     <div className="parents-cta-block">
       <p className="parents-cta-note">{children}</p>
+      <PromoPriceSummary formattedPrice={displayPrice} compact />
       <button type="button" className="primary-action zelia-button--lime" onClick={onClick}>
-        Obtenir mon accès immédiat à la formation{formattedPrice ? ` — ${formattedPrice}` : ''}
+        Obtenir mon accès immédiat à la formation — {displayPrice}
         <FiArrowUpRight aria-hidden="true" />
+      </button>
+      <button type="button" className="secondary-action parents-kit-alt-cta" onClick={onDownloadKit}>
+        <FiDownload aria-hidden="true" />
+        Télécharger gratuitement le kit allié orientation (PDF)
       </button>
       <p className="parents-booking-note">Le choix du créneau d'une heure se fait juste après le règlement.</p>
     </div>
   )
 }
 
-function scrollToInscription(behavior = 'smooth') {
+function scrollToSection(id, behavior = 'smooth') {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // Cancel an interrupted smooth scroll before starting the next anchor navigation.
   window.scrollTo({ top: window.scrollY, behavior: 'instant' })
-  document.getElementById('inscription')?.scrollIntoView({ behavior: reducedMotion ? 'instant' : behavior, block: 'start' })
+  document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'instant' : behavior, block: 'start' })
+}
+
+function scrollToInscription(behavior = 'smooth') {
+  scrollToSection('inscription', behavior)
+}
+
+function normalizePhone(value) {
+  return String(value ?? '')
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function isValidPhone(value) {
+  const normalized = normalizePhone(value)
+  if (!normalized) return false
+  const digits = normalized.replace(/\D/g, '')
+  return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
 }
 
 export default function ParentsFormation() {
   const [searchParams] = useSearchParams()
   const verifyingRef = useRef(false)
+  const bookingTrackedRef = useRef(false)
 
   const [config, setConfig] = useState(null)
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '' })
@@ -112,6 +159,10 @@ export default function ParentsFormation() {
   const [formError, setFormError] = useState('')
   const [banner, setBanner] = useState(null)
   const [paid, setPaid] = useState(false)
+  const [kitForm, setKitForm] = useState({ firstName: '', lastName: '', email: '', phone: '', consent: false })
+  const [kitSubmitting, setKitSubmitting] = useState(false)
+  const [kitError, setKitError] = useState('')
+  const [kitResult, setKitResult] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -162,31 +213,11 @@ export default function ParentsFormation() {
     })()
   }, [searchParams])
 
-  // Load the Calendly widget script only once the payment is confirmed and
-  // the inline widget is actually rendered.
-  useEffect(() => {
-    if (!paid) return
-    if (document.querySelector(`script[src="${CALENDLY_SCRIPT_SRC}"]`)) return
-    const script = document.createElement('script')
-    script.src = CALENDLY_SCRIPT_SRC
-    script.async = true
-    document.body.appendChild(script)
-  }, [paid])
-
-  useEffect(() => {
-    if (!paid) return
-    let booked = false
-    const onMessage = (event) => {
-      if (event.origin !== 'https://calendly.com' || event.data?.event !== 'calendly.event_scheduled' || booked) return
-      booked = true
-      trackSiteEvent('parent_training_booking_completed')
-    }
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [paid])
-
   const formattedPrice = useMemo(() => {
-    if (!config?.priceAmount || config.priceAmount <= 0) return null
+    if (!config?.priceAmount || config.priceAmount <= 0) return PROMO_PRICE_FALLBACK
+    if (config.priceAmount === 2490 && (config.priceCurrency || 'eur').toLowerCase() === 'eur') {
+      return PROMO_PRICE_FALLBACK
+    }
     try {
       return new Intl.NumberFormat('fr-FR', {
         style: 'currency',
@@ -250,6 +281,71 @@ export default function ParentsFormation() {
     scrollToInscription()
   }
 
+  const openKitDownload = (source = 'parents_page') => {
+    trackSiteEvent('parent_kit_cta_clicked', { source })
+    scrollToSection('kit-allie')
+    const input = document.getElementById('kit-first-name')
+    if (input) setTimeout(() => input.focus({ preventScroll: true }), 150)
+  }
+
+  const updateKitField = (field) => (event) => {
+    const value = field === 'consent' ? event.target.checked : event.target.value
+    setKitForm((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const handleKitSubmit = async (event) => {
+    event.preventDefault()
+    if (kitSubmitting) return
+    setKitError('')
+
+    const firstName = kitForm.firstName.trim()
+    const lastName = kitForm.lastName.trim()
+    const email = kitForm.email.trim()
+    const phone = normalizePhone(kitForm.phone)
+
+    if (!firstName || !lastName || !email) {
+      setKitError('Merci de renseigner votre prénom, nom et adresse e-mail.')
+      return
+    }
+    if (!isValidPhone(phone)) {
+      setKitError('Merci de renseigner un numéro de téléphone valide.')
+      return
+    }
+    if (!kitForm.consent) {
+      setKitError('Merci de cocher la case pour recevoir le kit et nos conseils orientation.')
+      return
+    }
+
+    setKitSubmitting(true)
+    trackSiteEvent('parent_kit_submit_started')
+    try {
+      const { data } = await parentKitAPI.submitLead({
+        firstName,
+        lastName,
+        email,
+        phone,
+        consent: true,
+        source: 'parents_page'
+      })
+      const downloadUrl = data?.downloadUrl || DEFAULT_KIT_DOWNLOAD_URL
+      const fileName = data?.fileName || DEFAULT_KIT_FILE_NAME
+      setKitResult({
+        downloadUrl,
+        fileName,
+        emailSent: Boolean(data?.emailSent),
+        email
+      })
+      trackSiteEvent('parent_kit_download_unlocked')
+    } catch (err) {
+      trackSiteEvent('parent_kit_submit_failed')
+      console.error('Parent kit lead submission failed', err)
+      const message = err.response?.data?.error || err.response?.data?.message || 'Impossible d’envoyer votre demande pour le moment. Merci de réessayer.'
+      setKitError(message)
+    } finally {
+      setKitSubmitting(false)
+    }
+  }
+
   return (
     <main className="parents-landing">
       <SEO
@@ -270,13 +366,24 @@ export default function ParentsFormation() {
             <span className="parents-hero-levels">(Seconde, Première, Terminale)</span>
           </h1>
           <p className="parents-hero-lead">Devenez un allié orientation pour votre enfant et retrouvez le dialogue avec lui.</p>
+          <p className="parents-hero-panel-note">
+            Une formation pensée pour les parents, créée avec eux. Nous avons réuni un panel de
+            parents pour leur demander leurs attentes et leurs besoins vis-à-vis de l'orientation
+            de leurs enfants. Cette formation est donc pertinente, pratique et ludique.
+          </p>
           <ul className="parents-proof" aria-label="La formation en bref">
             <li><FiClock aria-hidden="true" /> 1 heure en direct</li>
             <li><FiCalendar aria-hidden="true" /> Selon vos disponibilités</li>
           </ul>
+          <div className="parents-hero-price">
+            <PromoPriceSummary formattedPrice={formattedPrice} compact />
+          </div>
           <div className="parents-hero-actions">
             <button type="button" className="primary-action zelia-button--lime parents-hero-cta" onClick={openRegistration}>
               Je m'inscris <FiArrowUpRight aria-hidden="true" />
+            </button>
+            <button type="button" className="secondary-action parents-hero-kit-cta" onClick={() => openKitDownload('hero')}>
+              <FiDownload aria-hidden="true" /> Télécharger le kit gratuit
             </button>
             <a className="secondary-action" href="#programme">Découvrir le programme</a>
           </div>
@@ -304,11 +411,135 @@ export default function ParentsFormation() {
       </section>
 
       <nav className="parents-section parents-page-nav" aria-label="Sur cette page">
+        <a href="#kit-allie">Le kit gratuit</a>
         <a href="#constat">Le constat</a>
         <a href="#programme">Le programme</a>
         <a href="#plan-action">Votre plan d'action</a>
         <a href="#inscription">L'inscription <FiArrowUpRight aria-hidden="true" /></a>
       </nav>
+
+      <section className="parents-kit-band" id="kit-allie" aria-labelledby="parents-kit-title">
+        <div className="parents-section parents-kit-grid">
+          <div className="parents-kit-copy">
+            <span className="parents-kit-eyebrow">KIT GRATUIT · PARENTS DE LYCÉENS</span>
+            <h2 className="parents-kit-title" id="parents-kit-title">Le kit de l'allié orientation.</h2>
+            <p className="parents-kit-lead">
+              7 fiches pratiques pour accompagner votre ado, de la seconde jusqu'aux réponses Parcoursup.
+              Les dates, les bonnes questions, les bons mots. Gratuit, en PDF, prêt à imprimer.
+            </p>
+            <dl className="parents-kit-metrics" aria-label="Contenu du kit">
+              {KIT_HIGHLIGHTS.map((item) => (
+                <div key={item.label}>
+                  <dt>{item.label}</dt>
+                  <dd className="parents-kit-metric-value">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="parents-kit-preview" aria-hidden="true">
+              <span className="parents-kit-preview-badge">PDF gratuit</span>
+              <div className="parents-kit-preview-copy">
+                <span className="parents-kit-preview-kicker">KIT PARENTS · 2026-2027</span>
+                <strong>Le kit de l'allié orientation.</strong>
+                <span className="parents-kit-preview-meta">7 fiches · zélia</span>
+              </div>
+              <div className="parents-kit-preview-art">
+                <FiFileText />
+              </div>
+            </div>
+          </div>
+
+          <div className="parents-kit-card">
+            <span className="parents-kit-pill">TÉLÉCHARGEMENT GRATUIT</span>
+            {kitResult ? (
+              <div className="parents-kit-success" role="status">
+                <h3>Votre kit est prêt !</h3>
+                <p>
+                  {kitResult.emailSent
+                    ? `Le lien de téléchargement vient aussi d'être envoyé à ${kitResult.email}.`
+                    : 'Cliquez ci-dessous pour télécharger immédiatement votre PDF.'}
+                </p>
+                <a
+                  href={kitResult.downloadUrl}
+                  download={kitResult.fileName}
+                  className="primary-action zelia-button--lime parents-kit-submit"
+                >
+                  <FiDownload aria-hidden="true" />
+                  Télécharger le kit (PDF)
+                </a>
+                <p className="parents-kit-footnote">7 fiches pratiques · Prêt à imprimer · 100% gratuit</p>
+              </div>
+            ) : (
+              <>
+                <h3>Recevez le kit dans votre boîte mail.</h3>
+                <form className="parents-kit-form" onSubmit={handleKitSubmit} noValidate>
+                  <label htmlFor="kit-first-name">
+                    <span>Prénom</span>
+                    <input
+                      id="kit-first-name"
+                      type="text"
+                      value={kitForm.firstName}
+                      onChange={updateKitField('firstName')}
+                      autoComplete="given-name"
+                      required
+                    />
+                  </label>
+                  <label htmlFor="kit-last-name">
+                    <span>Nom</span>
+                    <input
+                      id="kit-last-name"
+                      type="text"
+                      value={kitForm.lastName}
+                      onChange={updateKitField('lastName')}
+                      autoComplete="family-name"
+                      required
+                    />
+                  </label>
+                  <label htmlFor="kit-email">
+                    <span>E-mail</span>
+                    <input
+                      id="kit-email"
+                      type="email"
+                      placeholder="vous@exemple.fr"
+                      value={kitForm.email}
+                      onChange={updateKitField('email')}
+                      autoComplete="email"
+                      required
+                    />
+                  </label>
+                  <label htmlFor="kit-phone">
+                    <span>Téléphone</span>
+                    <input
+                      id="kit-phone"
+                      type="tel"
+                      placeholder="06 12 34 56 78"
+                      value={kitForm.phone}
+                      onChange={updateKitField('phone')}
+                      autoComplete="tel"
+                      required
+                    />
+                  </label>
+                  <label className="parents-kit-consent" htmlFor="kit-consent">
+                    <input
+                      id="kit-consent"
+                      type="checkbox"
+                      checked={kitForm.consent}
+                      onChange={updateKitField('consent')}
+                      required
+                    />
+                    <span>J'accepte de recevoir le kit et les conseils orientation de Zélia par e-mail et SMS. Désinscription en un clic.</span>
+                  </label>
+                  {kitError && <p className="parents-kit-error" role="alert">{kitError}</p>}
+                  <button type="submit" className="primary-action zelia-button--lime parents-kit-submit" disabled={kitSubmitting}>
+                    {kitSubmitting ? 'Préparation de votre kit…' : 'Recevoir mon kit'}
+                    <FiDownload aria-hidden="true" />
+                  </button>
+                </form>
+                <p className="parents-kit-footnote">Gratuit · Aucun spam · Déjà 1 500 élèves orientés en France</p>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
 
       <section className="parents-section parents-introduction" aria-labelledby="parents-intro-title">
         <div>
@@ -321,7 +552,7 @@ export default function ParentsFormation() {
           </p>
         </div>
         <div className="zelia-card parents-offer">
-          <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration}>
+          <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('introduction')}>
             Un bilan d'orientation privé classique coûte entre 300 et 800 €. Nous vous proposons
             une formation d'une heure, selon vos disponibilités, pour avoir les bonnes clefs de lecture
             et pouvoir l'accompagner au mieux. 100% satisfait ou remboursé sous 14 jours.
@@ -363,7 +594,7 @@ export default function ParentsFormation() {
                 Il lui faut juste la bonne méthode.
               </p>
             </div>
-            <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration}>
+            <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('reassurance')}>
               Une formation d'une heure selon vos disponibilités pour avoir les clefs afin de
               l'accompagner au mieux, 100% satisfait ou remboursé sous 14 jours.
             </TrainingCallToAction>
@@ -405,7 +636,7 @@ export default function ParentsFormation() {
             pratiques entre pairs.
           </p>
         </div>
-        <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration}>
+        <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('outcome')}>
           Vous repartez motivés en sachant quelles actions concrètes mettre en place et où trouver
           les bonnes informations. 100% satisfait ou remboursé sous 14 jours.
         </TrainingCallToAction>
@@ -431,12 +662,25 @@ export default function ParentsFormation() {
           <div className="zelia-card parents-confirmation">
             <span className="parents-eyebrow"><FiCheck aria-hidden="true" /> Inscription confirmée</span>
             <h3>Merci, votre accès à la formation est validé !</h3>
-            <p>Choisissez votre créneau d'une heure pour la session en direct :</p>
-            <div
-              className="calendly-inline-widget"
-              data-url={CALENDLY_URL}
-              style={{ minWidth: 0, height: 700, width: '100%' }}
-            />
+            <p>
+              Choisissez votre créneau d'une heure directement via ce formulaire. Nous vous
+              enverrons votre invitation par email juste après votre réservation :
+            </p>
+            <a
+              href={withZeliaUtm(BOOKING_FORM_URL)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="primary-action zelia-button--lime parents-booking-link"
+              onClick={() => {
+                if (bookingTrackedRef.current) return
+                bookingTrackedRef.current = true
+                trackSiteEvent('parent_training_booking_completed')
+              }}
+            >
+              <FiCalendar aria-hidden="true" />
+              Choisir mon créneau d'une heure
+              <FiArrowUpRight aria-hidden="true" />
+            </a>
           </div>
         ) : (
           <div className="parents-registration-grid">
@@ -444,7 +688,7 @@ export default function ParentsFormation() {
               <h3>Votre prochaine étape, en toute simplicité.</h3>
               <ol className="parents-registration-steps">
                 <li><span>01</span><div><strong>Inscrivez-vous</strong><p>Renseignez vos coordonnées et réglez votre formation par carte bancaire.</p></div></li>
-                <li><span>02</span><div><strong>Choisissez votre créneau</strong><p>Après le règlement, réservez votre session d'une heure selon vos disponibilités.</p></div></li>
+                <li><span>02</span><div><strong>Choisissez votre créneau</strong><p>Après le règlement, réservez votre session d'une heure via notre formulaire dédié ; vous recevez ensuite votre invitation.</p></div></li>
                 <li><span>03</span><div><strong>Avancez avec les bons outils</strong><p>Une méthode, un plan d'action et un groupe WhatsApp pour continuer à échanger.</p></div></li>
               </ol>
               <div className="parents-registration-guarantee"><FiShield aria-hidden="true" /><span>100% satisfait ou remboursé sous 14 jours.</span></div>
@@ -452,7 +696,7 @@ export default function ParentsFormation() {
             <form className="zelia-card parents-pricing-card" onSubmit={handleSubmit}>
               <div className="parents-price-heading">
                 <span className="parents-eyebrow">Formation Zélia — Parents</span>
-                {formattedPrice && <span className="parents-price-value">{formattedPrice}</span>}
+                <PromoPriceSummary formattedPrice={formattedPrice} />
                 <p>Une heure en direct, selon vos disponibilités.</p>
               </div>
               <div className="identity-form-grid">
@@ -473,6 +717,10 @@ export default function ParentsFormation() {
               <button type="submit" className="primary-action zelia-button--lime identity-submit" disabled={submitting}>
                 {submitting ? 'Redirection vers le paiement…' : "Je m'inscris et je paie"}
                 <FiArrowUpRight aria-hidden="true" />
+              </button>
+              <button type="button" className="secondary-action parents-kit-alt-cta" onClick={() => openKitDownload('pricing')}>
+                <FiDownload aria-hidden="true" />
+                Télécharger d'abord le kit allié orientation gratuit (PDF)
               </button>
               <p className="parents-price-note"><FiLock aria-hidden="true" /> Paiement sécurisé par carte bancaire via Stripe. Accès immédiat après paiement.</p>
               <p className="parents-price-note">Le choix du créneau d'une heure se fait juste après le règlement.</p>

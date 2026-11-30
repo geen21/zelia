@@ -26,9 +26,9 @@ function normalizePhoneNumber(value) {
     .trim()
 }
 
-function isValidOptionalPhoneNumber(value) {
+function isValidPhoneNumber(value) {
   const normalized = normalizePhoneNumber(value)
-  if (!normalized) return true
+  if (!normalized) return false
   const digits = normalized.replace(/\D/g, '')
   return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
 }
@@ -102,8 +102,8 @@ export default function Register() {
       setError('Indique ton prénom, ton nom et ton genre pour continuer.')
       return null
     }
-    if (!isValidOptionalPhoneNumber(completeIdentity.phoneNumber)) {
-      setError('Indique un numéro de téléphone valide ou laisse ce champ vide.')
+    if (!isValidPhoneNumber(completeIdentity.phoneNumber)) {
+      setError('Indique un numéro de téléphone valide pour continuer.')
       return null
     }
     if (!selectedDepartment.code) {
@@ -280,7 +280,7 @@ export default function Register() {
               </select>
             </label>
             <label>
-              <span>Téléphone <span className="identity-label-optional">(facultatif)</span></span>
+              <span>Téléphone</span>
               <input
                 type="tel"
                 inputMode="tel"
@@ -289,6 +289,7 @@ export default function Register() {
                 placeholder="06 12 34 56 78"
                 autoComplete="tel"
                 maxLength={30}
+                required
               />
             </label>
             <label>

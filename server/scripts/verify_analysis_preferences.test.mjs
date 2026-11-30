@@ -31,6 +31,7 @@ test('current request values take precedence, including an explicitly cleared pr
   }, saved)
   assert.deepEqual(context.searchProfile.formationPreferences, [])
   assert.equal(context.searchProfile.studyLocation, 'both')
+  assert.equal(context.locationLabel, "N'importe où")
   assert.deepEqual(context.searchProfile.strongSubjects, ['Sciences'])
   assert.equal(context.searchProfile.department, '06')
   assert.throws(() => buildOrientationSearchContext({}, [

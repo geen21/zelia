@@ -24,11 +24,11 @@
 .public-header .public-header__cta:hover { transform: translate(-2px, -2px); background: #2b3547; color: #fff; }
 .public-header .public-header__cta svg { width: 18px; height: 18px; flex-shrink: 0; }
 
-@media (max-width: 1050px) {
-  .public-header .public-header__links { gap: 18px; }
+@media (max-width: 1120px) {
+  .public-header .public-header__links { gap: 16px; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .public-header .public-header__nav { min-height: 76px; }
   .public-header .public-header__toggle { display: inline-flex; }
   .public-header .public-header__links { display: none; position: absolute; top: calc(100% - 2px); left: 0; right: 0; padding: 14px; border: 1px solid #25252c; border-radius: 18px; background: #fffbf7; box-shadow: 0 14px 30px #17203314; }

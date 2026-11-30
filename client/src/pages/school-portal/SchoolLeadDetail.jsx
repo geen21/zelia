@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { PiLockKey } from 'react-icons/pi'
 import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
-const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: 'Les deux', maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
+const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
 const profileLabels = { first_name: 'Prénom', last_name: 'Nom', age: 'Âge', gender: 'Genre', department: 'Département', school: 'Établissement actuel', phone_number: 'Téléphone' }
 const leadLabels = { classe_actuelle: 'Classe actuelle', niveau_vise: 'Niveau visé', departement: 'Département', budget: 'Budget', moyenne: 'Moyenne', preference_geo: 'Préférence géographique', matieres_fortes: 'Matières fortes' }
 

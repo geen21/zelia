@@ -18,7 +18,7 @@ async function prepare(viewport, authenticated = false) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
-  const state = { submissions:[],authMutations:[],errors:[],failSubmit:false,failSearch:false,inbox:'normal' }
+  const state = { submissions:[],demoRequests:[],authMutations:[],errors:[],failSubmit:false,failSearch:false,inbox:'normal' }
   page.on('pageerror',(error) => state.errors.push(error.message))
   await context.addInitScript(({ session,authenticated }) => {
     localStorage.setItem('token','student-session-marker')
@@ -39,6 +39,13 @@ async function prepare(viewport, authenticated = false) {
       return route.fulfill({
         status:state.failSearch ? 503 : 200,contentType:'application/json',
         body:JSON.stringify(state.failSearch ? { error:'Recherche indisponible.' } : { schools:[{ school_name:schoolName,source:'formation_france' },{ school_name:'Institut Exemple',source:'formation_france' }] })
+      })
+    }
+    if (url.pathname.endsWith('/api/school-portal/demo')) {
+      state.demoRequests.push(request.postDataJSON())
+      return route.fulfill({
+        status:201,contentType:'application/json',
+        body:JSON.stringify({ ok:true,emailSent:true,message:'Demande de démo envoyée.' })
       })
     }
     if (url.pathname.endsWith('/api/school-portal/register')) {
@@ -129,7 +136,21 @@ try {
 
   const links = await prepare({ width:1440,height:900 })
   await links.page.goto(`${base}/espace-ecoles`)
+  await expect(links.page.getByRole('navigation',{ name:'Navigation principale',exact:true })).toBeVisible()
   await expect(links.page.getByRole('link',{ name:'Demander mon inscription',exact:true })).toHaveCount(2)
+  await expect(links.page.getByRole('button',{ name:'Demander une démo',exact:true })).toHaveCount(2)
+  await links.page.getByRole('button',{ name:'Demander une démo',exact:true }).first().click()
+  await links.page.locator('#demo-school-name').fill(schoolName)
+  await links.page.locator('#demo-first-name').fill('Camille')
+  await links.page.locator('#demo-last-name').fill('Martin')
+  await links.page.locator('#demo-email').fill('school@example.com')
+  await links.page.locator('#demo-phone').fill('06 12 34 56 78')
+  await links.page.locator('#demo-message').fill('Démo 3 campus')
+  await links.page.getByRole('button',{ name:'Envoyer ma demande de démo',exact:true }).click()
+  await expect(links.page.getByRole('status')).toContainText('Demande de démo envoyée')
+  assert.deepEqual(links.state.demoRequests[0],{
+    schoolName,firstName:'Camille',lastName:'Martin',email:'school@example.com',phone:'06 12 34 56 78',message:'Démo 3 campus'
+  })
   await links.page.getByRole('link',{ name:'Demander mon inscription',exact:true }).first().click()
   await expect(links.page.getByRole('heading',{ name:'Inscription partenaire / \u00e9cole',exact:true })).toBeVisible()
   await links.page.goto(`${base}/espace-ecoles/connexion`)

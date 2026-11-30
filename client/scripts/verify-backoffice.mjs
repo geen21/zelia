@@ -103,7 +103,7 @@ const base = process.env.BACKOFFICE_TEST_URL || 'http://127.0.0.1:5187'
 const output = join(tmpdir(),'zelia-backoffice-tests')
 await mkdir(output,{ recursive: true })
 const admin = { id:'11111111-1111-4111-8111-111111111111',email:'joris.geerdes@21datas.ch' }
-const user = { id:'33333333-3333-4333-8333-333333333333',email:'student@example.com',first_name:'Camille',last_name:'Martin',created_at:'2026-09-20T12:00:00Z',account_type:'student',is_suspended:false }
+const user = { id:'33333333-3333-4333-8333-333333333333',email:'student@example.com',first_name:'Camille',last_name:'Martin',department:'75',department_code:'75',is_active_student:true,created_at:'2026-09-20T12:00:00Z',account_type:'student',is_suspended:false }
 const partner = { id:'44444444-4444-4444-8444-444444444444',school_name:'École Numérique',formation_name:'Bachelor Développement Web',city:'Paris',diploma_level:'Bac+3',link:'https://example.com/partenaire',is_active:true,show_in_results:true,highlight_in_results:true,results_priority:0,portal_company_id:1 }
 const school = { id:1,name:'École Numérique',email:'school@example.com',owner_id:user.id,approved_at:null,contact_first_name:'Camille',contact_last_name:'Martin',created_at:'2026-09-20T12:00:00Z' }
 const analysis = { id:1,user_id:user.id,email:user.email,first_name:user.first_name,last_name:user.last_name,questionnaire_type:'inscription',updated_at:'2026-09-20T12:00:00Z' }
@@ -166,13 +166,25 @@ async function prepare(viewport,authenticated = true,denied = false) {
     else if (path === '/overview') data = { users:51,suspendedUsers:0,schools:1,approvedSchools:0,nationalFormations:127000,customFormations:1,partnerFormations:1,results:1,recentActions:[] }
     else if (path === '/student-growth') {
       const days = Number(url.searchParams.get('days') || 30)
+      const department = url.searchParams.get('department') || ''
+      const activity = url.searchParams.get('activity') || 'all'
       const end = new Date().toISOString().slice(0,10)
-      data = { periodDays:days,totalStudents:48,newStudents:18,points:Array.from({ length:days },(_,index) => ({ date:new Date(Date.parse(`${end}T00:00:00Z`) - (days-1-index)*86400000).toISOString().slice(0,10),registrations:Math.floor((index+1)*18/days)-Math.floor(index*18/days),total:30+Math.floor((index+1)*18/days) })) }
+      const scopedActive = department === '75' ? 12 : 20
+      const scopedInactive = department === '75' ? 8 : 28
+      const newActive = department === '75' ? 5 : 8
+      const newInactive = department === '75' ? 3 : 10
+      const totalStudents = activity === 'active' ? scopedActive : activity === 'inactive' ? scopedInactive : scopedActive + scopedInactive
+      const newStudents = activity === 'active' ? newActive : activity === 'inactive' ? newInactive : newActive + newInactive
+      const opening = Math.max(0, totalStudents - newStudents)
+      data = { periodDays:days,department,activity,totalStudents,newStudents,activeStudents:scopedActive,inactiveStudents:scopedInactive,newActiveStudents:newActive,newInactiveStudents:newInactive,points:Array.from({ length:days },(_,index) => ({ date:new Date(Date.parse(`${end}T00:00:00Z`) - (days-1-index)*86400000).toISOString().slice(0,10),registrations:Math.floor((index+1)*newStudents/days)-Math.floor(index*newStudents/days),total:opening+Math.floor((index+1)*newStudents/days) })) }
     }
     else if (path === '/users') {
       const offset = Number(url.searchParams.get('offset')) || 0
-      const rows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com` }))]
-      data = { items:rows.slice(offset,offset+50),total:51 }
+      const department = url.searchParams.get('department') || ''
+      const activity = url.searchParams.get('activity') || 'all'
+      const allRows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com`,department:index < 10 ? '75' : '69',department_code:index < 10 ? '75' : '69',is_active_student:index % 2 === 0 }))]
+      const rows = allRows.filter((row) => (!department || row.department_code === department) && (activity === 'all' || row.is_active_student === (activity === 'active')))
+      data = { items:rows.slice(offset,offset+50),total:rows.length }
     } else if (path.startsWith('/users/')) data = userDetails
     else if (path === '/school-options') data = { items:[{ school_name: school.name,source:'formation_france' }] }
     else if (path === '/schools') data = { items:[school],total:1 }
@@ -259,6 +271,17 @@ try {
   await expect.poll(() => page.locator('.bo-growth .apexcharts-line').evaluate((line) => { const bounds = line.getBBox(); return bounds.width > 50 && bounds.height > 5 })).toBe(true)
   await page.getByRole('combobox',{ name:'Période du graphique',exact:true }).selectOption('90')
   await expect(page.locator('.bo-growth .apexcharts-svg')).toBeVisible()
+  await expect(page.locator('.bo-growth-breakdown')).toContainText('20')
+  await expect(page.locator('.bo-growth-breakdown')).toContainText('28')
+  await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('75')
+  await expect(page.locator('.bo-growth-summary')).toContainText('20 élèves inscrits')
+  await expect(page.locator('.bo-growth-summary')).toContainText('75 — Paris')
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('active')
+  await expect(page.locator('.bo-growth-summary')).toContainText('12 élèves actifs')
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('inactive')
+  await expect(page.locator('.bo-growth-summary')).toContainText('8 élèves non actifs')
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('all')
+  await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('')
   await page.getByText('Données quotidiennes',{ exact:true }).click()
   await expect(page.locator('.bo-growth-data tbody tr')).toHaveCount(90)
   await page.getByText('Données quotidiennes',{ exact:true }).click()
@@ -267,6 +290,15 @@ try {
   await page.evaluate(() => window.scrollTo(0,0))
   await page.screenshot({ path:join(output,'desktop.png'),fullPage:true })
   await page.getByRole('link',{ name:'Utilisateurs',exact:true }).click()
+  await expect(page.getByText('51 résultats')).toBeVisible()
+  await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('75')
+  await expect(page.getByText('11 résultats')).toBeVisible()
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('active')
+  await expect(page.getByText('6 résultats')).toBeVisible()
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('inactive')
+  await expect(page.getByText('5 résultats')).toBeVisible()
+  await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('all')
+  await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('')
   await expect(page.getByText('51 résultats')).toBeVisible()
   await page.getByRole('button',{ name:'Page suivante',exact:true }).click()
   await expect(page.getByText('51–51')).toBeVisible()

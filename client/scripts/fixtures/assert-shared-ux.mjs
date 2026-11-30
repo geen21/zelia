@@ -14,7 +14,7 @@ export async function assertSharedUX(page) {
     if (innerWidth >= 1024) {
       for (const container of root.querySelectorAll(
         '.public-header__nav, .public-footer__container, .zelia-home-container, .metier-container, ' +
-        '.fp-page .container, .blog-page .container, .parents-section, .dash-home, .dz-page, ' +
+        '.fp-page .container, .blog-page .container, .parents-section, .school-section, .equipe-container, .dash-home, .dz-page, ' +
         '.results-page, .formation-explorer, .tool-experience, .outils-page, .n4-page, .n17-page'
       )) {
         const box = container.getBoundingClientRect()
@@ -58,7 +58,7 @@ export async function assertSharedUX(page) {
       if (appearance.borderTopWidth !== '2px' || appearance.borderTopColor !== 'rgb(37, 37, 44)' ||
           appearance.borderRadius !== (innerWidth <= 600 ? '20px' : '24px')) problems.push(`Card variant: ${card.className}`)
     }
-    const isPublic = location.pathname === '/' || /^\/(?:parents|blog|formations|metiers|legal)(?:\/|$)/.test(location.pathname)
+    const isPublic = location.pathname === '/' || /^\/espace-ecoles\/?$/.test(location.pathname) || /^\/(?:parents|equipe|blog|formations|metiers|legal)(?:\/|$)/.test(location.pathname)
     if (root.querySelectorAll('.public-footer').length !== (isPublic ? 1 : 0)) problems.push('Footer context')
     const footer = root.querySelector('.public-footer')
     if (footer && footer.getBoundingClientRect().top + scrollY < innerHeight - 1) problems.push('Unreserved public content height')

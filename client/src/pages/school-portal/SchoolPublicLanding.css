@@ -1,0 +1,355 @@
+.school-landing {
+  min-height: 100vh;
+  color: var(--ui-ink);
+  background: var(--ui-cream);
+}
+
+.school-landing :is(h1, h2, h3, h4, p, ul, ol) { margin: 0; }
+.school-landing :is(h1, h2, h3, h4) { color: var(--ui-ink); line-height: 1.2; }
+.school-landing p { color: var(--ui-muted); font-size: 16px; line-height: 1.65; }
+.school-landing svg { flex-shrink: 0; width: 20px; height: 20px; }
+.school-landing :is(section[id], nav[id]) { scroll-margin-top: 108px; }
+
+.school-section {
+  width: min(calc(100% - var(--ui-gutter) * 2), var(--ui-wide));
+  max-width: var(--ui-wide);
+  margin: 0 auto;
+  padding-block: 64px;
+}
+
+.school-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.school-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+  width: min(calc(100% - var(--ui-gutter) * 2), var(--ui-wide));
+  margin: 32px auto 0;
+  padding: clamp(24px, 3.4vw, 48px);
+  border: 2px solid var(--ui-line);
+  border-radius: 32px;
+  background: #e9fbd6;
+  box-shadow: 6px 6px 0 var(--ui-ink);
+}
+
+.school-hero-copy { max-width: 680px; min-width: 0; }
+.school-title-mark {
+  background: var(--ui-pink);
+  padding-inline: 0.08em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.school-hero-lead {
+  max-width: 54ch;
+  margin-top: 20px;
+  color: var(--ui-ink);
+  font-size: 17px;
+}
+.school-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 0;
+  margin-top: 22px;
+  list-style: none;
+}
+.school-proof li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ui-ink);
+}
+.school-proof svg { width: 16px; height: 16px; }
+.school-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.school-hero-secondary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+.school-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.school-inline-link:hover { color: #2b3547; }
+
+.school-hero-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border: 2px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-cream);
+  box-shadow: var(--ui-shadow);
+  min-width: 0;
+}
+.school-hero-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ui-ink);
+}
+.school-hero-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-lime);
+  font-size: 11px;
+  font-weight: 800;
+}
+.school-hero-steps {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+.school-hero-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #d7d2ca;
+  border-radius: 16px;
+  background: #fff;
+}
+.school-hero-step-num {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ui-line);
+  border-radius: 50%;
+  background: var(--ui-lime);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.school-hero-steps li:nth-child(2) .school-hero-step-num { background: #fce8fa; }
+.school-hero-steps strong {
+  display: block;
+  font-size: 15px;
+  color: var(--ui-ink);
+  margin-bottom: 3px;
+}
+.school-hero-steps p { font-size: 13px; line-height: 1.5; }
+
+.school-page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.school-page-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+.school-page-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.school-page-nav a:hover {
+  color: var(--ui-ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.school-section-head { margin-bottom: 32px; }
+.school-section-head p { margin-top: 12px; max-width: 60ch; }
+
+.school-benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.school-benefit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.school-benefit-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-lime);
+  color: var(--ui-ink);
+}
+.school-benefit-card:nth-child(even) .school-benefit-icon { background: #fce8fa; }
+.school-benefit-card h3 { font-size: 20px; font-weight: 800; }
+.school-benefit-card p { font-size: 14px; }
+
+.school-cta-band {
+  background: #f5f2ed;
+  border-block: 1px solid #ded9d3;
+}
+.school-cta-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+}
+.school-cta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--ui-lime);
+}
+.school-cta-card p { color: var(--ui-ink); font-size: 15px; }
+.school-cta-card .primary-action,
+.school-cta-card .secondary-action { width: 100%; }
+
+.school-demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: clamp(28px, 5vw, 72px);
+}
+.school-demo-points {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 0;
+  list-style: none;
+}
+.school-demo-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--ui-ink);
+  font-weight: 500;
+}
+.school-demo-points svg { margin-top: 3px; width: 18px; height: 18px; color: #345520; }
+.school-demo-direct {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #ded9d3;
+  font-size: 14px;
+}
+.school-demo-direct a {
+  color: var(--ui-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.school-demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(22px, 3vw, 34px);
+}
+.school-demo-form {
+  display: grid;
+  gap: 16px;
+}
+.school-demo-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.school-demo-form label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.school-demo-form input,
+.school-demo-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px !important;
+  border: 1px solid #777580 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  color: var(--ui-ink) !important;
+  font-size: 15px !important;
+}
+.school-demo-form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.school-demo-submit { width: 100%; }
+.school-demo-error {
+  color: var(--ui-error);
+  font-size: 14px;
+  font-weight: 600;
+}
+.school-demo-success {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 0;
+}
+.school-demo-success h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ui-success);
+}
+
+@media (max-width: 1000px) {
+  .school-hero,
+  .school-cta-inner,
+  .school-demo-grid { grid-template-columns: minmax(0, 1fr); }
+  .school-benefits-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .school-section { padding-block: 44px; }
+  .school-hero {
+    margin-top: 20px;
+    padding: 24px 20px;
+    border-radius: 24px;
+    box-shadow: 4px 4px 0 var(--ui-ink);
+  }
+  .school-hero-actions { flex-direction: column; }
+  .school-hero-actions > * { width: 100%; }
+  .school-benefits-grid,
+  .school-demo-row { grid-template-columns: minmax(0, 1fr); }
+}

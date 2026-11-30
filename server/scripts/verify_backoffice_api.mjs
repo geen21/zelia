@@ -82,7 +82,17 @@ try {
   assert.deepEqual(await me.json(),{ user: joris })
   assert.equal((await request('/users?limit=101')).status,400)
   assert.equal((await request('/student-growth?days=90')).status,200)
-  assert.deepEqual(calls.find((call) => call.name === 'backoffice_student_growth').args,{ p_days:90 })
+  assert.deepEqual(calls.find((call) => call.name === 'backoffice_student_growth').args,{ p_days:90,p_department:'',p_activity:'all' })
+  assert.equal((await request('/student-growth?days=30&department=Paris&activity=active')).status,200)
+  assert.deepEqual(calls.filter((call) => call.name === 'backoffice_student_growth').at(-1).args,{ p_days:30,p_department:'75',p_activity:'active' })
+  assert.equal((await request('/student-growth?days=30&activity=inactive')).status,200)
+  assert.deepEqual(calls.filter((call) => call.name === 'backoffice_student_growth').at(-1).args,{ p_days:30,p_department:'',p_activity:'inactive' })
+  for (const query of ['department=99','department=Toulouse','activity=unknown']) {
+    assert.equal((await request(`/student-growth?days=30&${query}`)).status,400)
+    assert.equal((await request(`/users?${query}`)).status,400)
+  }
+  assert.equal((await request('/users?department=Rhône&activity=active&type=student')).status,200)
+  assert.deepEqual(calls.filter((call) => call.name === 'backoffice_users').at(-1).args,{ p_query:'',p_status:'all',p_type:'student',p_limit:50,p_offset:0,p_department:'69',p_activity:'active' })
   for (const days of ['0','31','999','invalid','']) assert.equal((await request(`/student-growth?days=${days}`)).status,400)
   assert.equal((await request('/users?offset=-1')).status,400)
   assert.equal((await request(`/selections?source=partner&user_id=${student.id}&q=Bachelor&limit=5&offset=10`)).status,200)
@@ -217,7 +227,12 @@ try {
   assert.equal((await request('/formations/national/1','joris','PATCH',{})).status,404)
   rpcError = { code:'PGRST202' }
   assert.equal((await request('/overview')).status,503)
-  assert.equal((await request('/student-growth')).status,503)
+  const missingGrowth = await request('/student-growth')
+  assert.equal(missingGrowth.status,503)
+  assert.match((await missingGrowth.json()).message,/migration_backoffice_user_stats_filters\.sql/)
+  const missingUsersFilter = await request('/users?activity=active')
+  assert.equal(missingUsersFilter.status,503)
+  assert.match((await missingUsersFilter.json()).message,/migration_backoffice_user_stats_filters\.sql/)
   assert.equal((await request('/selections')).status,503)
   assert.equal((await request('/recommendations')).status,503)
   rpcError = null

@@ -74,9 +74,12 @@
 .bo-growth { margin: 28px 0; padding: 20px 0; border-top: 1px solid var(--bo-line); border-bottom: 1px solid var(--bo-line); min-width: 0; }
 .bo-growth-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .bo-growth-heading h2 { margin: 0; }
-.bo-growth-heading select { width: auto; padding: 8px 10px; border: 1px solid var(--bo-line); background: #fff; border-radius: 4px; }
+.bo-growth-note { margin: 4px 0 0; font-size: 12px; }
+.bo-growth-heading select { width: auto; max-width: 230px; padding: 8px 10px; border: 1px solid var(--bo-line); background: #fff; border-radius: 4px; }
 .bo-growth-summary { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 16px 0 8px; color: var(--bo-muted); font-size: 13px; }
 .bo-growth-summary strong { color: var(--bo-ink); font-size: 22px; }
+.bo-growth-breakdown { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 12px; color: var(--bo-muted); font-size: 13px; }
+.bo-growth-breakdown strong { color: var(--bo-ink); font-weight: 600; }
 .bo-growth-plot { width: 100%; min-width: 0; min-height: 280px; }
 .bo-growth-plot > p { padding: 24px 0; }
 .bo-growth-data { margin-top: 8px; font-size: 13px; }

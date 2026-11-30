@@ -234,6 +234,10 @@ export const parentTrainingAPI = {
   verifySession: (sessionId) => apiClient.post('/payments/parent-training/verify', { sessionId })
 }
 
+export const parentKitAPI = {
+  submitLead: (payload = {}) => apiClient.post('/parents/kit/leads', payload)
+}
+
 export const shareAPI = {
   sendResults: (payload = {}) => apiClient.post('/share/results', payload)
 }

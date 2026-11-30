@@ -168,7 +168,7 @@ const MICRO_STEPS = [
     options: [
       { label: 'Près de chez moi', value: 'near_home' },
       { label: 'Changer de ville', value: 'move_city' },
-      { label: 'Les deux', value: 'both' }
+      { label: "N'importe où", value: 'both' }
     ]
   },
   {

@@ -174,7 +174,7 @@ try {
     await page.getByLabel('Nom', { exact: true }).fill('Martin')
     await page.getByLabel('Genre', { exact: true }).selectOption('Femme')
     await page.getByLabel('Département', { exact: true }).selectOption('75')
-    await page.getByLabel('Téléphone (facultatif)', { exact: true }).fill('06 12 34 56 78')
+    await page.getByLabel('Téléphone', { exact: true }).fill('06 12 34 56 78')
     await page.getByLabel('Email', { exact: true }).fill('private@example.test')
     await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
     await page.getByRole('checkbox').first().check()
@@ -282,14 +282,15 @@ try {
 
   await check('parents-checkout', { failCheckout: true }, async ({ page, state }) => {
     await page.goto(`${base}/parents`)
-    await page.getByLabel('Prénom', { exact: true }).fill('Camille')
-    await page.getByLabel('Nom', { exact: true }).fill('Martin')
-    await page.getByLabel('Email', { exact: true }).fill('private@example.test')
-    await page.getByRole('button', { name: "Je m'inscris et je paie" }).click()
+    const pricingCard = page.locator('#inscription .parents-pricing-card')
+    await pricingCard.getByLabel('Prénom', { exact: true }).fill('Camille')
+    await pricingCard.getByLabel('Nom', { exact: true }).fill('Martin')
+    await pricingCard.getByLabel('Email', { exact: true }).fill('private@example.test')
+    await pricingCard.getByRole('button', { name: "Je m'inscris et je paie" }).click()
     await expect.poll(() => count(state, 'parent_training_checkout_failed')).toBe(1)
     assert.equal(count(state, 'parent_training_payment_confirmed'), 0)
     state.failCheckout = false
-    await page.getByRole('button', { name: "Je m'inscris et je paie" }).click()
+    await pricingCard.getByRole('button', { name: "Je m'inscris et je paie" }).click()
     await expect(page).toHaveURL(`${base}/__analytics-checkout`)
     assert.equal(count(state, 'parent_training_checkout_started'), 2)
     assert.equal(count(state, 'parent_training_checkout_redirected'), 1)
@@ -301,14 +302,15 @@ try {
       await expect.poll(() => count(state, paid ? 'parent_training_payment_confirmed' : 'parent_training_payment_pending')).toBe(1)
       assert.equal(count(state, 'parent_training_payment_confirmed'), paid ? 1 : 0)
       if (paid) {
-        await page.evaluate(() => {
-          for (const origin of ['https://untrusted.example', 'https://calendly.com', 'https://calendly.com']) {
-            dispatchEvent(new MessageEvent('message', { origin, data: { event: 'calendly.event_scheduled', payload: { email: 'private@example.test' } } }))
-          }
-        })
+        const bookingLink = page.locator('.parents-booking-link')
+        await expect(bookingLink).toBeVisible()
+        const [popup] = await Promise.all([page.waitForEvent('popup'), bookingLink.click()])
+        await popup.close()
+        const [popup2] = await Promise.all([page.waitForEvent('popup'), bookingLink.click()])
+        await popup2.close()
         await expect.poll(() => count(state, 'parent_training_booking_completed')).toBe(1)
         await page.reload()
-        await expect(page.locator('.calendly-inline-widget')).toBeVisible()
+        await expect(page.locator('.parents-booking-link')).toBeVisible()
         assert.equal(count(state, 'parent_training_payment_confirmed'), 1, 'Reloading a receipt must not count another conversion.')
       }
       for (const view of state.events.filter((event) => event.event === 'Pageview')) assert.equal(view.pagePath, '/parents')

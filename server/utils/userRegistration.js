@@ -1,4 +1,4 @@
-const INVALID_PHONE_MESSAGE = 'Indique un numéro de téléphone valide ou laisse ce champ vide.'
+const INVALID_PHONE_MESSAGE = 'Indique un numéro de téléphone valide.'
 
 export function normalizePhoneNumber(value) {
   return String(value ?? '')
@@ -7,11 +7,17 @@ export function normalizePhoneNumber(value) {
     .trim()
 }
 
+export function isValidPhoneNumber(value) {
+  const normalized = normalizePhoneNumber(value)
+  if (!normalized) return false
+  const digits = normalized.replace(/\D/g, '')
+  return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
+}
+
 export function isValidOptionalPhoneNumber(value) {
   const normalized = normalizePhoneNumber(value)
   if (!normalized) return true
-  const digits = normalized.replace(/\D/g, '')
-  return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
+  return isValidPhoneNumber(normalized)
 }
 
 export function createRegisterHandler({ supabase, supabaseAdmin }) {
@@ -25,7 +31,7 @@ export function createRegisterHandler({ supabase, supabaseAdmin }) {
 
       const rawPhoneNumber = userData?.numeroTelephone ?? userData?.numero_telephone ?? userData?.phone_number ?? ''
       const phoneNumber = normalizePhoneNumber(rawPhoneNumber)
-      if (!isValidOptionalPhoneNumber(phoneNumber)) {
+      if (!isValidPhoneNumber(phoneNumber)) {
         return res.status(400).json({ error: INVALID_PHONE_MESSAGE })
       }
 

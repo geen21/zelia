@@ -9,7 +9,7 @@ import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 const expect = baseExpect.configure({ timeout: 15000 })
 const base = process.env.PUBLIC_NAV_TEST_URL || 'http://127.0.0.1:5187'
 const origin = new URL(base).origin
-const paths = ['/', '/parents', '/blog', `/blog/${blogPosts[0].slug}`, '/blog/choisir-ses-etudes-sans-pression', '/formations', '/formations/123-navigation-test', '/metiers/', '/legal/mentions-legales', '/legal/conditions']
+const paths = ['/', '/espace-ecoles', '/parents', '/equipe', '/blog', `/blog/${blogPosts[0].slug}`, '/blog/choisir-ses-etudes-sans-pression', '/formations', '/formations/123-navigation-test', '/metiers/', '/legal/mentions-legales', '/legal/conditions']
 const output = await mkdtemp(join(tmpdir(), 'zelia-public-nav-'))
 const browser = await chromium.launch({ headless: true })
 console.log(`Navigation screenshots: ${output}`)
@@ -96,12 +96,12 @@ try {
         const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
         await expect(nav).toHaveCount(1)
         const expectedLinks = [
-          ['Ambassadeur', '/espace-ecoles'], ['Parents', '/parents'], ['Le blog', '/blog']
+          ['Écoles', '/espace-ecoles'], ['Parents', '/parents'], ['Le blog', '/blog']
         ]
         const hasMetiers = await nav.locator('a[href="/metiers/"]').count() > 0
         if (process.env.VITE_METIER_PAGES_ENABLED !== undefined) assert.equal(hasMetiers, process.env.VITE_METIER_PAGES_ENABLED === 'true')
         if (hasMetiers) expectedLinks.push(['Métiers', '/metiers/'])
-        expectedLinks.push(['Me connecter', '/login'], ['Me découvrir', '/orientation'])
+        expectedLinks.push(['Formations', '/formations'], ["L'équipe", '/equipe'], ['Me connecter', '/login'], ['Me découvrir', '/orientation'])
         const links = nav.locator('.public-header__links > a')
         assert.deepEqual(await links.evaluateAll((elements) => elements.map((link) => [link.textContent.trim(), link.getAttribute('href')])), expectedLinks)
         await expect(nav.getByRole('link', { name: 'Accueil Zélia', exact: true })).toHaveAttribute('href', '/')
@@ -119,7 +119,7 @@ try {
           for (const [name] of expectedLinks) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
           await assertBounds(page)
           await toggle.press('Tab')
-          await expect(nav.getByRole('link', { name: 'Ambassadeur', exact: true })).toBeFocused()
+          await expect(nav.getByRole('link', { name: 'Écoles', exact: true })).toBeFocused()
           await page.keyboard.press('Escape')
           await expect(toggle).toHaveAttribute('aria-expanded', 'false')
           await expect(toggle).toBeFocused()
@@ -136,7 +136,7 @@ try {
         }
         console.log(`OK shared menu ${width}px ${path}`)
       }
-      for (const [name, path] of [['Parents', '/parents'], ['Le blog', '/blog'], ['Accueil Zélia', '/']]) {
+      for (const [name, path] of [['Écoles', '/espace-ecoles'], ['Parents', '/parents'], ["L'équipe", '/equipe'], ['Le blog', '/blog'], ['Formations', '/formations'], ['Accueil Zélia', '/']]) {
         const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
         if (width <= 900 && path !== '/') await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
         await nav.getByRole('link', { name, exact: true }).click()
@@ -145,10 +145,8 @@ try {
         assert.deepEqual(await signature(page), reference, 'Client-side navigation must preserve the shared menu.')
       }
       assert.deepEqual(errors, [])
-      const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
-      if (width <= 900) await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
-      await nav.getByRole('link', { name: 'Ambassadeur', exact: true }).click()
-      await expect(page).toHaveURL(`${base}/espace-ecoles`)
+      await page.goto(`${base}/espace-ecoles/connexion`, { waitUntil: 'domcontentloaded' })
+      await expect(page).toHaveURL(`${base}/espace-ecoles/connexion`)
       await expect(page.locator('.zelia-ui, .public-footer')).toHaveCount(0)
     } finally {
       await context.close()

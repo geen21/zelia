@@ -6,9 +6,10 @@ import '../zelia-ui.css'
 
 export default function ZeliaTheme({ children }) {
   const { pathname } = useLocation()
-  if (/^\/(?:espace-ecoles|admin)(?:\/|$)/.test(pathname)) return children
+  const isSchoolLanding = /^\/espace-ecoles\/?$/.test(pathname)
+  if (/^\/admin(?:\/|$)/.test(pathname) || (/^\/espace-ecoles\//.test(pathname) && !isSchoolLanding)) return children
 
-  const isPublic = pathname === '/' || /^\/(?:parents|blog|formations|metiers|legal)(?:\/|$)/.test(pathname)
+  const isPublic = pathname === '/' || isSchoolLanding || /^\/(?:parents|equipe|blog|formations|metiers|legal)(?:\/|$)/.test(pathname)
   const isLegal = pathname.startsWith('/legal/')
 
   return (

@@ -69,6 +69,12 @@ const staticPublicPages = [
     url: `${ORIGIN}/parents`
   },
   {
+    outputFile: ['equipe', 'index.html'],
+    title: "L'équipe derrière Zélia — Nicolas Wiegele & Joris Geerdes",
+    description: "Deux meilleurs amis, deux cerveaux complémentaires : découvrez l'équipe qui a créé Zélia pour aider les lycéens et étudiants à trouver leur voie sans galérer.",
+    url: `${ORIGIN}/equipe`
+  },
+  {
     outputFile: ['formations', 'index.html'],
     title: 'Formations en France - Toutes les formations post-bac | Zelia',
     description: "Explore des dizaines de milliers de formations en France : BTS, BUT, licences, écoles d'ingénieurs et plus. Trouve la formation qui te correspond avec Zelia.",

@@ -6,7 +6,7 @@ import express from 'express'
 import { PGlite } from '@electric-sql/pglite'
 import {
   createRegisterHandler,
-  isValidOptionalPhoneNumber,
+  isValidPhoneNumber,
   normalizePhoneNumber
 } from '../utils/userRegistration.js'
 
@@ -199,18 +199,19 @@ async function createPgFixture({ runTrigger = true } = {}) {
   }
 }
 
-test('phone normalization and optional validation handle empty, French, international and invalid inputs', () => {
+test('phone normalization and required validation handle empty, French, international and invalid inputs', () => {
   assert.equal(normalizePhoneNumber(''), '')
   assert.equal(normalizePhoneNumber('   '), '')
   assert.equal(normalizePhoneNumber('\u202A+33\u00A06\u00A012\u00A034\u00A056\u00A078\u202C'), '+33 6 12 34 56 78')
-  assert.equal(isValidOptionalPhoneNumber(''), true)
-  assert.equal(isValidOptionalPhoneNumber('06 12 34 56 78'), true)
-  assert.equal(isValidOptionalPhoneNumber('+41 79 123 45 67'), true)
-  assert.equal(isValidOptionalPhoneNumber('abc'), false)
-  assert.equal(isValidOptionalPhoneNumber('12345'), false)
+  assert.equal(isValidPhoneNumber(''), false)
+  assert.equal(isValidPhoneNumber('   '), false)
+  assert.equal(isValidPhoneNumber('06 12 34 56 78'), true)
+  assert.equal(isValidPhoneNumber('+41 79 123 45 67'), true)
+  assert.equal(isValidPhoneNumber('abc'), false)
+  assert.equal(isValidPhoneNumber('12345'), false)
 })
 
-test('user registration persists optional phone_number in profiles via DB trigger, allows empty phone, and grants authenticated updates', async () => {
+test('user registration requires phone_number, persists it in profiles via DB trigger, and grants authenticated updates', async () => {
   const fixture = await createPgFixture({ runTrigger: true })
   try {
     // 1. Register WITH phone number
@@ -246,7 +247,7 @@ test('user registration persists optional phone_number in profiles via DB trigge
       phone_number: '+33 6 12 34 56 78'
     })
 
-    // 2. Register WITHOUT phone number (optional)
+    // 2. Reject missing phone number without creating an account
     const withoutPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -261,36 +262,20 @@ test('user registration persists optional phone_number in profiles via DB trigge
         }
       })
     })
-    assert.equal(withoutPhoneRes.status, 201)
-    const withoutPhoneBody = await withoutPhoneRes.json()
-    const userWithoutPhoneId = withoutPhoneBody.user.id
-    assert.equal(fixture.createdUsers[1].user_metadata.phone_number, '')
+    assert.equal(withoutPhoneRes.status, 400)
+    assert.equal(fixture.createdUsers.length, 1)
 
-    const profileWithoutPhone = (await fixture.pg.query(
-      'SELECT first_name, phone_number FROM public.profiles WHERE id = $1',
-      [userWithoutPhoneId]
-    )).rows[0]
-    assert.deepEqual(profileWithoutPhone, {
-      first_name: 'Alex',
-      phone_number: ''
-    })
-
-    // Verify authenticated RLS & column-level GRANTs allow updating phone_number to null or a number
-    await fixture.pg.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userWithoutPhoneId])
+    // Verify authenticated RLS & column-level GRANTs allow updating phone_number
+    await fixture.pg.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userWithPhoneId])
     await fixture.pg.exec('SET ROLE authenticated')
-    await fixture.pg.query('UPDATE public.profiles SET phone_number = NULL WHERE id = $1', [userWithoutPhoneId])
+    await fixture.pg.query("UPDATE public.profiles SET phone_number = '06 99 88 77 66' WHERE id = $1", [userWithPhoneId])
     assert.equal(
-      (await fixture.pg.query('SELECT phone_number FROM public.profiles WHERE id = $1', [userWithoutPhoneId])).rows[0].phone_number,
-      null
-    )
-    await fixture.pg.query("UPDATE public.profiles SET phone_number = '06 99 88 77 66' WHERE id = $1", [userWithoutPhoneId])
-    assert.equal(
-      (await fixture.pg.query('SELECT phone_number FROM public.profiles WHERE id = $1', [userWithoutPhoneId])).rows[0].phone_number,
+      (await fixture.pg.query('SELECT phone_number FROM public.profiles WHERE id = $1', [userWithPhoneId])).rows[0].phone_number,
       '06 99 88 77 66'
     )
     await fixture.pg.exec('RESET ROLE')
 
-    // 3. Reject malformed non-empty phone number without creating an account
+    // 3. Reject malformed phone number without creating an account
     const invalidPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -307,7 +292,7 @@ test('user registration persists optional phone_number in profiles via DB trigge
       })
     })
     assert.equal(invalidPhoneRes.status, 400)
-    assert.equal(fixture.createdUsers.length, 2)
+    assert.equal(fixture.createdUsers.length, 1)
   } finally {
     await fixture.close()
   }

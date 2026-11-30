@@ -211,6 +211,7 @@ try {
       if (process.env.VITE_METIER_PAGES_ENABLED !== undefined) {
         await expect(nav.getByRole('link', { name: 'Métiers', exact: true, includeHidden: true })).toHaveCount(process.env.VITE_METIER_PAGES_ENABLED === 'true' ? 1 : 0)
       }
+      await expect(nav.getByRole('link', { name: 'Formations', exact: true, includeHidden: true })).toHaveAttribute('href', '/formations')
       const toggle = nav.getByRole('button')
       if (width <= 900) {
         await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeHidden()

@@ -35,7 +35,7 @@
 .zelia-ui :is(button, input, select, textarea):disabled { opacity: .6; cursor: not-allowed; }
 .zelia-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--ui-focus) !important; outline-offset: 5px; }
 
-.zelia-ui :is(.zelia-home, .parents-landing, .blog-page, .blog-article, .fp-page, .metiers-page, .login-page, .orientation-flow, .zelia-app-shell) {
+.zelia-ui :is(.zelia-home, .parents-landing, .school-landing, .equipe-page, .blog-page, .blog-article, .fp-page, .metiers-page, .login-page, .orientation-flow, .zelia-app-shell) {
   color: var(--ui-ink);
   background-color: var(--ui-cream);
   font-family: var(--ui-font);
@@ -50,7 +50,7 @@
 .zelia-ui :is(.parents-section, .parents-hero) { width: min(calc(100% - var(--ui-gutter) * 2), 980px); padding-inline: 0; }
 .zelia-ui .parents-hero { max-width: 760px; }
 .zelia-ui :is(.fp-hero, .blog-page__hero, .blog-article__hero) { padding-block: 48px 32px; border-bottom-color: var(--ui-line); }
-.zelia-ui :is(.fp-hero h1, .blog-page__title, .blog-article__title, .metier-hero h1, .parents-hero h1, .legal-page h1) {
+.zelia-ui :is(.fp-hero h1, .blog-page__title, .blog-article__title, .metier-hero h1, .parents-hero h1, .school-hero h1, .equipe-hero h1, .legal-page h1) {
   color: var(--ui-ink);
   font-family: var(--ui-font);
   font-size: var(--ui-title);
@@ -66,7 +66,7 @@
 }
 .zelia-ui :is(.tool-header h1, .login-heading h1, .orientation-card h1) { font-size: clamp(27px, 4vw, 34px); line-height: 1.15; letter-spacing: -.025em; }
 .zelia-ui :is(.fp-breadcrumb, .metier-breadcrumb, .blog-article__breadcrumb) { font-size: 13px; letter-spacing: 0; text-transform: none; }
-.zelia-ui :is(.parents-section-title, .legal-page h2) { font-size: var(--ui-section-title); line-height: 1.2; letter-spacing: -.025em; }
+.zelia-ui :is(.parents-section-title, .school-section-title, .legal-page h2) { font-size: var(--ui-section-title); line-height: 1.2; letter-spacing: -.025em; }
 .zelia-ui .zelia-page-intro { margin-bottom: 28px; }
 .zelia-ui .zelia-page-intro :is(h1, p) { margin: 0; }
 .zelia-ui .zelia-page-intro p { margin-top: 12px; color: var(--ui-muted); font-size: 16px; }

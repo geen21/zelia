@@ -56,7 +56,10 @@ export function SchoolPortalAuthFrame({ children, footer }) {
       noindex
     />
     <aside className="sp-auth-aside">
-      <Link to="/espace-ecoles" className="sp-logo" aria-label="Espace écoles Zelia"><img src="/static/images/logo-dark.png" alt="Zelia" /></Link>
+      <div className="sp-actions">
+        <Link to="/espace-ecoles" className="sp-logo" aria-label="Espace écoles Zelia"><img src="/static/images/logo-dark.png" alt="Zelia" /></Link>
+        <Link to="/" className="sp-link sp-small">← Retour au site Zélia</Link>
+      </div>
       <div className="sp-auth-intro">
         <p className="sp-kicker">Zelia · Espace écoles</p>
         <h2>Les bons échanges commencent ici.</h2>

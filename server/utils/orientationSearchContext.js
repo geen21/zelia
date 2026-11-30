@@ -4,7 +4,7 @@ const FORMAT_LABELS = {
   prepa: 'Prépa', voie_pro: 'CAP ou bac pro'
 }
 const SUBJECT_LABELS = { maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique' }
-const LOCATION_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: 'Les deux' }
+const LOCATION_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où" }
 const DOMAIN_LABELS = {
   sante_soin: 'Soigner et aider', construction_technique: 'Construire et réparer',
   creation_communication: 'Créer et communiquer', service_public: 'Protéger et accompagner',

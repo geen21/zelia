@@ -40,10 +40,12 @@ export default function PublicHeader() {
           {mobileMenuOpen ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}
         </button>
         <div id="public-header-menu" className={`public-header__links${mobileMenuOpen ? ' is-open' : ''}`}>
-          <Link to="/espace-ecoles" className="public-header__link" onClick={closeMenu}>Ambassadeur</Link>
+          <Link to="/espace-ecoles" className="public-header__link" onClick={closeMenu}>Écoles</Link>
           <Link to="/parents" className="public-header__link" onClick={closeMenu}>Parents</Link>
           <Link to="/blog" className="public-header__link public-header__link--blog" onClick={closeMenu}>Le blog</Link>
           {import.meta.env.VITE_METIER_PAGES_ENABLED === 'true' && <Link to="/metiers/" className="public-header__link" onClick={closeMenu}>Métiers</Link>}
+          <Link to="/formations" className="public-header__link" onClick={closeMenu}>Formations</Link>
+          <Link to="/equipe" className="public-header__link" onClick={closeMenu}>L'équipe</Link>
           <Link to="/login" className="public-header__link" onClick={closeMenu}>Me connecter</Link>
           <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>
             Me découvrir <FiArrowUpRight aria-hidden="true" />

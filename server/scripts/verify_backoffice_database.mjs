@@ -353,7 +353,73 @@ try {
   assert.equal((await db.query("SELECT count(*)::int AS count FROM ecoles_partenaires WHERE formation_name='Atomic departments'")).rows[0].count,0)
   assert.equal((await db.query('SELECT count(*)::int AS count FROM backoffice_audit')).rows[0].count,departmentAuditBeforeFailure)
   await db.exec('DROP TRIGGER reject_department_fixture ON ecoles_partenaires; DROP FUNCTION public.reject_department_fixture();')
-  console.log('Back-office PostgreSQL functions, department migration/re-run/backfill, per-campus persistence, atomic audit, suspension and RLS verified.')
+  const userStatsMigration = await readFile(new URL('../database/migration_backoffice_user_stats_filters.sql',import.meta.url),'utf8')
+  await db.exec(userStatsMigration)
+  await db.exec(userStatsMigration)
+  for (const [code,name] of DEPARTMENTS) {
+    assert.equal((await db.query('SELECT public.backoffice_normalize_department($1) AS code',[code])).rows[0].code,code,code)
+    assert.equal((await db.query('SELECT public.backoffice_normalize_department($1) AS code',[name])).rows[0].code,code,name)
+  }
+  assert.equal((await db.query("SELECT public.backoffice_normalize_department('6') AS code")).rows[0].code,'06')
+  assert.equal((await db.query("SELECT public.backoffice_normalize_department('2a') AS code")).rows[0].code,'2A')
+  assert.equal((await db.query("SELECT public.backoffice_normalize_department('inconnu') AS code")).rows[0].code,null)
+  await db.exec(`
+    INSERT INTO public.profiles(id,first_name,department) VALUES
+      ('55555555-5555-4555-8555-555555555555','Older','75'),
+      ('66666666-6666-4666-8666-666666666666','Yesterday','Paris')
+    ON CONFLICT (id) DO UPDATE SET department = EXCLUDED.department;
+    INSERT INTO public.informations_complementaires(user_id,question_id,answer_text,created_at) VALUES
+      ('77777777-7777-4777-8777-777777777777','orientation_department_name','Rhône',now()),
+      ('66666666-6666-4666-8666-666666666666','orientation_final_selection','[{"id":"f1","type":"formation","title":"BTS","requestMoreInformation":true}]',now()),
+      ('55555555-5555-4555-8555-555555555555','orientation_final_selection','[{"id":"f2","type":"formation","title":"Ignored","requestMoreInformation":false}]',now()),
+      ('55555555-5555-4555-8555-555555555555','orientation_recommendations','[{"id":"f3","type":"formation","title":"Reco only"}]',now()),
+      ('77777777-7777-4777-8777-777777777777','orientation_final_selection','[]',now());
+    INSERT INTO public.contact_submitted(user_id,formation_id,submitted_at) VALUES
+      ('77777777-7777-4777-8777-777777777777','${partner}',now());
+  `)
+  const filteredGrowthAll = await rpc("SELECT public.backoffice_student_growth(30,'','all') AS result")
+  assert.equal(filteredGrowthAll.activeStudents + filteredGrowthAll.inactiveStudents,filteredGrowthAll.totalStudents)
+  assert.equal(filteredGrowthAll.newActiveStudents + filteredGrowthAll.newInactiveStudents,filteredGrowthAll.newStudents)
+  assert.equal(filteredGrowthAll.activeStudents,1003)
+  assert.equal(filteredGrowthAll.inactiveStudents,1)
+  assert.equal(filteredGrowthAll.newActiveStudents,2)
+  assert.equal(filteredGrowthAll.newInactiveStudents,0)
+  const parisAll = await rpc("SELECT public.backoffice_student_growth(30,'75','all') AS result")
+  assert.equal(parisAll.department,'75')
+  assert.equal(parisAll.totalStudents,2)
+  assert.equal(parisAll.activeStudents,1)
+  assert.equal(parisAll.inactiveStudents,1)
+  assert.equal(parisAll.newStudents,1)
+  assert.equal(parisAll.newActiveStudents,1)
+  assert.equal(parisAll.newInactiveStudents,0)
+  const parisActive = await rpc("SELECT public.backoffice_student_growth(30,'Paris','active') AS result")
+  assert.equal(parisActive.totalStudents,1)
+  assert.equal(parisActive.newStudents,1)
+  const parisInactive = await rpc("SELECT public.backoffice_student_growth(30,'75','inactive') AS result")
+  assert.equal(parisInactive.totalStudents,1)
+  assert.equal(parisInactive.newStudents,0)
+  const rhoneActive = await rpc("SELECT public.backoffice_student_growth(30,'69','active') AS result")
+  assert.equal(rhoneActive.totalStudents,1,'contact_submitted marks a student active even when orientation_final_selection is empty')
+  await assert.rejects(db.query("SELECT public.backoffice_student_growth(30,'99','all')"),/INVALID_DEPARTMENT/)
+  await assert.rejects(db.query("SELECT public.backoffice_student_growth(30,'','bogus')"),/INVALID_ACTIVITY/)
+  await assert.rejects(asStudent("SELECT public.backoffice_student_growth(30,'75','active')"),/permission denied/)
+  const parisUsersAll = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'75','all') AS result")
+  assert.equal(parisUsersAll.total,2)
+  const parisUsersActive = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'75','active') AS result")
+  assert.equal(parisUsersActive.total,1)
+  assert.equal(parisUsersActive.items[0].email,'yesterday@example.com')
+  assert.equal(parisUsersActive.items[0].department_code,'75')
+  assert.equal(parisUsersActive.items[0].is_active_student,true)
+  const parisUsersInactive = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'75','inactive') AS result")
+  assert.equal(parisUsersInactive.total,1)
+  assert.equal(parisUsersInactive.items[0].email,'older@example.com')
+  assert.equal(parisUsersInactive.items[0].is_active_student,false)
+  const allInactiveUsers = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'','inactive') AS result")
+  assert.equal(allInactiveUsers.items.some((item) => item.account_type === 'school' || ['joris.geerdes@21datas.ch','nicolas.wiegele@zelia.io'].includes(item.email)),false)
+  await assert.rejects(db.query("SELECT public.backoffice_users('','all','all',50,0,NULL,'99','all')"),/INVALID_DEPARTMENT/)
+  await assert.rejects(db.query("SELECT public.backoffice_users('','all','all',50,0,NULL,'','bogus')"),/INVALID_ACTIVITY/)
+  await assert.rejects(asStudent("SELECT public.backoffice_users('','all','all',50,0,NULL,'75','active')"),/permission denied/)
+  console.log('Back-office PostgreSQL functions, department migration/re-run/backfill, user stats filters, per-campus persistence, atomic audit, suspension and RLS verified.')
 } finally {
   await db.close()
 }

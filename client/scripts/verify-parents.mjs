@@ -97,6 +97,33 @@ async function verifyLayout(page) {
     return issues
   })
   assert.deepEqual(problems, [])
+  const spacingProblems = await page.evaluate(() => {
+    const issues = []
+    const hero = document.querySelector('.parents-hero').getBoundingClientRect()
+    const expectedLeft = (document.documentElement.clientWidth - hero.width) / 2
+    if (hero.width > 1281 || Math.abs(hero.left - expectedLeft) > 1) issues.push('Hero width and centering')
+    for (const section of document.querySelectorAll('.parents-section')) {
+      const rect = section.getBoundingClientRect()
+      if (Math.abs(rect.left - hero.left) > 1 || Math.abs(rect.width - hero.width) > 1) {
+        issues.push(`Misaligned section: ${section.className}`)
+      }
+      if (section.matches('.parents-page-nav')) continue
+      const style = getComputedStyle(section)
+      const expectedPadding = innerWidth <= 600 ? 44 : 64
+      if (Math.abs(parseFloat(style.paddingBottom) - expectedPadding) > 1 ||
+          Math.abs(parseFloat(style.paddingTop) - (section.matches('.parents-outcome') ? 0 : expectedPadding)) > 1) {
+        issues.push(`Inconsistent section spacing: ${section.className}`)
+      }
+    }
+    if (innerWidth > 1000) {
+      const copy = document.querySelector('.parents-kit-copy').getBoundingClientRect()
+      const card = document.querySelector('.parents-kit-card').getBoundingClientRect()
+      const gap = card.left - copy.right
+      if (gap < 24 || gap > 49) issues.push(`Kit columns too far apart: ${gap}`)
+    }
+    return issues
+  })
+  assert.deepEqual(spacingProblems, [])
   const bounds = await page.locator('.parents-video iframe').boundingBox()
   assert.ok(bounds && Math.abs(bounds.width / bounds.height - 16 / 9) < 0.01)
   // Read every box in one frame, including during the post-payment smooth scroll.
@@ -155,6 +182,7 @@ async function verifyInscriptionScroll(page) {
 
 try {
   for (const viewport of [
+    { width: 3840, height: 1080 }, { width: 2560, height: 1080 },
     { width: 1920, height: 1080 }, { width: 1440, height: 1000 }, { width: 1024, height: 900 },
     { width: 1000, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 740 }
   ]) {
@@ -324,7 +352,7 @@ try {
     await verifyLayout(prepared.page)
     await prepared.context.close()
   }
-  console.log('Parents page verified: editorial layout (1920/1440/1024/1000/768/390/320px), anchors, content, three CTAs, pricing, checkout and post-payment booking states.')
+  console.log('Parents page verified: editorial layout and spacing (3840/2560/1920/1440/1024/1000/768/390/320px), anchors, content, three CTAs, pricing, checkout and post-payment booking states.')
 } finally {
   await browser.close()
 }

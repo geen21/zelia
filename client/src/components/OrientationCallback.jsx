@@ -10,8 +10,7 @@ const parisTime = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', h
 const dayOf = (slot) => parisDay.format(new Date(slot.starts_at))
 const timeOf = (slot) => parisTime.format(new Date(slot.starts_at))
 
-export default function OrientationCallback({ id, sectionRef }) {
-  const [skipped, setSkipped] = useState(false)
+export default function OrientationCallback({ headingRef, onContinue }) {
   const [slots, setSlots] = useState([])
   const [booking, setBooking] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -43,8 +42,7 @@ export default function OrientationCallback({ id, sectionRef }) {
     return () => controller.abort()
   }, [refresh])
 
-  const showSlots = () => {
-    setSkipped(false)
+  const refreshSlots = () => {
     setLoading(true)
     setError('')
     setDay('')
@@ -103,18 +101,15 @@ export default function OrientationCallback({ id, sectionRef }) {
   }
 
   const days = [...new Set(slots.map(dayOf))]
-  return <section ref={sectionRef} className="zelia-card bilan-card orientation-callback" id={id} tabIndex={id ? -1 : undefined} aria-labelledby="orientation-callback-title">
+  return <section className="zelia-card bilan-card orientation-callback" aria-labelledby="orientation-callback-title">
     <div className="bilan-card-heading">
-      <h2 className="bilan-section-title" id="orientation-callback-title">On en parle avec un conseiller ?</h2>
+      <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-callback-title">On en parle avec un conseiller ?</h1>
       <PiCalendarCheck className="bilan-section-icon" aria-hidden="true" />
     </div>
     {booking ? <>
       <p role="status">C’est noté ! Un conseiller Zélia t’appellera le {dayOf(booking)} à {timeOf(booking)} (heure de Paris).</p>
       <button type="button" className="secondary-action" disabled={busy} onClick={addToCalendar}>Ajouter à mon agenda</button>
       <small>Ouvre le fichier téléchargé dans ton agenda pour ajouter le rendez-vous et son rappel.</small>
-    </> : skipped ? <>
-      <p>Pas de souci, tes résultats restent à toi !</p>
-      <button type="button" className="secondary-action" onClick={showSlots}>Voir les créneaux</button>
     </> : <>
       <p>Fais le point sur tes pistes avec un conseiller Zélia. Cet appel est facultatif et indépendant des échanges avec les écoles.</p>
       {loading && <p role="status">Vérification des créneaux…</p>}
@@ -145,11 +140,13 @@ export default function OrientationCallback({ id, sectionRef }) {
         </form>
       )}
       <div className="orientation-callback-actions">
-        {!loading && (error || !days.length) && <button type="button" className="secondary-action" disabled={busy} onClick={showSlots}>Actualiser les créneaux</button>}
-        <button type="button" className="secondary-action" disabled={busy} onClick={() => { setError(''); setPhone(''); setPhoneError(''); setSkipped(true) }}>Non merci</button>
+        {!loading && (error || !days.length) && <button type="button" className="secondary-action" disabled={busy} onClick={refreshSlots}>Actualiser les créneaux</button>}
         {!loading && !error && !days.length && <a className="orientation-appointment-link" href="mailto:support@zelia.io">Écrire à Zélia</a>}
       </div>
     </>}
-    {error && !skipped && <p className="orientation-selection-error" role="alert">{error}</p>}
+    {error && <p className="orientation-selection-error" role="alert">{error}</p>}
+    <button type="button" className="zelia-button zelia-button--lime orientation-advisor-continue" disabled={busy} onClick={onContinue}>
+      {booking ? "Découvrir l'app" : 'Continuer sans rendez-vous'}
+    </button>
   </section>
 }

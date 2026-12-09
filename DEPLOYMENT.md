@@ -369,10 +369,20 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
 2. Appliquer ou rejouer [la migration des dashboards partenaires](server/database/migration_partner_dashboards.sql)
    avant le déploiement de l’API et du client. Elle ajoute l’enregistrement privé du numéro de rappel des offres partenaires.
    Déployer ensemble l'API, le SSR et le client via `npm run build` depuis `client`.
-   Dans `/admin/rendez-vous`, publier des disponibilités réelles (heure de Paris) :
-   l’absence de créneaux futurs ouverts rend la réservation indisponible pour les élèves.
-   En préproduction, vérifier l’état vide puis publier un créneau et actualiser le bilan élève. Recetter l'option
-   « Non merci », la réservation, le conflit et l'import `.ics`. Vérifier la
+   Dans `/admin/rendez-vous` (**Rendez-vous conseillers**), cliquer sur
+   **Publier un créneau**, remplir **Date** et **Heure de Paris**, puis **Enregistrer**.
+   Chaque créneau dure 20 minutes et doit être futur et sans chevauchement.
+   Vérifier qu’il apparaît avec le statut **Disponible**. Les créneaux réservés,
+   annulés, traités ou passés ne sont pas proposés.
+   En préproduction, vérifier l’état vide, publier un créneau puis cliquer sur
+   **Actualiser les créneaux** dans l’étape conseiller. Recetter **Continuer sans
+   rendez-vous**, la réservation, le conflit et l’import `.ics`. Si la liste
+   reste vide malgré un créneau **Disponible**, vérifier la réponse authentifiée
+   de `GET /api/orientation/callback` sur le même environnement : `200` avec
+   `slots: []` indique l’absence de créneau éligible, tandis qu’un `503` est
+   une erreur de chargement. Vérifier alors la migration rendez-vous, la fonction
+   `school_orientation_recontact_phone` et la base Supabase utilisée par l’API.
+   Vérifier la
    réservation sans partenaire avec un numéro dédié, sa non-transmission aux
    écoles et la réutilisation du numéro si l’élève a déjà renseigné celui destiné
    à ses partenaires. L’agenda utilise la migration rendez-vous existante, sans

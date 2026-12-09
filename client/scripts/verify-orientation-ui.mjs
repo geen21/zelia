@@ -8,6 +8,7 @@ import { PERSONALITY_SECTION_TITLES } from '../src/lib/orientationPersonality.js
 import { computePersonaFromAnswers } from '../src/lib/personas.js'
 
 const base = process.env.ORIENTATION_TEST_URL || 'http://127.0.0.1:5187'
+const advisorUrl = `${base}/orientation?etape=conseiller`
 const output = join(tmpdir(), 'zelia-orientation-tests')
 await mkdir(output, { recursive: true })
 const agreementOptions = (value, alternative) => ['Pas du tout', 'Plutôt pas', 'Plutôt oui', 'Carrément']
@@ -193,6 +194,7 @@ async function verifyScopedFollowup() {
   const selected = []
   const preferences = []
   const bookings = []
+  let failAvailability = false
   let booked
   let partnerPhone
   let slotsPublished = false
@@ -223,7 +225,11 @@ async function verifyScopedFollowup() {
       { id: ids[0], starts_at: '2099-06-10T08:30:00Z' },
       { id: ids[1], starts_at: '2099-06-11T08:30:00Z' }
     ]
-    if (route.request().method() === 'GET') return route.fulfill({ json: { booking: booked || null, slots: !slotsPublished ? [] : bookings.length ? slots.slice(1) : slots, canReusePhone: Boolean(partnerPhone) } })
+    if (route.request().method() === 'GET') {
+      return failAvailability
+        ? route.fulfill({ status: 503, json: { message: 'Les rendez-vous sont momentanément indisponibles.' } })
+        : route.fulfill({ json: { booking: booked || null, slots: !slotsPublished ? [] : bookings.length ? slots.slice(1) : slots, canReusePhone: Boolean(partnerPhone) } })
+    }
     bookings.push(route.request().postDataJSON())
     if (bookings.length === 1) return route.fulfill({ status: 409, json: { message: 'Ce créneau vient d’être pris.' } })
     booked = slots[1]
@@ -271,6 +277,8 @@ async function verifyScopedFollowup() {
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     const contact = page.getByRole('region', { name: 'On fait le lien avec les écoles' })
     await expect(contact.getByText(/L’école École Exemple \(Alpes-Maritimes\) va te contacter/)).toBeVisible()
+    await expect(contact.getByRole('button', { name: 'Continuer', exact: true })).toHaveAccessibleDescription(/coordonnées.*questionnaire.*bilan/)
+    await expect(page.getByRole('region', { name: 'On en parle avec un conseiller ?' })).toHaveCount(0)
     await expect(contact.locator('img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
     const input = contact.getByLabel('Numéro de téléphone')
     await expect(input).toHaveAttribute('type', 'tel')
@@ -289,15 +297,22 @@ async function verifyScopedFollowup() {
     assert.equal(selected[0].find((entry) => entry.rawId === secondary.id).requestMoreInformation, true)
 
     const callback = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+    await expect(page).toHaveURL(advisorUrl)
+    await expect(callback.getByRole('heading', { level: 1 })).toBeFocused()
+    await expect(page.locator('.orientation-results-content')).toBeHidden()
+    await expect(page.locator('.orientation-results-actions')).toBeHidden()
     await expect(callback.getByRole('status')).toContainText('Aucun créneau')
-    await expect(callback).toBeFocused()
     await expect(callback.getByRole('link', { name: 'Écrire à Zélia' })).toBeVisible()
     await expect(callback.getByRole('button', { name: 'Actualiser les créneaux' })).toBeEnabled()
-    await callback.getByRole('button', { name: 'Non merci' }).click()
+    await expect(callback.getByRole('button', { name: 'Continuer sans rendez-vous' })).toBeEnabled()
+    failAvailability = true
+    await callback.getByRole('button', { name: 'Actualiser les créneaux' }).click()
+    await expect(callback.getByRole('alert')).toContainText('Impossible de charger les créneaux')
+    await expect(callback.getByText('Aucun créneau', { exact: false })).toHaveCount(0)
+    failAvailability = false
     assert.equal(bookings.length, 0)
-    await expect(page.getByRole('button', { name: "Découvrir l'app" })).toBeVisible()
     slotsPublished = true
-    await callback.getByRole('button', { name: 'Voir les créneaux' }).click()
+    await callback.getByRole('button', { name: 'Actualiser les créneaux' }).click()
     await callback.getByLabel('Jour', { exact: true }).selectOption({ index: 1 })
     await callback.getByLabel('Heure de Paris', { exact: true }).selectOption(ids[0])
     await expect(callback.locator('input[type=tel]')).toHaveCount(0)
@@ -307,6 +322,7 @@ async function verifyScopedFollowup() {
     await callback.getByLabel('Heure de Paris', { exact: true }).selectOption(ids[1])
     await callback.getByRole('button', { name: 'Confirmer le rendez-vous' }).click()
     await expect(callback.getByRole('status')).toContainText('10:30')
+    await expect(callback.getByRole('button', { name: "Découvrir l'app" })).toBeEnabled()
     assert.deepEqual(bookings, [{ slotId: ids[0] }, { slotId: ids[1] }])
     const [file] = await Promise.all([page.waitForEvent('download'), callback.getByRole('button', { name: 'Ajouter à mon agenda' }).click()])
     assert.equal(file.suggestedFilename(), 'rendez-vous-zelia.ics')
@@ -927,6 +943,7 @@ try {
     let analysisRequests = 0
     let resultsReads = 0
     let selectionRequests = 0
+    let advisorReads = 0
     let savedPartnerPhone
     let recommendationRequests = 0
     let partnerRequests = 0
@@ -989,6 +1006,7 @@ try {
           advisorBookings.push(request.postDataJSON())
           return route.fulfill({ status: 201, json: { booking: advisorSlot } })
         }
+        advisorReads += 1
         data = {
           booking: advisorBookings.length ? advisorSlot : null,
           slots: scenario.advisorSlots ? [advisorSlot] : [],
@@ -1073,6 +1091,14 @@ try {
       const body = page.locator('.orientation-results-content')
       const barLocator = page.locator('.orientation-results-actions')
       const advisor = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+      const skipAdvisor = advisor.getByRole('button', { name: 'Continuer sans rendez-vous', exact: true })
+      const returnFromAdvisor = async () => {
+        await page.getByRole('button', { name: 'Retour au bilan', exact: true }).click()
+        await expect(page).not.toHaveURL(advisorUrl)
+        await expect(portrait).toBeVisible()
+        await expect(advisor).toHaveCount(0)
+        await expect(continueCta).toBeEnabled()
+      }
       const scrollHint = page.locator('.results-scroll-hint')
       const continueCta = barLocator.getByRole('button', { name: 'Continuer', exact: true })
       const appCta = page.getByRole('button', { name: "Découvrir l'app", exact: true })
@@ -1252,9 +1278,16 @@ try {
       }
       assert.equal(selectionRequests, 0, 'Hearts alone must not send or persist any requests.')
       const draftCount = Number(scenario.populated) + (selectPartners ? partnerCount : 0)
-      if (draftCount) {
-        await expect(barLocator.getByRole('status')).toHaveText(`${draftCount} formation${draftCount === 1 ? ' validée' : 's validées'}`)
+      await expect(barLocator.locator('.orientation-results-actions-inner')).toHaveText('Continuer')
+      await expect(barLocator.getByRole('button')).toHaveCount(1)
+      await expect(barLocator.getByRole('link')).toHaveCount(0)
+      assert.equal(advisorReads, 0, 'No appointment data before the saved selection.')
+      if (scenario.advisorSlots) {
         await expect(continueCta).toHaveAccessibleDescription(/coordonnées.*questionnaire.*bilan/)
+        const notice = formationsSection.locator('.formation-sharing-details')
+        await expect(notice.locator('p').last()).toBeHidden()
+        await notice.locator('summary').click()
+        await expect(notice.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toBeVisible()
       }
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await expect(continueCta).toBeInViewport({ ratio: 1 })
@@ -1280,6 +1313,8 @@ try {
         if (!selectPartners) return continueCta
         await continueCta.click()
         await expect(contact.getByText(/Les écoles .* vont te contacter/)).toBeVisible()
+        await expect(continueCta).toBeHidden()
+        await expect(advisor).toHaveCount(0)
         assert.equal(selectionRequests, requestsBefore, 'Opening the phone step does not submit anything.')
         await contact.getByLabel('Numéro de téléphone').fill('06 12 34 56 78')
         return contact.getByRole('button', { name: 'Continuer', exact: true })
@@ -1292,6 +1327,7 @@ try {
         assert.equal(savedSelections.length, 0)
         assert.equal(await page.evaluate(() => localStorage.getItem('orientation_final_selection')), null)
         await expect(appCta).toHaveCount(0)
+        await expect(advisor).toHaveCount(0)
         if (selectPartners) {
           await expect(contact.getByLabel('Numéro de téléphone')).toHaveValue('06 12 34 56 78')
           await submit.focus()
@@ -1303,13 +1339,16 @@ try {
       } else {
         await submit.click()
       }
-      await expect(barLocator.getByText('Choix enregistré')).toBeVisible()
-      await expect(appCta).toBeInViewport({ ratio: 1 })
-      await expect(advisor).toBeFocused()
-      await expect(advisor.getByRole('heading')).toBeInViewport()
+      await expect(page).toHaveURL(advisorUrl)
+      await expect(skipAdvisor).toBeVisible()
+      await expect(advisor.getByRole('heading', { level: 1 })).toBeFocused()
+      await expect(advisor.getByRole('heading', { level: 1 })).toBeInViewport()
+      await expect(portrait).toBeHidden()
+      await expect(jobsSection).toBeHidden()
+      await expect(barLocator).toBeHidden()
       await expect(contact).toHaveCount(0)
-      await expect(barLocator.getByRole('link', { name: 'Rendez-vous avec Zélia' })).toHaveAttribute('href', '#bilan-rendez-vous')
       await expect(advisor.locator('input[type=tel]')).toHaveCount(0)
+      await expect.poll(() => advisorReads).toBe(1)
       if (scenario.advisorSlots) {
         await advisor.getByLabel('Jour', { exact: true }).selectOption({ index: 1 })
         await advisor.getByLabel('Heure de Paris', { exact: true }).selectOption(advisorSlot.id)
@@ -1326,6 +1365,26 @@ try {
         assert.deepEqual(advisorBookings, [{ slotId: advisorSlot.id, phone: '07 11 22 33 44' }])
         assert.equal(selectionRequests, 1)
         assert.equal(savedPartnerPhone, undefined, 'An advisor-only number must not be submitted to schools.')
+        await expect(appCta).toBeEnabled()
+        await page.screenshot({ path: join(output, 'advisor-booked-mobile.png') })
+      } else if (scenario.name === 'mobile' || scenario.name === 'desktop' || scenario.name === 'small-mobile') {
+        await expect(advisor.getByRole('status')).toContainText('Aucun créneau')
+        await page.screenshot({ path: join(output, `${scenario.name}-advisor-step.png`) })
+      }
+      if (scenario.name === 'desktop') {
+        await page.reload()
+        await expect(page).toHaveURL(advisorUrl)
+        await expect(skipAdvisor).toBeEnabled()
+        await expect(portrait).toBeHidden()
+        assert.equal(analysisRequests, 1, 'Reopening the same result must not generate a new analysis.')
+        assert.equal(resultsReads, 1)
+        assert.equal(selectionRequests, 1)
+        await page.goBack()
+        await expect(page).not.toHaveURL(advisorUrl)
+        await expect(portrait).toBeVisible()
+        await expect(advisor).toHaveCount(0)
+      } else {
+        await returnFromAdvisor()
       }
       await expect(portrait).toBeVisible()
       await expect(jobsSection).toBeVisible()
@@ -1409,20 +1468,19 @@ try {
       assert.deepEqual(savedJobs.map((entry) => entry.raw.skills), expectedJobCards.map((job) => job.skills))
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_final_selection'))), finalSelection)
       if (scenario.name === 'desktop') {
-        await page.reload()
-        await expect(appCta).toBeEnabled()
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
-        assert.equal(analysisRequests, 1, 'Reopening the same result must not generate a new analysis.')
-        assert.equal(resultsReads, 1)
+        await continueCta.click()
+        await expect(skipAdvisor).toBeEnabled()
         assert.equal(selectionRequests, 1)
+        await returnFromAdvisor()
         await nationalLikes.last().click()
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
         await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
-        await expect(appCta).toHaveCount(0)
+        await expect(advisor).toHaveCount(0)
         assert.equal(selectionRequests, 1, 'Changing a saved heart does not send another request.')
         await expect(continueCta).toBeEnabled()
         await (await prepareSelection()).click()
-        await expect(appCta).toBeEnabled()
+        await expect(skipAdvisor).toBeEnabled()
         assert.equal(selectionRequests, 2)
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount - 1)
       }
@@ -1462,12 +1520,13 @@ try {
         await expect(formationsSection.getByText('Aucune autre formation trouvée avec tes critères.')).toBeVisible()
         await expect(newNational).toHaveText(['BTS Maintenance 9', 'BTS Maintenance 10'])
         await (await prepareSelection()).click()
-        await expect(appCta).toBeEnabled()
+        await expect(skipAdvisor).toBeEnabled()
         assert.ok(savedSelections[1].some((entry) => String(entry.rawId) === '9' && entry.requestMoreInformation))
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount + 1)
         refreshCatalog = ''
         await page.reload()
-        await expect(appCta).toBeEnabled()
+        await expect(skipAdvisor).toBeEnabled()
+        await returnFromAdvisor()
         await expect(retained.getByRole('button', { name: /Validé : BTS Maintenance 9/ })).toBeVisible()
         await page.goto(`${base}/app/results`)
         await expect(page.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary)

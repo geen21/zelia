@@ -4,7 +4,7 @@ import { getDiplomaFamily, getFormationTitle } from '../lib/formationDisplay.js'
 import { getBestFormationResultKey, mixFormationResults } from '../lib/orientationFormationResults.js'
 import { getNationalAcademicGrade } from '../lib/nationalFormationMatching.js'
 
-export function FormationInterestHint() {
+export function FormationInterestHint({ sharingNotice }) {
   const hintRef = useRef(null)
   const [seen, setSeen] = useState(false)
   useEffect(() => {
@@ -21,6 +21,10 @@ export function FormationInterestHint() {
       <div className="formation-tutorial-copy">
         <p><strong>Une formation te plaît ?</strong></p>
         <p>« Ça m’intéresse » l’ajoute à ta sélection. Appuie sur « Validé » pour la retirer.</p>
+        <details className="formation-sharing-details">
+          <summary>Que se passe-t-il quand je continue ?</summary>
+          <p id="orientation-sharing-details">{sharingNotice}</p>
+        </details>
       </div>
       <span className="formation-like-demo" aria-hidden="true">
         <span className="formation-demo-pill formation-demo-pill--interest"><InterestMark /> Ça m’intéresse</span>

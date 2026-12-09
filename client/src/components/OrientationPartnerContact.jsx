@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { PiArrowRight } from 'react-icons/pi'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
+import { SCHOOL_SHARING_NOTICE } from '../lib/schoolSharing.js'
 
 export default function OrientationPartnerContact({ schools, saving, error, onContinue, onBack }) {
   const headingRef = useRef(null)
@@ -35,10 +36,10 @@ export default function OrientationPartnerContact({ schools, saving, error, onCo
           value={phone} placeholder="06 12 34 56 78" required disabled={saving}
           aria-describedby="orientation-partner-phone-hint" aria-invalid={Boolean(phoneError)}
           onChange={(event) => { setPhone(event.target.value); setPhoneError('') }} />
-        <p id="orientation-partner-phone-hint">Seules les écoles partenaires que tu as choisies pourront voir ce numéro. Il pourra aussi servir si tu réserves un appel avec Zélia.</p>
+        <p id="orientation-partner-phone-hint">{SCHOOL_SHARING_NOTICE}</p>
         {(phoneError || error) && <p className="orientation-selection-error" role="alert">{phoneError || error}</p>}
         <div className="orientation-partner-contact-actions">
-          <button type="submit" className="zelia-button zelia-button--lime" disabled={saving}>
+          <button type="submit" className="zelia-button zelia-button--lime" disabled={saving} aria-describedby="orientation-partner-phone-hint">
             {saving ? 'Enregistrement…' : 'Continuer'} <PiArrowRight aria-hidden="true" />
           </button>
           <button type="button" className="zelia-button zelia-button--secondary" disabled={saving} onClick={onBack}>Revenir à mes choix</button>

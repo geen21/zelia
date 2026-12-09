@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   PiArrowLeft,
   PiArrowClockwise,
@@ -1493,13 +1493,13 @@ function phaseIndex(phase) {
 
 export default function OrientationFlow() {
   const navigate = useNavigate()
+  const location = useLocation()
   const dragStartRef = useRef(null)
   const lastAnswerAt = useRef(-Infinity)
   const completedMicroStep = useRef(null)
   const focusStepRef = useRef(false)
   const stageHeadingRef = useRef(null)
-  const focusAgendaRef = useRef(false)
-  const agendaRef = useRef(null)
+  const advisorHeadingRef = useRef(null)
   const resultsReturnScroll = useRef(null)
   const continueResultsRef = useRef(null)
   const newFormationsHeadingRef = useRef(null)
@@ -1574,27 +1574,34 @@ export default function OrientationFlow() {
   }, [currentFormations, earlierFormations])
   const formationCandidates = useMemo(() => [...retainedFormations, ...currentFormations], [retainedFormations, currentFormations])
   const selectedFormations = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id))
-  const selectedFormationCount = selectedFormations.length
   const selectedPartnerFormations = selectedFormations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
   const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
+  const advisorRequested = new URLSearchParams(location.search).get('etape') === 'conseiller'
+  const advisorOpen = phase === 'results' && selectionConfirmed && advisorRequested && !partnerContactOpen
+  const reviewHidden = partnerContactOpen || advisorOpen
   // Settle both sources before showing the list, so partner cards won't
   // move the heart buttons under the user's pointer.
   const formationResultsReady = dbFormationsResolved && partnerFormationsResolved
   const formationsBusy = !formationResultsReady || dbFormationsLoading || partnerFormationsLoading
 
-  useEffect(() => {
-    if (partnerContactOpen || resultsReturnScroll.current === null) return
+  useLayoutEffect(() => {
+    if (advisorOpen) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      advisorHeadingRef.current?.focus({ preventScroll: true })
+      return
+    }
+    if (reviewHidden || resultsReturnScroll.current === null) return
     window.scrollTo({ top: resultsReturnScroll.current, behavior: 'instant' })
     resultsReturnScroll.current = null
     continueResultsRef.current?.focus({ preventScroll: true })
-  }, [partnerContactOpen])
+  }, [advisorOpen, reviewHidden])
 
-  useLayoutEffect(() => {
-    if (!selectionConfirmed || !focusAgendaRef.current || !agendaRef.current) return
-    focusAgendaRef.current = false
-    agendaRef.current?.focus({ preventScroll: true })
-    agendaRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
-  }, [selectionConfirmed, confirmedSelectionKey])
+  useEffect(() => {
+    if (!advisorRequested || advisorOpen || loading || phase === 'analysis') return
+    const params = new URLSearchParams(location.search)
+    params.delete('etape')
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true })
+  }, [advisorRequested, advisorOpen, loading, phase, location.pathname, location.search, location.hash, navigate])
 
   useEffect(() => {
     if (phase !== 'results' || !analysisData) return
@@ -1662,8 +1669,9 @@ export default function OrientationFlow() {
     if (phase === 'questions') return `Question ${Math.min(questionIndex + 1, questions.length)} / ${questions.length}`
     if (phase === 'info') return `Préférences ${infoIndex + 1} / ${Math.max(activeMicroSteps.length, 1)}`
     if (partnerContactOpen) return 'Rappel par les écoles'
+    if (advisorOpen) return 'Rendez-vous avec Zélia'
     return 'Ton bilan Zélia'
-  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length, partnerContactOpen])
+  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length, partnerContactOpen, advisorOpen])
 
   useEffect(() => {
     if (loading || error || !phase) return
@@ -2044,6 +2052,17 @@ export default function OrientationFlow() {
   )
 
   const goBack = () => {
+    if (advisorOpen) {
+      if (location.state?.fromOrientationResults) {
+        navigate(-1)
+      } else {
+        const params = new URLSearchParams(location.search)
+        params.delete('etape')
+        resultsReturnScroll.current ??= 0
+        navigate({ pathname: location.pathname, search: params.toString() }, { replace: true })
+      }
+      return
+    }
     if (phase === 'results' && partnerContactOpen) {
       setPartnerContactOpen(false)
       setSelectionSaveError('')
@@ -2354,14 +2373,38 @@ export default function OrientationFlow() {
     })
   }
 
-  const confirmFormationSelection = async (partnerPhone) => {
-    if (formationsBusy || refreshController.current || selectionConfirmed || selectionInFlight.current) return
-    if (selectedPartnerFormations.length && !partnerPhone) {
+  const openAdvisor = () => {
+    resultsReturnScroll.current ??= window.scrollY
+    const params = new URLSearchParams(location.search)
+    params.set('etape', 'conseiller')
+    navigate({ pathname: location.pathname, search: params.toString() }, { state: { fromOrientationResults: true } })
+  }
+
+  const completeOrientation = () => {
+    trackOrientationEvent('orientation_flow_completed', {
+      orientation_step: 'persona',
+      orientation_action: 'open_app'
+    })
+    navigate('/app')
+  }
+
+  const continueFromResults = () => {
+    if (formationsBusy || refreshController.current || selectionInFlight.current) return
+    if (selectionConfirmed) {
+      openAdvisor()
+      return
+    }
+    if (selectedPartnerFormations.length > 0) {
       setSelectionSaveError('')
       resultsReturnScroll.current = window.scrollY
       setPartnerContactOpen(true)
       return
     }
+    return confirmFormationSelection()
+  }
+
+  const confirmFormationSelection = async (partnerPhone) => {
+    if (formationsBusy || refreshController.current || selectionConfirmed || selectionInFlight.current) return
     selectionInFlight.current = true
     setSavingSelection(true)
     setSelectionSaveError('')
@@ -2388,8 +2431,6 @@ export default function OrientationFlow() {
     } catch (storageError) {
       console.warn('Orientation selection cache update failed', storageError)
     }
-    resultsReturnScroll.current = null
-    focusAgendaRef.current = true
     setPartnerContactOpen(false)
     setLikedFormationIds(ids)
     setConfirmedSelectionKey(selectionKey(ids))
@@ -2399,6 +2440,7 @@ export default function OrientationFlow() {
       orientation_selected_count: ids.size,
       orientation_action: ids.size ? 'confirm_formations' : 'skip_formations'
     })
+    openAdvisor()
   }
 
   const advanceMicroStep = (nextProfile) => {
@@ -2601,7 +2643,7 @@ export default function OrientationFlow() {
 
       {formationResultsReady && formationCandidates.length > 0 && (
         <>
-          <FormationInterestHint />
+      <FormationInterestHint sharingNotice={SCHOOL_SHARING_NOTICE} />
           {retainedFormations.length > 0 && (
             <section className="formation-retained" aria-labelledby="bilan-kept-formations-title">
               <h3 className="bilan-subheading" id="bilan-kept-formations-title">Tes choix précédents</h3>
@@ -2680,7 +2722,12 @@ export default function OrientationFlow() {
             />
           </div>
         )}
-        <div className="orientation-results-content" hidden={partnerContactOpen}>
+        {advisorOpen && (
+          <div className="orientation-stage orientation-advisor-stage">
+            <OrientationCallback headingRef={advisorHeadingRef} onContinue={completeOrientation} />
+          </div>
+        )}
+        <div className="orientation-results-content" hidden={reviewHidden}>
           <header className="results-overview">
             <h1 ref={stageHeadingRef} tabIndex={-1}>Ton bilan Zélia</h1>
             <nav className="results-jump-links" aria-label="Dans ton bilan">
@@ -2748,60 +2795,22 @@ export default function OrientationFlow() {
               </section>
             )}
           </section>
-
-          {selectionConfirmed && <OrientationCallback key={confirmedSelectionKey} id="bilan-rendez-vous"
-            sectionRef={agendaRef} />}
         </div>
 
-        <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={partnerContactOpen}>
-          <ResultsScrollHint active={!partnerContactOpen && !selectionConfirmed} />
+        <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={reviewHidden}>
+          <ResultsScrollHint active={!reviewHidden && !selectionConfirmed} />
           <div className="orientation-results-actions-inner">
-            <div className="orientation-results-actions-copy">
-              <p className="orientation-selection-status" role="status">
-                {savingSelection ? 'Enregistrement…' : selectionConfirmed ? (
-                  <><PiCheckCircle size={18} aria-hidden="true" /> Choix enregistré</>
-                ) : !formationResultsReady ? 'Recherche des formations…' : selectedFormationCount ? (
-                  <><PiCheckCircle size={18} aria-hidden="true" /> {selectedFormationCount} formation{selectedFormationCount === 1 ? ' validée' : 's validées'}</>
-                ) : (
-                  'Aucune formation validée'
-                )}
-              </p>
-              {!selectionConfirmed && selectedFormationCount > 0 && (
-                <p className="orientation-sharing-notice" id="orientation-sharing-notice">
-                  {selectedPartnerFormations.length > 0 ? 'Prochaine étape : ton numéro.' : 'Prochaine étape : rendez-vous facultatif avec Zélia.'} {SCHOOL_SHARING_NOTICE}
-                </p>
-              )}
-              {selectionConfirmed && <a className="orientation-appointment-link" href="#bilan-rendez-vous">Rendez-vous avec Zélia</a>}
-              {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
-            </div>
-            <div className="orientation-results-buttons">
-              {selectionConfirmed ? (
-                <button
-                  type="button"
-                  className="zelia-button zelia-button--lime"
-                  onClick={() => {
-                    trackOrientationEvent('orientation_flow_completed', {
-                      orientation_step: 'persona',
-                      orientation_action: 'open_app'
-                    })
-                    navigate('/app')
-                  }}
-                >
-                  Découvrir l'app <PiArrowRight size={18} aria-hidden="true" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="zelia-button zelia-button--lime"
-                  disabled={formationsBusy || refreshingFormations || savingSelection}
-                  onClick={() => confirmFormationSelection()}
-                  ref={continueResultsRef}
-                  aria-describedby={selectedFormationCount > 0 ? 'orientation-sharing-notice' : undefined}
-                >
-                  {selectionSaveError ? 'Réessayer' : 'Continuer'} <PiArrowRight size={18} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+            {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
+            <button
+              type="button"
+              className="zelia-button zelia-button--lime"
+              disabled={formationsBusy || refreshingFormations || savingSelection}
+              onClick={continueFromResults}
+              ref={continueResultsRef}
+              aria-describedby={!selectionConfirmed && selectedFormations.length > 0 && selectedPartnerFormations.length === 0 ? 'orientation-sharing-details' : undefined}
+            >
+              {savingSelection ? 'Enregistrement…' : selectionSaveError ? 'Réessayer' : 'Continuer'} <PiArrowRight size={18} aria-hidden="true" />
+            </button>
           </div>
         </footer>
       </>
@@ -2953,8 +2962,8 @@ export default function OrientationFlow() {
                 type="button"
                 className="back-button"
                 onClick={goBack}
-                aria-label="Revenir en arrière"
-                title="Revenir en arrière"
+                aria-label={advisorOpen ? 'Retour au bilan' : 'Revenir en arrière'}
+                title={advisorOpen ? 'Retour au bilan' : 'Revenir en arrière'}
               >
                 <PiArrowLeft aria-hidden="true" />
               </button>

@@ -488,6 +488,15 @@
 .formation-tutorial-copy p { margin: 0; font-size: 14px; line-height: 1.45; }
 .formation-tutorial-copy strong { font-size: 16px; }
 .formation-tutorial-copy p + p { margin-top: 3px; }
+.formation-sharing-details { font-size: 13px; }
+.formation-sharing-details summary {
+  align-content: center;
+  width: fit-content;
+  padding-block: 4px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .formation-like-demo {
   --demo-duration: 3.5s;
   position: relative;
@@ -560,8 +569,11 @@
 .formation-lead-other-offers summary { cursor: pointer; font-weight: 700; }
 .formation-lead-offer { display: grid; gap: 8px; padding-top: 12px; margin-top: 12px; border-top: 1px solid rgba(0, 0, 0, .18); }
 .orientation-callback > :is(p:not([role="alert"]), small) { margin: 0; color: var(--ui-muted); }
-.orientation-partner-contact-stage { justify-content: flex-start; }
-.orientation-partner-contact { width: min(100%, 600px); }
+.orientation-partner-contact-stage,
+.orientation-advisor-stage { justify-content: flex-start; }
+.orientation-partner-contact,
+.orientation-callback { width: min(100%, 600px); }
+.orientation-advisor-continue { justify-self: start; }
 .orientation-partner-contact-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .orientation-partner-contact-head img {
   width: 72px;
@@ -872,34 +884,19 @@
   margin-inline: auto;
   padding-block: 10px calc(12px + env(safe-area-inset-bottom, 0px));
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px 16px;
 }
 .results-scroll-hint { display: none; }
-.orientation-results-actions-copy { min-width: 0; }
-.orientation-selection-status {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--of-ink);
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.3;
-}
-.orientation-selection-status svg { flex: none; }
-.orientation-sharing-notice,
 .orientation-selection-error {
   margin: 2px 0 0;
-  color: var(--ui-muted);
+  color: var(--ui-error);
   font-size: 13px;
+  font-weight: 750;
   line-height: 1.35;
 }
-.orientation-selection-error { color: var(--ui-error); font-weight: 750; }
 .orientation-appointment-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-ink); text-decoration: underline; font-size: 14px; }
-.orientation-results-buttons { flex: none; display: flex; align-items: center; gap: 8px; }
-.orientation-results-buttons .zelia-button { padding-inline: 14px; }
 
 /* ---------- Unlocked Persona Celebration & Editing ---------- */
 .persona-unlocked-enter {
@@ -1460,14 +1457,13 @@
     gap: 4px;
     padding-block: 8px calc(10px + env(safe-area-inset-bottom, 0px));
   }
-  .orientation-sharing-notice { font-size: 12px; line-height: 1.3; }
-  .orientation-results-buttons > button { flex: 1 1 0; min-width: 0; }
-  .zelia-ui .orientation-results-buttons .zelia-button {
+  .zelia-ui .orientation-results-actions-inner > .zelia-button {
     padding: 8px 10px;
     min-height: 44px;
     font-size: 13px;
     line-height: 1.2;
   }
+  .orientation-advisor-continue { justify-self: stretch; }
   .orientation-card h1 { font-size: 27px; }
   .question-card h1 { font-size: 24px; line-height: 1.15; }
   .identity-card h1 { font-size: 24px; }

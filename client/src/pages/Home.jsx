@@ -32,10 +32,10 @@ const comparisons = [
 ]
 
 const outcomes = [
-  ['Ta carte de profil', 'Tes points forts et les domaines qui te ressemblent.'],
-  ['Des idées de métiers', 'Des pistes pour t’aider à imaginer la suite.'],
-  ['Des formations à explorer', 'Selon tes réponses et là où tu veux étudier.'],
-  ['Le dernier mot', 'Tu choisis quelles écoles partenaires tu veux solliciter.']
+  ['Ta carte de profil', 'On te révèle ta personnalité et tes points forts.'],
+  ['Des idées de métiers', 'Les études et les métiers qui te correspondent.'],
+  ['Les écoles viennent à toi', 'Zélia te présente des formations selon ton profil et là où tu veux étudier.'],
+  ['C’est toi qui choisis', 'Parmi les formations proposées, tu décides quelles écoles partenaires peuvent te contacter.']
 ]
 
 const faqs = [
@@ -171,12 +171,12 @@ export default function Home() {
         <section className="home-band home-hero" ref={heroRef} aria-labelledby="landing-title">
           <div className="zelia-home-container home-split">
             <div className="home-copy">
-              <h1 id="landing-title">Le système d’orientation te repousse. <span>Zélia attire les formations à toi.</span></h1>
-              <p>Parle-nous de ce que tu aimes. Zélia te propose des formations qui te ressemblent, là où tu veux étudier. Toi, tu choisis qui peut te contacter.</p>
+              <h1 id="landing-title">Avec Zélia, ce sont les <span>écoles qui viennent à toi.</span></h1>
+              <p>Fini de galérer à chercher la bonne formation. Tu fais le test, on te révèle ton profil et on te présente les écoles qui te correspondent. Toi, tu choisis.</p>
               <ul className="home-proof" aria-label="Les repères du parcours">
-                <li>20 questions + 6 préférences</li><li>Gratuit pour toi</li><li>À ton rythme</li>
+                <li>Environ 5 minutes</li><li>20 questions + 6 préférences</li><li>100 % gratuit</li>
               </ul>
-              <Link to="/orientation" className="zelia-button zelia-button--lime home-hero-cta">Je commence <FiArrowRight aria-hidden="true" /></Link>
+              <Link to="/orientation" className="zelia-button zelia-button--lime home-hero-cta">Commencer ! <FiArrowRight aria-hidden="true" /></Link>
             </div>
             <MascotScene />
           </div>
@@ -202,17 +202,20 @@ export default function Home() {
 
         <section className="home-band" id="comment" aria-labelledby="home-how-title">
           <div className="zelia-home-container">
-            <h2 id="home-how-title">Tu réponds sur toi. Zélia te propose des pistes.</h2>
+            <div className="home-copy">
+              <h2 id="home-how-title">Comment ça marche</h2>
+              <p>Avant, tu cherchais les écoles. <strong>Maintenant, ce sont elles qui te trouvent.</strong></p>
+            </div>
             <div className="home-how">
               <div className="zelia-card home-how-questions">
-                <h3>20 questions + 6 préférences</h3>
-                <p>Parle de ce que tu aimes faire, des formations qui t’intéressent et de l’endroit où tu aimerais étudier.</p>
-                <blockquote>« Pour comprendre une panne, je préfère démonter l’objet plutôt qu’étudier son schéma. »</blockquote>
+                <h3>Réponds à 20 questions</h3>
+                <p>Zélia apprend à te connaître avec un quiz rapide et sans prise de tête. Ensuite, tu indiques tes préférences pour la suite.</p>
+                <blockquote>« Je préfère démonter un objet plutôt que lire sa notice. »</blockquote>
                 <p>Pas de bonne réponse, juste la tienne.</p>
               </div>
               <FiArrowRight className="home-how-arrow" aria-hidden="true" />
               <div className="zelia-card home-how-results">
-                <h3>Ce que tu retrouves dans ton bilan</h3>
+                <h3>Découvre ton profil</h3>
                 <dl>{outcomes.map(([label, detail]) => <div key={label}><dt><FiCheck aria-hidden="true" />{label}</dt><dd>{detail}</dd></div>)}</dl>
               </div>
             </div>
@@ -321,13 +324,13 @@ export default function Home() {
             <p>Un parcours gratuit pour y voir plus clair et des formations à explorer à ton rythme.</p>
             <div className="home-actions">
               <Link to="/orientation" className="zelia-button zelia-button--lime">Je commence maintenant <FiArrowRight aria-hidden="true" /></Link>
-              <button type="button" onClick={shareLanding} className="zelia-button zelia-button--secondary"><FiShare2 aria-hidden="true" />Partager le test</button>
+              <button type="button" onClick={shareLanding} className="zelia-button zelia-button--secondary"><FiShare2 aria-hidden="true" />Partager à un proche</button>
             </div>
             <p className="home-share-status" role="status">{shareStatus}</p>
           </div>
         </section>
       </main>
-      {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation" className="zelia-button zelia-button--lime">Je commence <FiArrowRight aria-hidden="true" /></Link></div>}
+      {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation" className="zelia-button zelia-button--lime">Commencer ! <FiArrowRight aria-hidden="true" /></Link></div>}
     </div>
   )
 }

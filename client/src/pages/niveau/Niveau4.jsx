@@ -641,7 +641,7 @@ const styles = `
   flex-direction: column;
   gap: 18px;
   padding-bottom: 24px;
-  font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--ui-font-body);
   color: #000;
 }
 .n4-card {

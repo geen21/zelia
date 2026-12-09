@@ -1,6 +1,14 @@
+@font-face {
+  font-family: Nunito;
+  src: url('/static/fonts/nunito-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
 .zelia-ui {
   --ui-font: "Bricolage Grotesque", system-ui, sans-serif;
-  --ui-font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-font-body: Nunito, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ui-ink: #141414;
   --ui-muted: #6b6660;
   --ui-line: var(--ui-ink);

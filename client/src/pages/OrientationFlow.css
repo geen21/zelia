@@ -318,6 +318,53 @@
 .loading-label { margin: 0; color: var(--ui-muted); }
 .loading-track { height: 8px; border: 1px solid var(--ui-line); border-radius: 999px; overflow: hidden; background: var(--ui-cream); }
 .loading-track span { display: block; height: 100%; width: 35%; border-radius: inherit; background: var(--of-lime); animation: loadingSweep 1.2s ease-in-out infinite alternate; }
+.analysis-wait-card { width: min(100%, 460px); align-items: center; gap: 10px; text-align: center; }
+.analysis-wait-card::before { background: var(--ui-violet); }
+.orientation-loading--illustrated { justify-items: center; gap: 12px; padding: 0; }
+.orientation-loading--illustrated .loading-track { width: min(100%, 260px); background: var(--ui-lilac); }
+.loading-scene { position: relative; display: grid; place-items: center; width: min(100%, 216px); min-height: 150px; }
+.loading-scene::before { content: ''; position: absolute; inset: 8px 32px; border: 1px dashed var(--ui-violet); border-radius: 50%; }
+.loading-mascot {
+  position: relative;
+  width: 108px;
+  height: 134px;
+  object-fit: contain;
+  border: 1px solid var(--of-ink);
+  border-radius: 999px;
+  background: var(--ui-lilac);
+  box-shadow: 3px 3px 0 var(--of-ink);
+  animation: loadingMascotFloat 3.4s ease-in-out infinite;
+}
+.loading-sticker {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  aspect-ratio: 1;
+  border: 1px solid var(--of-ink);
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 var(--of-ink);
+  color: var(--of-ink);
+  font-size: 22px;
+  transform: rotate(var(--loading-tilt));
+  animation: loadingStickerFloat 3.4s ease-in-out infinite;
+}
+.loading-sticker--compass { bottom: 20px; left: 12px; background: var(--of-pink); --loading-tilt: -12deg; }
+.loading-sticker--study { top: 20px; right: 12px; background: var(--of-lime); --loading-tilt: 10deg; animation-delay: .3s; }
+.orientation-card .loading-message { max-width: 32ch; min-height: 3em; color: var(--ui-muted); font-size: 14px; animation: loadingMessageIn .3s ease-out; }
+.loading-motion-toggle {
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.orientation-loading.is-paused :is(.loading-mascot, .loading-sticker, .loading-track span, .loading-message) { animation-play-state: paused; }
+.orientation-card .analysis-retry-note { margin-top: 12px; }
 
 /* ---------- Formation lead cards (partner formations + request-info CTA) ---------- */
 .formation-lead-grid,
@@ -781,7 +828,6 @@
 .results-overview { padding: 4px 0 2px; }
 .zelia-ui .results-overview h1 {
   margin: 0;
-  font-family: system-ui, sans-serif;
   font-size: var(--ui-app-title);
   font-weight: 650;
   line-height: 1.12;
@@ -1281,9 +1327,11 @@
   from { transform: translateX(0); }
   to { transform: translateX(150%); }
 }
-@keyframes loadingBrainFloat {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(-8px) rotate(4deg); }
+@keyframes loadingMascotFloat {
+  50% { transform: translateY(-5px); }
+}
+@keyframes loadingStickerFloat {
+  50% { transform: translateY(4px) rotate(calc(var(--loading-tilt) * .65)); }
 }
 @keyframes loadingMessageIn {
   from { opacity: 0; transform: translateY(8px); }
@@ -1434,7 +1482,8 @@
   .formation-lead-check,
   .orientation-card,
   .flow-progress span,
-  .loading-brain,
+  .loading-mascot,
+  .loading-sticker,
   .loading-message,
   .loading-track span,
   .scale-choice { transition: none !important; animation: none !important; }

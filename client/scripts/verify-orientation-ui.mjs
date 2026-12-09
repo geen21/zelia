@@ -76,7 +76,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
   const context = await browser.newContext({ ...(mobile ? devices['Pixel 7'] : {}), viewport, reducedMotion })
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
-  const state = { errors: [], registrations: [], profiles: [], sharing: [], submissions: [], failProfile: false, failSharing: false, invalidSharing: false, failAnalysis: false, analyses: 0, resultReads: 0 }
+  const state = { errors: [], registrations: [], profiles: [], sharing: [], submissions: [], failProfile: false, failSharing: false, invalidSharing: false, analysisRequests: [], analyses: 0, resultReads: 0 }
   let releaseAnalysis
   const analysisReady = new Promise((resolve) => { releaseAnalysis = resolve })
   page.on('pageerror', (error) => state.errors.push(error.message))
@@ -131,8 +131,9 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
         data = { success: true }
       } else if (path === '/analysis/generate-analysis') {
         state.analyses += 1
+        state.analysisRequests.push(request.postDataJSON())
         await analysisReady
-        if (state.failAnalysis) return route.fulfill({ status: 503, json: { error: 'Analyse indisponible' } })
+        if (state.analysisFailure) return route.fulfill({ status: 503, json: state.analysisFailure })
         data = { analysis: journeyAnalysis }
       } else if (path === '/analysis/my-results') {
         state.resultReads += 1
@@ -315,6 +316,78 @@ async function verifyScopedFollowup() {
 
 if (process.argv.includes('--followup-only')) {
   try { await verifyScopedFollowup(); console.log('Department, grouped partner choices, optional booking and agenda verified.') }
+  finally { await browser.close() }
+  process.exit(0)
+}
+
+async function verifyAnalysisWait() {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const { context, page, state, releaseAnalysis } = await prepareJourney({
+      width: reducedMotion === 'reduce' ? 320 : 390, height: reducedMotion === 'reduce' ? 568 : 844
+    }, { authenticated: true, reducedMotion })
+    try {
+      if (reducedMotion === 'no-preference') state.analysisFailure = {
+        code: 'ORIENTATION_ANALYSIS_TIMEOUT', error: 'Technical details must not appear in the student interface.'
+      }
+      await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded' })
+      await expect.poll(() => state.analyses).toBe(1)
+      const loading = page.locator('.orientation-loading')
+      const bar = loading.getByRole('progressbar')
+      const mascot = loading.locator('.loading-mascot')
+      const message = loading.locator('.loading-message')
+      await expect(page.getByRole('heading', { name: 'On prépare ton bilan' })).toBeVisible()
+      await expect(bar).toBeVisible()
+      await expect(bar).not.toHaveAttribute('aria-valuenow', /./)
+      await expect(loading.getByRole('status')).toHaveText('Préparation de ton portrait et de tes pistes…')
+      await expect(mascot).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
+      await expect.poll(() => mascot.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      if (reducedMotion === 'reduce') {
+        await expect(bar.locator('span')).toHaveCSS('animation-name', 'none')
+        await expect(mascot).toHaveCSS('animation-name', 'none')
+        await expect(loading.getByRole('button')).toHaveCount(0)
+      } else {
+        await expect(mascot).toHaveCSS('animation-name', 'loadingMascotFloat')
+        await expect(bar.locator('span')).toHaveCSS('animation-name', 'loadingSweep')
+        await expect(message).toHaveText('Pas besoin d’avoir tout décidé. Ton bilan te donne des pistes à essayer.')
+        await expect(message).toHaveText('Un même métier peut s’explorer par plusieurs chemins.', { timeout: 6500 })
+        await loading.getByRole('button', { name: 'Mettre l’animation en pause' }).click()
+        await expect(mascot).toHaveCSS('animation-play-state', 'paused')
+        await expect(bar.locator('span')).toHaveCSS('animation-play-state', 'paused')
+        await loading.getByRole('button', { name: 'Reprendre l’animation' }).click()
+        await expect(mascot).toHaveCSS('animation-play-state', 'running')
+        await page.screenshot({ path: join(output, 'loading-mobile.png'), animations: 'disabled' })
+      }
+      releaseAnalysis()
+      if (state.analysisFailure) {
+        const error = page.getByRole('alert')
+        await expect(error).toContainText('Ton bilan met plus de temps que prévu.')
+        await expect(error).toContainText('Tes réponses sont déjà enregistrées.')
+        await expect(error.getByRole('heading')).toBeFocused()
+        await expect(loading).toHaveCount(0)
+        state.analysisFailure = null
+        await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
+        await expect.poll(() => state.analyses).toBe(2)
+        assert.deepEqual(state.analysisRequests[0], state.analysisRequests[1], 'Retry reuses the saved orientation profile')
+        assert.equal(state.submissions.length, 1, 'Retry must not resubmit the saved answers')
+        assert.equal(state.profiles.length, 1, 'Retry must not rewrite the saved avatar')
+      }
+      await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
+      await expect(loading).toHaveCount(0)
+      assert.equal(state.resultReads, 0, 'A fresh successful analysis must not be fetched again.')
+      assert.equal(state.sharing.length, 0, 'Existing users must not be asked for a new agreement.')
+      assert.equal(state.registrations.length, 0)
+      assert.deepEqual(state.errors, [])
+      console.log(`loading-${reducedMotion}: mascot, indeterminate progress, reduced motion and safe retry verified.`)
+    } finally {
+      releaseAnalysis()
+      await context.close()
+    }
+  }
+}
+
+if (process.argv.includes('--loading-only')) {
+  try { await verifyAnalysisWait() }
   finally { await browser.close() }
   process.exit(0)
 }
@@ -785,44 +858,7 @@ async function verifyQuestionnaire() {
     }
   }
 
-  for (const reducedMotion of ['no-preference', 'reduce']) {
-    const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, { authenticated: true, reducedMotion })
-    try {
-      state.failAnalysis = reducedMotion === 'no-preference'
-      await page.goto(`${base}/orientation`)
-      await expect.poll(() => state.analyses).toBe(1)
-      const loading = page.locator('.orientation-loading')
-      const bar = loading.getByRole('progressbar')
-      await expect(bar).toBeVisible()
-      assert.equal(await bar.getAttribute('aria-valuenow'), null)
-      await expect(loading.getByRole('status')).toHaveText('Préparation de ton portrait et de tes pistes…')
-      if (reducedMotion === 'reduce') {
-        await expect(bar.locator('span')).toHaveCSS('animation-name', 'none')
-      } else {
-        await expect(bar.locator('span')).toHaveCSS('animation-name', 'loadingSweep')
-        await page.screenshot({ path: join(output, 'loading-mobile.png') })
-      }
-      releaseAnalysis()
-      if (state.failAnalysis) {
-        await expect(page.getByRole('alert')).toContainText("Ton bilan n'a pas pu être préparé")
-        await expect(loading).toHaveCount(0)
-        state.failAnalysis = false
-        await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
-        await expect.poll(() => state.analyses).toBe(2)
-      }
-      await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
-      await expect(loading).toHaveCount(0)
-      assert.equal(state.resultReads, 0, 'A fresh successful analysis must not be fetched again.')
-      assert.equal(state.sharing.length, 0, 'Existing users must not be asked for a new agreement.')
-      assert.equal(state.registrations.length, 0)
-      assert.deepEqual(state.errors, [])
-      console.log(`loading-${reducedMotion}: honest progress, messages, error retry and existing user access verified.`)
-    } finally {
-      releaseAnalysis()
-      await context.close()
-    }
-  }
-
+  await verifyAnalysisWait()
 }
 
 try {

@@ -75,7 +75,7 @@ async function assertLayout(page) {
     const problems = []
     for (const element of document.querySelectorAll(
       '.home-copy, .zelia-home-avatar-frame, .home-orbit-card, .home-comparison, .home-how .zelia-card, ' +
-      '.zelia-home-blog-card, .home-audience, .home-faq-item, .home-persona'
+      '.home-how blockquote, .zelia-home-blog-card, .home-audience, .home-faq-item, .home-persona'
     )) {
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height) continue
@@ -92,20 +92,21 @@ async function assertLayout(page) {
       return channels.reduce((sum, n, i) => sum + [0.2126, 0.7152, 0.0722][i] * (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4), 0)
     }
     for (const text of document.querySelectorAll(
-      '.home-hero h1 span, .home-copy > p, .home-contact-card > p, .home-comparison td, .home-actions > *, .home-faq-item summary, .home-hero-cta'
+      '.home-hero h1 span, .home-copy > p, .home-how blockquote, .home-contact-card > p, .home-comparison td, .home-actions > *, .home-faq-item summary, .home-hero-cta'
     )) {
       let background = text
       while (getComputedStyle(background).backgroundColor === 'rgba(0, 0, 0, 0)') background = background.parentElement
       const colors = [getComputedStyle(text).color, getComputedStyle(background).backgroundColor].map(luminance).sort((a, b) => a - b)
       if ((colors[1] + .05) / (colors[0] + .05) < 4.5) problems.push(`Insufficient contrast: ${text.textContent.trim()}`)
     }
+    if (parseFloat(getComputedStyle(document.querySelector('.home-how blockquote')).fontSize) < 17) problems.push('Quiz example text is too small')
     return problems
   })
   assert.deepEqual(issues, [])
 }
 
 async function verifySharing(page) {
-  const share = page.getByRole('button', { name: 'Partager le test', exact: true })
+  const share = page.getByRole('button', { name: 'Partager à un proche', exact: true })
   await share.click()
   await expect(page.getByRole('status')).toHaveText('Lien copié ! À toi de le partager.')
   const copied = await page.evaluate(() => window.landingShares.copied)
@@ -150,8 +151,17 @@ try {
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto' })
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
       const title = page.getByRole('heading', { level: 1 })
-      await expect(title).toHaveText('Le système d’orientation te repousse. Zélia attire les formations à toi.')
+      await expect(title).toHaveText('Avec Zélia, ce sont les écoles qui viennent à toi.')
       await expect(title).toHaveCSS('font-family', /^"Bricolage Grotesque"/)
+      await expect(page.locator('.home-hero .home-copy > p')).toContainText('Fini de galérer à chercher la bonne formation.')
+      await expect(page.getByRole('heading', { name: 'Comment ça marche', exact: true })).toBeVisible()
+      const quote = page.locator('.home-how blockquote')
+      await expect(quote).toHaveText('« Je préfère démonter un objet plutôt que lire sa notice. »')
+      await expect(quote).toHaveCSS('font-family', /^Nunito,/)
+      assert.ok(await page.evaluate(async () => {
+        const faces = await document.fonts.load('650 17px Nunito', 'Zélia, cœur et études.')
+        return faces.some((face) => face.family === 'Nunito' && face.status === 'loaded')
+      }), 'Nunito must load locally, not just appear in the font stack')
       const avatar = page.getByRole('img', { name: /La mascotte Zélia/ })
       await expect(avatar).toBeVisible()
       await expect(avatar).toHaveAttribute('src', ZELIA_MASCOT_SRC)
@@ -166,6 +176,7 @@ try {
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zelia.io/')
       await expect(page.locator('.zelia-home')).toHaveCSS('background-color', 'rgb(251, 248, 243)')
       await expect(page.locator('.home-hero-cta')).toHaveCSS('background-color', 'rgb(214, 251, 140)')
+      await expect(page.locator('.home-hero-cta')).toHaveAccessibleName('Commencer !')
       await expect(page.locator('#systeme')).toHaveCSS('background-color', 'rgb(20, 20, 20)')
       await expect(page.locator('#choix')).toHaveCSS('background-color', 'rgb(124, 58, 237)')
       await expect(page.locator('#reorientation')).toHaveCSS('background-color', 'rgb(214, 251, 140)')

@@ -383,6 +383,12 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    côté serveur. Pour revenir à Flash, définir `ZELIA_GEMINI_MODEL=gemini-2.5-flash`
    et redémarrer le service avec l'environnement à jour. Le modèle du catalogue
    SEO et les slugs ne dépendent pas de ce réglage.
+   Vérifier aussi le mode JSON de `generateContent` avec un profil de recette.
+   En cas de `503` sur `/api/analysis/generate-analysis`, lire le champ `code`
+   de la réponse réseau et le journal correspondant du service `zelia` : échec
+   de lecture des préférences, bilan incomplet, échéance ou fournisseur indisponible.
+   Le nouveau format d’analyse et l’écran d’attente se déploient ensemble et ne
+   nécessitent pas de migration SQL supplémentaire.
 
 ## Back-office mise en service
 

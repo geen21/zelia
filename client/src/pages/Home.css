@@ -93,7 +93,7 @@
 .home-how > .zelia-card { align-self: stretch; }
 .home-how h3 { margin-bottom: 14px; }
 .zelia-home .home-how-questions { background: var(--ui-lilac); --home-copy-color: var(--ui-ink); }
-.home-how blockquote { margin: 18px 0; padding: 14px 16px; border-inline-start: 3px solid var(--ui-violet); border-radius: 8px; background: var(--ui-cream); font-size: clamp(15px, 1.6vw, 19px); font-weight: 650; line-height: 1.45; }
+.home-how blockquote { margin: 18px 0; padding: 14px 16px; border-inline-start: 3px solid var(--ui-violet); border-radius: 8px; background: var(--ui-cream); color: var(--ui-ink); font-size: clamp(17px, 1.6vw, 19px); font-weight: 650; line-height: 1.5; }
 .home-how-arrow { width: 24px; height: 24px; color: var(--ui-violet); }
 .home-how-results dl { display: grid; gap: 10px; }
 .home-how-results dt { display: flex; align-items: center; gap: 8px; color: var(--ui-ink); font-weight: 750; }

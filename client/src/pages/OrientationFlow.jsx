@@ -55,6 +55,12 @@ const FINAL_FORMATION_SEARCH_PLAN_COUNT = 4
 const FINAL_FORMATION_PAGE_SIZE = 10
 const PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
 const ORIENTATION_SHARE_URL = 'https://zelia.io/orientation?utm_source=Appfinparcours&utm_medium=Appfinparcours&utm_campaign=SharedLink-Appfinparcours&utm_id=Tracker-Shared-Link'
+const ANALYSIS_ERROR_MESSAGES = new Map([
+  ['ORIENTATION_PREFERENCES_UNAVAILABLE', 'Tes préférences n’ont pas pu être relues.'],
+  ['ORIENTATION_ANALYSIS_INCOMPLETE', 'Ton bilan n’a pas pu être terminé.'],
+  ['ORIENTATION_ANALYSIS_UNAVAILABLE', 'La préparation du bilan est momentanément indisponible.'],
+  ['ORIENTATION_ANALYSIS_TIMEOUT', 'Ton bilan met plus de temps que prévu.']
+])
 const DEFAULT_PROFILE_IDENTITY = { firstName: '', lastName: '', gender: '' }
 const FORMATION_ANCHOR_STOPWORDS = new Set(['formation', 'formations', 'piste', 'parcours', 'etude', 'etudes', 'ecole', 'ecoles', 'universite', 'lycee', 'cfa', 'iut', 'cnam', 'greta', 'diplome', 'metier', 'metiers', 'professionnel', 'professionnelle', 'initiale', 'alternance', 'bts', 'but', 'dut', 'licence', 'bachelor', 'master', 'mastere', 'mba', 'msc', 'ingenieur', 'de', 'du', 'des', 'en', 'et', 'a', 'au', 'aux', 'le', 'la', 'les', 'pour', 'avec', 'dans', 'niveau', 'vise'])
 
@@ -1475,6 +1481,7 @@ export default function OrientationFlow() {
   const newFormationsHeadingRef = useRef(null)
   const selectionInFlight = useRef(false)
   const analysisInFlight = useRef(false)
+  const submittedAnalysis = useRef(null)
   const orientationStepTrackingRef = useRef('')
   const formationsViewedRef = useRef(false)
   const catalogInventory = useRef({ candidates: [], queries: [] })
@@ -1609,7 +1616,7 @@ export default function OrientationFlow() {
     if (!focusStepRef.current) return
     focusStepRef.current = false
     stageHeadingRef.current?.focus({ preventScroll: true })
-  }, [phase, questionIndex, infoIndex])
+  }, [phase, questionIndex, infoIndex, error])
 
   useEffect(() => {
     if (!selectionConfirmed || !focusExitRef.current) return
@@ -1725,6 +1732,7 @@ export default function OrientationFlow() {
   const runInitialAnalysis = async (sourceQuestions = questions, finalMicroProfile = microProfile) => {
     if (analysisInFlight.current) return
     analysisInFlight.current = true
+    focusStepRef.current = true
     setError('')
     setPhase('analysis')
     setBusyMessage('Préparation de ton bilan…')
@@ -1740,6 +1748,7 @@ export default function OrientationFlow() {
         return
       }
       if (!user) {
+        submittedAnalysis.current = null
         trackOrientationEvent('orientation_registration_required', {
           orientation_step: afterAuth ? 'analysis' : 'micro_profile',
           orientation_action: 'register'
@@ -1788,45 +1797,53 @@ export default function OrientationFlow() {
         orientation_step: 'analysis',
         orientation_action: 'generate'
       })
-      analysisStage = 'submit_answers'
-      setBusyMessage('Enregistrement de tes réponses…')
-      const payload = {
-        answers: sourceQuestions.map((question) => ({ question_id: question.id, answer: answers[question.id] }))
+      if (submittedAnalysis.current?.userId !== user.id) {
+        submittedAnalysis.current = null
+        analysisStage = 'submit_answers'
+        setBusyMessage('Enregistrement de tes réponses…')
+        const payload = {
+          answers: sourceQuestions.map((question) => ({ question_id: question.id, answer: answers[question.id] }))
+        }
+        localStorage.setItem('answers_cache', JSON.stringify(payload))
+        const {
+          persona: computedPersona,
+          profile: computedPersonaProfile,
+          axisStrength: computedAxisStrength,
+          topInterests: computedTopInterests
+        } = computePersonaFromAnswers(sourceQuestions, answers)
+        const personaAvatarUrl = buildLoreleiUrl(buildPersonaAvatarConfig(computedPersona.slug, profileIdentity.firstName || 'zelia'), 360)
+        setPersona(computedPersona)
+        setAvatarUrl(personaAvatarUrl)
+        localStorage.setItem('avatar_url', personaAvatarUrl)
+        localStorage.setItem('orientation_persona', computedPersona.slug)
+        await savePersonaToProfile(computedPersona, personaAvatarUrl)
+        const department = applyProfile(await readProfile())
+        await saveMicroProfile(finalMicroProfile, department)
+        await orientationAPI.submitInitialAnswers(payload.answers)
+        submittedAnalysis.current = {
+          userId: user.id,
+          orientationProfile: {
+            personaSlug: computedPersona.slug,
+            personaName: computedPersona.name,
+            axes: computedPersonaProfile,
+            axisStrength: computedAxisStrength,
+            interests: computedTopInterests,
+            formationPreference: buildFormationPreferenceSignal(finalMicroProfile),
+            careerDomains: buildCareerDomainSignal(finalMicroProfile),
+            searchProfile: buildOrientationSearchProfile(finalMicroProfile)
+          }
+        }
       }
-      localStorage.setItem('answers_cache', JSON.stringify(payload))
-      const {
-        persona: computedPersona,
-        profile: computedPersonaProfile,
-        axisStrength: computedAxisStrength,
-        topInterests: computedTopInterests
-      } = computePersonaFromAnswers(sourceQuestions, answers)
-      const personaAvatarUrl = buildLoreleiUrl(buildPersonaAvatarConfig(computedPersona.slug, profileIdentity.firstName || 'zelia'), 360)
-      setPersona(computedPersona)
-      setAvatarUrl(personaAvatarUrl)
-      localStorage.setItem('avatar_url', personaAvatarUrl)
-      localStorage.setItem('orientation_persona', computedPersona.slug)
-      await savePersonaToProfile(computedPersona, personaAvatarUrl)
-      const department = applyProfile(await readProfile())
-      await saveMicroProfile(finalMicroProfile, department)
-      await orientationAPI.submitInitialAnswers(payload.answers)
       analysisStage = 'generate'
       setBusyMessage('Préparation de ton portrait et de tes pistes…')
       const { data } = await orientationAPI.generateInitialAnalysis({
-        orientationProfile: {
-          personaSlug: computedPersona.slug,
-          personaName: computedPersona.name,
-          axes: computedPersonaProfile,
-          axisStrength: computedAxisStrength,
-          interests: computedTopInterests,
-          formationPreference: buildFormationPreferenceSignal(finalMicroProfile),
-          careerDomains: buildCareerDomainSignal(finalMicroProfile),
-          searchProfile: buildOrientationSearchProfile(finalMicroProfile)
-        }
+        orientationProfile: submittedAnalysis.current.orientationProfile
       })
       analysisStage = 'results'
       if (!hasAnalysisContent(data?.analysis)) throw new Error('Missing generated orientation analysis')
       sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ userId: user.id, hasSelection: false }))
       localStorage.removeItem('orientation_resume_after_auth')
+      submittedAnalysis.current = null
       setAnalysisData(data.analysis)
       setLikedFormationIds(new Set())
       setConfirmedSelectionKey(null)
@@ -1849,14 +1866,19 @@ export default function OrientationFlow() {
       focusStepRef.current = true
       setPhase('results')
     } catch (analysisError) {
-      console.error('Orientation analysis error', analysisError)
+      const status = analysisError.response?.status
+      const code = analysisError.response?.data?.code
+      console.error('Orientation analysis error', {
+        stage: analysisStage, status, ...(ANALYSIS_ERROR_MESSAGES.has(code) && { code })
+      })
       trackOrientationEvent('orientation_analysis_failed', {
         orientation_step: 'analysis',
         orientation_error_stage: analysisStage
       })
-      setError(savedSession
-        ? 'Ton bilan n’a pas pu être rouvert. Réessaie dans un instant.'
-        : "Ton bilan n'a pas pu être préparé. Réessaie dans un instant.")
+      focusStepRef.current = true
+      if (savedSession) setError('Ton bilan n’a pas pu être rouvert. Réessaie dans un instant.')
+      else if (analysisStage === 'submit_answers') setError('Tes réponses n’ont pas pu être enregistrées. Réessaie dans un instant.')
+      else setError(ANALYSIS_ERROR_MESSAGES.get(code) || 'Ton bilan n’a pas pu être préparé. Réessaie dans un instant.')
     } finally {
       setBusyMessage('')
       analysisInFlight.current = false
@@ -2556,9 +2578,9 @@ export default function OrientationFlow() {
 
   const renderBusy = () => (
     <div className="orientation-stage compact">
-      <div className="orientation-card message-card">
-        <h1 ref={stageHeadingRef} tabIndex={-1}>{loading ? 'Ton test d’orientation' : 'Ton bilan Zélia'}</h1>
-        <OrientationLoading label={loading ? 'Chargement des questions…' : busyMessage} />
+      <div className={`orientation-card message-card${loading ? '' : ' analysis-wait-card'}`}>
+        <h1 ref={stageHeadingRef} tabIndex={-1}>{loading ? 'Ton test d’orientation' : 'On prépare ton bilan'}</h1>
+        <OrientationLoading label={loading ? 'Chargement des questions…' : busyMessage} illustrated={!loading} />
       </div>
     </div>
   )
@@ -2957,7 +2979,12 @@ export default function OrientationFlow() {
         <div className="orientation-stage compact">
           <div className="orientation-card message-card">
             {renderAvatarFace()}
-            <h1 role="alert">{error}</h1>
+            <div role="alert">
+              <h1 ref={stageHeadingRef} tabIndex={-1}>{error}</h1>
+              {phase === 'analysis' && <p className="analysis-retry-note">{submittedAnalysis.current
+                ? 'Tes réponses sont déjà enregistrées. Tu peux relancer la préparation sans refaire le test.'
+                : 'Pas besoin de refaire le test. Tu peux réessayer ici.'}</p>}
+            </div>
             <button type="button" className="primary-action" onClick={() => {
               if (phase === 'analysis') runInitialAnalysis()
               else window.location.reload()

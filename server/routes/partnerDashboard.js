@@ -138,7 +138,13 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
       if (resolvedPhone) lead = { ...lead, telephone: resolvedPhone }
     }
     if (admin) await auditPortal(db, req.user.id, req.school.id, 'view_lead', lead.leadKey)
-    res.json({ lead: redactLead(lead, admin), detail, detailLocked: lead.detailedAllowed && !lead.revealed && !admin })
+    let requestMessage = ''
+    if ((lead.revealed || admin) && lead.leadKey.startsWith('request:')) {
+      const request = await checked(db.from('formation_info_requests').select('message')
+        .eq('id', lead.leadKey.slice(8)).eq('recipient_company_id', req.school.id).is('sharing_withdrawn_at', null).maybeSingle())
+      requestMessage = request?.message || ''
+    }
+    res.json({ lead: redactLead(lead, admin), detail, requestMessage, detailLocked: lead.detailedAllowed && !lead.revealed && !admin })
   }))
   router.get('/catalog', portalHandler(async (req, res) => {
     const { limit, offset } = pageFor(req.query)

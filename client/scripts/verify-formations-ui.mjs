@@ -81,18 +81,21 @@ async function prepare(viewport, options = {}) {
       data = { results: analysis }
     }
     else if (path === '/formations/1') data = { formation: state.canonicalSlug ? { ...rows[0], canonical_slug: state.canonicalSlug } : rows[0] }
+    else if (path === '/formations/2') data = { formation: rows[1] }
     else if (path === '/formations') data = { formations: [] }
     else if (path === '/ecoles/partenaires') data = { formations: state.longTitle
       ? partners.map((p, index) => index ? p : { ...p, formation_name: `${p.formation_name} ${'parcours cybersécurité et administration des infrastructures '.repeat(8)}` })
       : partners }
     else if (path === '/ecoles/matched') data = { matched: state.noTest ? [] : rankPartnerFormations(partners.filter((p) => p.show_in_results && p.city === 'Paris'), { analysis, profile: { formation_preferences: ['bts'] } }) }
-    else if (path === '/ecoles/my-submissions') data = { submissions: state.mutations.map((id) => ({ formation_id: id })) }
-    else if (path.startsWith('/ecoles/partenaires/')) data = { formation: partners.find((p) => p.id === path.split('/').at(-1)) }
-    else if (path === '/ecoles/submit') {
+    else if (path.endsWith('/request-info')) {
+      if (request.method() === 'GET') return route.fulfill({ json: { schoolRecipient: path.startsWith('/ecoles/') ? { id: '12', name: 'École 00' } : null } })
       if (state.submitFailure) return route.fulfill({ status: 503, json: { message: 'Demande temporairement indisponible' } })
-      assert.equal(request.postDataJSON().sharingVersion, 'orientation-dossier-v1')
-      state.mutations.push(request.postDataJSON().formation_id)
-      data = { success: true }
+      const body = request.postDataJSON()
+      assert.ok(!('sharingVersion' in body))
+      state.mutations.push(body)
+      data = { sharedWithSchool: body.shareWithSchool }
+    } else if (path.startsWith('/ecoles/partenaires/')) {
+      data = { formation: partners.find((p) => p.id === path.split('/').at(-1)) }
     } else if (path === '/catalog/formations/search') {
       if (state.masterCoverage) {
         return route.fulfill({ json: {
@@ -201,7 +204,7 @@ try {
     const { context, page, state, errors } = await prepare(viewport, { discovery: true })
     try {
       await page.goto(`${base}/formations/1`)
-      await expect(page.locator('a.fp-btn--primary[href^="https://example.com/fiche"]')).toHaveAttribute('href',
+      await expect(page.getByRole('link', { name: 'Voir la fiche Parcoursup' })).toHaveAttribute('href',
         'https://example.com/fiche?utm_source=zelia&utm_campaign=rentree&utm_medium=referral#inscription')
       const outbound = page.locator('a[target="_blank"]')
       await expect(outbound).toHaveCount(9)
@@ -262,13 +265,14 @@ try {
       assert.equal(state.mutations.length, 0, 'Exploration never sends data')
       await page.getByRole('button', { name: 'Retour', exact: true }).click()
       await ready(page)
-      await partner.getByRole('button', { name: 'Demander des informations' }).focus()
+      const ask = partner.getByRole('link', { name: 'Demander des informations' })
+      await ask.focus()
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Demander des informations')
-      await partner.getByRole('button', { name: 'Demander des informations' }).press('Enter')
-      await expect(partner.getByRole('button', { name: 'Demande envoyée' })).toBeDisabled()
-      assert.deepEqual(state.mutations, ['partner-00'])
+      await ask.press('Enter')
+      await expect(page.getByLabel('Adresse e-mail')).toBeVisible()
+      assert.deepEqual(state.mutations, [], 'Opening the form does not send data')
       state.degree = 'BTS Tourisme'
-      await page.reload()
+      await page.goto(`${base}/app/formations`)
       await ready(page)
       await expect(page.locator('#formation-tourism .fe-score')).toHaveText('92 % de correspondance')
       await expect(page.locator('#formation-partner-00 .fe-score')).toHaveCount(0)
@@ -276,7 +280,7 @@ try {
     } finally { await context.close() }
   }
 
-  for (const failure of ['/ecoles/partenaires', '/ecoles/matched', '/analysis/my-results', '/catalog/formations/search', '/ecoles/my-submissions']) {
+  for (const failure of ['/ecoles/partenaires', '/ecoles/matched', '/analysis/my-results', '/catalog/formations/search']) {
     const { context, page, state, errors } = await prepare({ width: 390, height: 844 }, { failure })
     try {
       await page.goto(`${base}/app/ecoles-partenaires`)
@@ -301,23 +305,50 @@ try {
       await noOverflow(page)
       await page.getByRole('checkbox', { name: 'Élargir la recherche nationale à toute la France' }).check()
       await expect.poll(() => state.requests.filter((r) => r.path === '/catalog/formations/search' && !r.department).length).toBeGreaterThan(0)
-      await expect(page.getByText('Recherche nationale élargie : vérifie la localisation avant de poursuivre.')).toBeVisible()
+      await expect(page.getByText('Recherche élargie : vérifie la localisation avant de poursuivre.')).toBeVisible()
       const card = page.locator('#formation-partner-00')
-      await card.getByRole('button', { name: 'Demander des informations' }).click()
+      await card.getByRole('link', { name: 'Demander des informations' }).click()
+      await expect(page).toHaveURL(/partner-00#demande-informations$/)
+      const form = page.locator('#demande-informations')
+      await form.getByLabel('Prénom', { exact: true }).fill('Camille')
+      await form.getByLabel('Nom', { exact: true }).fill('Exemple')
+      await form.getByLabel('Adresse e-mail').fill('camille@example.com')
+      await form.getByLabel('Ta question').fill('Y a-t-il des portes ouvertes ?')
+      await expect(form.getByRole('checkbox')).not.toBeChecked()
+      await form.getByRole('checkbox').check()
+      await form.getByRole('button', { name: 'Envoyer ma demande' }).click()
       await expect(page.getByRole('alert')).toContainText('Demande temporairement indisponible')
-      await expect(card.getByRole('button', { name: 'Demander des informations' })).toBeEnabled()
+      await expect(form.getByRole('button', { name: 'Envoyer ma demande' })).toBeEnabled()
       assert.equal(state.mutations.length, 0)
       state.submitFailure = false
-      await card.getByRole('button', { name: 'Demander des informations' }).click()
-      await expect(card.getByRole('button', { name: 'Demande envoyée' })).toBeDisabled()
+      await form.getByRole('button', { name: 'Envoyer ma demande' }).click()
+      await expect(form.getByRole('status')).toContainText('à Zélia et à École 00')
+      assert.equal(state.mutations[0].schoolRecipientId, '12')
+      await noOverflow(page)
       state.failure = '/ecoles/matched'
-      await card.getByRole('link', { name: 'Explorer la formation' }).click()
+      await page.goto(`${base}/app/ecoles-partenaires/partner-00`)
       await expect(page.getByRole('alert')).toContainText('Impossible de charger ton pourcentage')
       state.failure = ''
       await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
       await expect(page.getByText('92 % de correspondance', { exact: true })).toBeVisible()
       await expect(page.getByRole('alert')).toHaveCount(0)
       assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  }
+  {
+    const { context, page, state } = await prepare({ width: 390, height: 844 })
+    await context.addInitScript(() => localStorage.removeItem('token'))
+    try {
+      await page.goto(`${base}/formations/2`)
+      await page.getByRole('link', { name: 'Demande d’informations' }).click()
+      const form = page.locator('#demande-informations')
+      await form.getByLabel('Prénom', { exact: true }).fill('Alex')
+      await form.getByLabel('Nom', { exact: true }).fill('Exemple')
+      await form.getByLabel('Adresse e-mail').fill('alex@example.com')
+      await form.getByRole('button', { name: 'Envoyer ma demande' }).click()
+      await expect(form.getByRole('status')).toHaveText('C’est envoyé à Zélia !')
+      assert.equal(state.mutations[0].shareWithSchool, false)
+      assert.ok(!('schoolRecipientId' in state.mutations[0]))
     } finally { await context.close() }
   }
   {

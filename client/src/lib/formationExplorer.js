@@ -1,5 +1,6 @@
 import { getDiplomaFamily, getFormationSlug } from './formationDisplay.js'
 import { normalizeRelevanceText } from './formationRelevance.js'
+import { getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from './departments.js'
 import { buildPartnerMatchingProfile, getPartnerPriorityBonus } from './partnerRelevance.js'
 import { buildNationalDiscoveryQueries, buildNationalRelevanceProfile, getNationalAcademicGrade, getNationalFormationTitle, inferNationalStudyLevel, nationalFormationMatches, nationalSearchParameters, resolveNationalDepartment, scoreNationalFormation } from './nationalFormationMatching.js'
 
@@ -12,6 +13,7 @@ export function buildExplorerProfile(entries = [], profile = {}) {
     ...buildPartnerMatchingProfile(pick),
     strong_subjects: parseSubjectList(pick('orientation_strong_subjects')),
     study_location: pick('orientation_study_location'),
+    study_department: getDepartmentCode(pick(STUDY_DEPARTMENT_QUESTION_ID)),
     department: pick('orientation_department_name') || institution.department_name || pick('orientation_department') || profile.department || '',
     city: pick('orientation_city') || profile.city || profile.location || institution.city || institution.ville || institution.commune || ''
   }
@@ -83,7 +85,7 @@ export function externalFormationHref(value) {
 
 export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
   const relevanceProfile = buildNationalRelevanceProfile({ analysis, profile })
-  const department = profile.study_location === 'near_home' ? resolveNationalDepartment(profile.department) : ''
+  const department = resolveNationalDepartment(getStudyDepartmentCode(profile))
   const seen = new Set()
   const seenSourceRecords = new Set()
   const newest = new Map()

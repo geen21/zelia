@@ -18,8 +18,8 @@ const partnerFixtures = [
 const mixed = mixFormationResults(nationalFixtures, partnerFixtures)
 assert.deepEqual(mixed.filter((entry) => entry.source === 'national').map((entry) => entry.formation), nationalFixtures)
 assert.deepEqual(mixed.filter((entry) => entry.source === 'partner').map((entry) => entry.formation.id), [1, 2], 'Relevance ranks partners; priority is only a small bonus')
-assert.equal(mixed[3].key, 'partner-1')
-assert.equal(mixed[7].key, 'partner-2')
+assert.equal(mixed[3].formation.id, 1)
+assert.equal(mixed[7].formation.id, 2)
 assert.equal(new Set(mixed.map((entry) => entry.key)).size, mixed.length)
 assert.equal(mixFormationResults([], partnerFixtures).length, 2)
 assert.equal(mixFormationResults(nationalFixtures, []).length, 7)
@@ -41,25 +41,30 @@ const partnerIds = (partners) => mixFormationResults([], partners).map((entry) =
 assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:90,results_priority:50 }]),['b','a'],'Priority breaks ties')
 assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:84,results_priority:1000 }]),['a','b'],'Priority bonus is capped at +5')
 assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:86,results_priority:100 }]),['b','a'])
-assert.deepEqual(partnerIds([
+const grouped = mixFormationResults([], [
   { id:'paris',school_name:'MDS',formation_name:'Bachelor Web',city:'Paris',match_score:90 },
   { id:'lyon',school_name:'mds',formation_name:'Bachelor  Web',city:'Lyon',match_score:90 },
   { id:'sio',school_name:'MDS',formation_name:'BTS SIO',city:'Paris',match_score:85 },
   { id:'other',school_name:'Autre',formation_name:'Bachelor Web',city:'Paris',match_score:80 }
-]),['paris','sio','other'],'One campus per school formation, first (user city) campus kept')
+])
+assert.deepEqual(grouped.map(({ offers }) => offers.map(({ id }) => id)), [['paris','lyon','sio'],['other']], 'One card per school keeps distinct offers and campuses')
 assert.equal(partnerFixtures[0].id, 1)
-assert.equal(getBestFormationResultKey(mixed),'partner-1')
+assert.equal(getBestFormationResultKey(mixed),mixed[3].key)
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:99 },{ id:2,matchScore:80 }],partnerFixtures)),'formation-1')
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:60 },{ id:2,matchScore:98 }],[])),'formation-2')
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:95 }],partnerFixtures)),'formation-1')
-assert.equal(getBestFormationResultKey(mixFormationResults([],[{ id:1,match_score:90 },{ id:2,match_score:90 }])),'partner-1')
-assert.equal(getBestFormationResultKey(mixFormationResults([],[{ id:1,match_score:'92' }])),'partner-1')
+const bestPartnerId = (partners) => {
+  const results = mixFormationResults([], partners)
+  return results.find(({ key }) => key === getBestFormationResultKey(results))?.formation.id
+}
+assert.equal(bestPartnerId([{ id:1,match_score:90 },{ id:2,match_score:90 }]),1)
+assert.equal(bestPartnerId([{ id:1,match_score:'92' }]),1)
 assert.equal(getBestFormationResultKey(mixFormationResults([],[{ id:1,match_score:100,show_in_results:false },{ id:2,match_score:100,is_active:false }])) ,null)
-assert.equal(getBestFormationResultKey(mixFormationResults([],[{ id:1,match_score:70,results_priority:30 },{ id:2,match_score:99,results_priority:0 }])),'partner-2')
-assert.equal(getBestFormationResultKey(mixFormationResults([],[
+assert.equal(bestPartnerId([{ id:1,match_score:70,results_priority:30 },{ id:2,match_score:99,results_priority:0 }]),2)
+assert.equal(bestPartnerId([
   { id:1,match_score:70,results_priority:30 },{ id:2,match_score:80,results_priority:20 },
   { id:3,match_score:90,results_priority:10 },{ id:4,match_score:100,results_priority:0 }
-])),'partner-4')
+]),4)
 assert.equal(getBestFormationResultKey([]),null)
 for (const matchScore of [undefined,null,'',false,'invalid',NaN,Infinity,-1,101]) {
   assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore }],[])),null)
@@ -239,6 +244,52 @@ const expectFormationLink = async (link,href) => {
 }
 
 try {
+  {
+    const fixture = await prepare({ width:390,height:844 })
+    const { page, context } = fixture
+    const callback = { id:'slot-fixture',status:'booked',phone:'0612345678',starts_at:'2099-06-10T08:30:00Z' }
+    const lead = { id:12,formation_source:'formation_france',formation_ref:'1',formation_title:'BTS Informatique',school_name:'Université Exemple',
+      first_name:'Camille',last_name:'Martin',email:'direct@example.com',from_form:true,status:'new',message:'Une question de test.',created_at:'2026-10-01T12:00:00Z' }
+    let createdSlot
+    await context.route('**/api/admin/orientation-callbacks**', (route) => {
+      if (route.request().method() === 'POST') {
+        assert.deepEqual(route.request().postDataJSON(), { date:'2099-06-11',time:'11:00' })
+        createdSlot = { id:'new-slot',status:'open',starts_at:'2099-06-11T09:00:00Z' }
+        return route.fulfill({ status:201,json:{ id:createdSlot.id } })
+      }
+      const items = new URL(route.request().url()).searchParams.get('status') === 'open' ? [createdSlot] : [callback]
+      return route.fulfill({ json:{ items,total:items.length } })
+    })
+    await context.route('**/api/admin/formation-requests**', (route) => {
+      const request = route.request()
+      if (request.method() === 'PATCH') {
+        const { status, reason } = request.postDataJSON()
+        assert.equal(reason, 'Réponse envoyée.')
+        lead.status = status
+      }
+      return route.fulfill({ json:request.url().endsWith('/12') ? { item:lead } : { items:[lead],total:1 } })
+    })
+    try {
+      await page.goto(`${base}/admin/rendez-vous`)
+      await expect(page.getByRole('cell', { name:'0612345678' })).toBeVisible()
+      await page.getByRole('button', { name:'Publier un créneau' }).click()
+      await page.getByLabel('Date', { exact:true }).fill('2099-06-11')
+      await page.getByLabel('Heure de Paris', { exact:true }).fill('11:00')
+      await page.getByRole('button', { name:'Enregistrer' }).click()
+      await expect(page.getByRole('cell', { name:'Disponible' })).toBeVisible()
+      await noOverflow(page)
+      await page.goto(`${base}/admin/demandes-informations`)
+      await expect(page.getByRole('cell', { name:'Zélia seule' })).toBeVisible()
+      await page.getByRole('button', { name:'Ouvrir la fiche direct@example.com' }).click()
+      await expect(page.getByText('Une question de test.')).toBeVisible()
+      await page.getByRole('button', { name:'Marquer comme traitée' }).click()
+      await page.getByLabel('Motif', { exact:true }).fill('Réponse envoyée.')
+      await page.getByRole('button', { name:'Confirmer', exact:true }).click()
+      await expect(page.getByRole('cell', { name:'Traitée' })).toBeVisible()
+      await noOverflow(page)
+      assert.deepEqual(fixture.scriptErrors, [])
+    } finally { await context.close() }
+  }
   const desktop = await prepare({ width:1440,height:900 })
   const page = desktop.page
   await page.goto(`${base}/admin`)

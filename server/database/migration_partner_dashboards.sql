@@ -148,9 +148,14 @@ END $$;
 DROP TRIGGER IF EXISTS school_capture_selection ON public.informations_complementaires;
 CREATE TRIGGER school_capture_selection AFTER INSERT ON public.informations_complementaires
   FOR EACH ROW EXECUTE FUNCTION public.school_capture_event();
-DROP TRIGGER IF EXISTS school_capture_request ON public.formation_info_requests;
-CREATE TRIGGER school_capture_request AFTER INSERT ON public.formation_info_requests
-  FOR EACH ROW EXECUTE FUNCTION public.school_capture_event();
+DO $$
+BEGIN
+  IF to_regprocedure('public.school_capture_formation_request()') IS NULL THEN
+    DROP TRIGGER IF EXISTS school_capture_request ON public.formation_info_requests;
+    CREATE TRIGGER school_capture_request AFTER INSERT ON public.formation_info_requests
+      FOR EACH ROW EXECUTE FUNCTION public.school_capture_event();
+  END IF;
+END $$;
 DROP TRIGGER IF EXISTS school_capture_submission ON public.contact_submitted;
 CREATE TRIGGER school_capture_submission AFTER INSERT ON public.contact_submitted
   FOR EACH ROW EXECUTE FUNCTION public.school_capture_event();
@@ -168,6 +173,7 @@ BEGIN
 INSERT INTO public.school_portal_events(event_key,user_id,request_id,source,formation_ref,channel,occurred_at)
 SELECT 'request:'||r.id::text,r.user_id,r.id,r.formation_source,r.formation_ref,'direct_request',r.created_at
 FROM public.formation_info_requests r WHERE r.formation_source='formation_france'
+  AND NOT coalesce((to_jsonb(r)->>'from_form')::boolean,false)
   AND EXISTS(SELECT 1 FROM public.formation_france f WHERE f.id::text=r.formation_ref)
 ON CONFLICT DO NOTHING;
 INSERT INTO public.school_portal_events(event_key,user_id,source,formation_ref,channel,occurred_at)

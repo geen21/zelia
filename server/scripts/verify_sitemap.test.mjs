@@ -391,6 +391,8 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   assert.ok(html.includes('href="http://ifsi.ch-roubaix.fr/?utm_source=zelia&amp;utm_medium=referral"'))
   assert.ok(!html.includes('noindex'))
   assert.ok(html.includes('id="zelia-formation-data"'))
+  assert.match(html, /<form[^>]+method="post" action="\/api\/formations\/\d+\/request-info"/)
+  assert.match(html, /name="email" type="email" required/)
 
   // 2. Duplicate ID (111921) 301-redirects to canonical (90668)
   const dupRes = await fetch(`${base}/formations/${buildFormationSlug(dataset[1])}`, { redirect: 'manual' })

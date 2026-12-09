@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import SEO from '../components/SEO'
+import FormationInfoForm from '../components/FormationInfoForm.jsx'
 import BlogHeaderNav from './blog/BlogHeaderNav'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
@@ -321,8 +322,11 @@ export default function FormationPublicPage() {
           </p>
 
           <div className="fp-hero-actions">
+            <Link to="#demande-informations" className="fp-btn fp-btn--primary">
+              <i className="ph ph-envelope" aria-hidden="true"></i>Demande d’informations
+            </Link>
             {ficheUrl && (
-              <a href={withZeliaUtm(ficheUrl)} target="_blank" rel="noopener noreferrer" className="fp-btn fp-btn--primary" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: 'national', action: 'parcoursup' })}>
+              <a href={withZeliaUtm(ficheUrl)} target="_blank" rel="noopener noreferrer" className="fp-btn fp-btn--ghost" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: 'national', action: 'parcoursup' })}>
                 <i className="ph ph-file-text" aria-hidden="true"></i>Voir la fiche Parcoursup
               </a>
             )}
@@ -426,6 +430,7 @@ export default function FormationPublicPage() {
                   )}
                 </div>
               </section>
+              <FormationInfoForm key={id} id={formation.canonical_id || id} className="fp-card" />
             </div>
 
             <aside className="fp-aside">

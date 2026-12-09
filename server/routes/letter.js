@@ -1,4 +1,5 @@
 import express from 'express'
+import { requestZeliaGemini, zeliaGeminiText } from '../utils/zeliaGemini.js'
 import dotenv from 'dotenv'
 import nodemailer from 'nodemailer'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
@@ -176,21 +177,15 @@ router.post('/generate', authenticateToken, async (req, res) => {
       { text: `[Consigne]\n${targetLine}\nRédige la lettre entière en français. Personnalise à partir du profil et des résultats, sans inventer de diplômes. Utilise des puces avec parcimonie. Retourne uniquement la lettre, pas d'explication.` },
     ]
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
-    const resp = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts }] })
-    })
+    const resp = await requestZeliaGemini(geminiApiKey, { contents: [{ parts }] })
 
     if (!resp.ok) {
-      const t = await resp.text()
-      console.error('Gemini letter error:', t)
+      console.error('Gemini letter error:', resp.status)
       return res.status(500).json({ error: 'Erreur IA' })
     }
 
-    const data = await resp.json()
-    const letter = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
+    const letter = zeliaGeminiText(await resp.json())
+    if (!letter) return res.status(502).json({ error: 'Réponse IA vide ou tronquée. Réessaie.' })
 
     // Optionally store the last letter in user_results.extra
     try {

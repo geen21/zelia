@@ -75,6 +75,18 @@ try {
     assert.equal((await request(path,'student',method,method === 'GET' ? undefined : {})).status,403)
   }
   assert.equal((await request('/me','spoof')).status,403)
+  for (const [path, method] of [
+    ['/orientation-callbacks','GET'], ['/orientation-callbacks','POST'],
+    [`/orientation-callbacks/${student.id}`,'PATCH'], ['/formation-requests','GET'], ['/formation-requests/11','GET'], ['/formation-requests/11','PATCH']
+  ]) {
+    assert.equal((await request(path, null, method)).status, 401)
+    assert.equal((await request(path, 'student', method)).status, 403)
+  }
+  assert.equal((await request('/formation-requests?source=not-a-table')).status, 400)
+  assert.equal((await request('/orientation-callbacks','joris','POST',{ date:'2099-06-10',time:'10:00' })).status, 201)
+  assert.deepEqual(calls.find((call) => call.name === 'backoffice_publish_callback').args, { p_actor:joris.id,p_local:'2099-06-10T10:00:00' })
+  assert.equal((await request('/formation-requests/11','joris','PATCH',{ status:'completed',reason:'Réponse envoyée' })).status, 200)
+  assert.deepEqual(calls.find((call) => call.name === 'backoffice_change_formation_request').args, { p_actor:joris.id,p_id:'11',p_status:'completed',p_reason:'Réponse envoyée' })
   assert.equal((await request('/me','joris')).status,200)
   assert.equal((await request('/me','nicolas')).status,200)
   const me = await request('/me')

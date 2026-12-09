@@ -156,9 +156,9 @@ try {
       // Avoid legacy smooth scrolling racing keyboard focus and screenshot capture.
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto' })
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText("L'expérience ultime des 15-20 ans pour apprendre à se connaître et préparer sereinement son futur.")
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trouve les pistes qui te ressemblent. La suite, c’est toi qui la choisis.')
       await expect(page.getByText("L'orientation, à ton rythme", { exact: true })).toHaveCount(0)
-      await expect(page.locator('.zelia-home-lead')).toHaveText('On découvre ensemble qui tu es et quelles formations sont faites pour toi !')
+      await expect(page.locator('.zelia-home-lead')).toHaveText('Pas besoin d’avoir déjà tout prévu : un quiz pour te découvrir, des idées de métiers et de vraies formations à explorer.')
       const avatar = page.getByRole('img', { name: 'Avatar Zélia', exact: true })
       await expect(avatar).toBeVisible()
       await expect(avatar).toHaveAttribute('src', avatarUrl)
@@ -177,7 +177,7 @@ try {
       await expect(page.locator('.zelia-home-proof')).toHaveText('5 minutes20 questions originales100% gratuit')
       await expect(page.locator('.zelia-home-steps h2')).toHaveText('Comment ça marche')
       await expect(page.locator('.zelia-home-steps-grid h3')).toHaveText([
-        'Réponds à 20 questions', 'Découvre ton profil', 'Reçois des formations qui matchent', 'Contacte les écoles en un clic'
+        'Joue le jeu des 20 questions', 'Découvre ton profil', 'Explore tes pistes de formation', 'À toi de choisir la suite'
       ])
       await expect(page.locator('.zelia-home-pillars h2')).toHaveText('Pourquoi Zélia')
       await expect(page.locator('.zelia-home-pillars-grid h3')).toHaveText([

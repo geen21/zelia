@@ -1,4 +1,5 @@
 import express from 'express'
+import { requestZeliaGemini, zeliaGeminiText } from '../utils/zeliaGemini.js'
 import dotenv from 'dotenv'
 import { authenticateToken } from '../middleware/auth.js'
 import { supabaseAdmin, supabase as supabaseClient } from '../config/supabase.js'
@@ -586,7 +587,6 @@ router.post('/ai', authenticateToken, async (req, res) => {
       ? { temperature: 0.55, maxOutputTokens: formationDbContext ? 1536 : 1024 }
       : { temperature: 0.75, maxOutputTokens: 1024 }
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
     const isOrientationFlowStructured = isOrientationFormationDeck || isOrientationFormationKeywords || isOrientationJobDeck || isOrientationJobFinal
     const geminiAttempts = isStructuredJson
       ? (isOrientationFlowStructured ? ORIENTATION_FLOW_STRUCTURED_RETRY_ATTEMPTS : GEMINI_STRUCTURED_RETRY_ATTEMPTS)
@@ -608,12 +608,7 @@ router.post('/ai', authenticateToken, async (req, res) => {
         const signal = isOrientationFlowStructured && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
           ? AbortSignal.timeout(ORIENTATION_FLOW_GEMINI_TIMEOUT_MS)
           : undefined
-        resp = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal,
-          body: JSON.stringify({ contents: [{ parts }], generationConfig: attemptGenerationConfig })
-        })
+        resp = await requestZeliaGemini(geminiApiKey, { contents: [{ parts }], generationConfig: attemptGenerationConfig }, { signal })
       } catch (fetchError) {
         lastGeminiError = 'Erreur IA temporaire'
         logGeminiChatFailure('Gemini chat fetch failed:', { ...logDetails, message: fetchError?.message || String(fetchError) })
@@ -625,9 +620,8 @@ router.post('/ai', authenticateToken, async (req, res) => {
       }
 
       if (!resp.ok) {
-        const responseBody = await resp.text()
         lastGeminiError = 'Erreur IA temporaire'
-        logGeminiChatFailure('Gemini chat error:', { ...logDetails, status: resp.status }, responseBody)
+        logGeminiChatFailure('Gemini chat error:', { ...logDetails, status: resp.status })
         if (attempt < geminiAttempts) {
           await wait(GEMINI_RETRY_DELAY_MS * attempt)
           continue
@@ -649,11 +643,7 @@ router.post('/ai', authenticateToken, async (req, res) => {
       }
 
       const finishReason = geminiData?.candidates?.[0]?.finishReason
-      const reply = (geminiData?.candidates?.[0]?.content?.parts || [])
-        .map((part) => part?.text || '')
-        .filter(Boolean)
-        .join('\n')
-        .trim()
+      const reply = zeliaGeminiText(geminiData, isStructuredJson ? '' : '\n')
 
       if (finishReason === 'MAX_TOKENS') {
         lastGeminiError = 'Réponse IA tronquée'

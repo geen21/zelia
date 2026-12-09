@@ -2,9 +2,6 @@ import React from 'react'
 import { PiArrowRight } from 'react-icons/pi'
 import './PersonaRevealCard.css'
 
-// Shared persona reveal card, used by OrientationFlow (reveal phase) and
-// Results (orientation tab). Designed to read like a shareable portrait
-// image (centered, poster-style) rather than a page section.
 export default function PersonaRevealCard({
   persona,
   avatarUrl,
@@ -13,7 +10,9 @@ export default function PersonaRevealCard({
   sharing = false,
   onDownload,
   onContinue,
-  continueLabel = 'On continue !'
+  continueLabel = 'On continue !',
+  headingTag: Heading = 'h1',
+  headingId
 }) {
   if (!persona) return null
   const traits = [...(persona.traits || []), ...extraTraits].slice(0, 4)
@@ -24,7 +23,7 @@ export default function PersonaRevealCard({
     <div className="persona-card persona-card-poster" style={posterStyle}>
       <span className="persona-kicker">Ton profil Zélia</span>
       {avatarUrl && <img className="persona-avatar persona-avatar-poster" src={avatarUrl} alt={`Avatar ${persona.name}`} />}
-      <h1 className="persona-name">{persona.name}</h1>
+      <Heading className="persona-name" id={headingId}>{persona.name}</Heading>
       <p className="persona-tagline">{persona.tagline}</p>
 
       {traits.length > 0 && (

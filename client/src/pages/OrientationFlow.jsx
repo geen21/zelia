@@ -1,27 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PiArrowLeft, PiArrowRight, PiBriefcase, PiSparkle } from 'react-icons/pi'
+import {
+  PiArrowLeft,
+  PiArrowRight,
+  PiBriefcase,
+  PiCheckCircle,
+  PiGraduationCap,
+  PiHeart,
+  PiShareNetwork
+} from 'react-icons/pi'
 import { orientationAPI, usersAPI, ecolesAPI } from '../lib/api.js'
 import { AI_JOB_DECK_SIZE } from '../lib/orientationJobs.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import SEO from '../components/SEO.jsx'
 import OrientationLoading from '../components/OrientationLoading.jsx'
 import OrientationFormationResults from '../components/OrientationFormationResults.jsx'
-import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
-import { mixFormationResults } from '../lib/orientationFormationResults.js'
+import OrientationCallback from '../components/OrientationCallback.jsx'
+import { SCHOOL_SHARING_NOTICE, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
+import { selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
 import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
 import { buildNationalRelevanceProfile, getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
-import { getDepartmentCode } from '../lib/departments.js'
+import { getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
+import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
 import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers, getPersonaBySlug } from '../lib/personas.js'
 import { getAnswerChoiceIndex, getAnswerChoices, isAgreementQuestion, isDilemmaQuestion } from '../lib/questionScale.js'
 import { generatePersonaShareCard } from '../lib/shareImage.js'
 import { trackOrientationEvent, trackSiteEvent } from '../lib/analytics.js'
+import { normalizeExtraInfoEntries } from '../lib/userContext.js'
 import './OrientationFlow.css'
 
 const QUESTION_LIMIT = 20
 const ANSWERS_PROGRESS_KEY = 'answers_progress'
 const ANSWERS_PROGRESS_VERSION = `orientation-flow-v5-${QUESTION_LIMIT}`
+const RESULTS_SESSION_KEY = 'orientation_result_session'
+const FINAL_SELECTION_QUESTION_ID = 'orientation_final_selection'
+const QUESTION_SEGMENTS = 4
+const ANSWER_REPEAT_GUARD_MS = 150
 const DRAG_THRESHOLD = 96
 const MAX_PROPOSAL_DECK = 24
 const MAX_FINAL_RESULTS = 14
@@ -164,7 +179,7 @@ const MICRO_STEPS = [
   },
   {
     id: 'study_location',
-    title: 'Pour tes études, tu préfères...',
+    title: 'Où aimerais-tu étudier ?',
     options: [
       { label: 'Près de chez moi', value: 'near_home' },
       { label: 'Changer de ville', value: 'move_city' },
@@ -224,6 +239,7 @@ function buildOrientationSearchProfile(profile = {}) {
     schoolLevel: String(profile.school_level || '').trim(),
     targetLevel: String(profile.target_level || '').trim(),
     studyLocation: String(profile.study_location || '').trim(),
+    studyDepartment: getDepartmentCode(profile.study_department),
     strongSubjects: getSelectedOptionLabels(STRONG_SUBJECT_OPTIONS, profile.strong_subjects),
     formationPreferences: getSelectedFormationPreferenceOptions(profile).map((option) => option.label),
     careerDomains: getSelectedOptionLabels(CAREER_DOMAIN_OPTIONS, profile.career_domains)
@@ -233,7 +249,9 @@ function buildOrientationSearchProfile(profile = {}) {
 function sanitizeMicroProfileForIntent(profile, intent) {
   if (!profile || typeof profile !== 'object') return {}
   const allowedIds = new Set(getMicroStepsForIntent(intent).map((step) => step.id))
-  return Object.fromEntries(Object.entries(profile).filter(([key]) => allowedIds.has(key)))
+  const sanitized = Object.fromEntries(Object.entries(profile).filter(([key]) => allowedIds.has(key)))
+  if (Object.hasOwn(profile, 'study_department')) sanitized.study_department = getDepartmentCode(profile.study_department)
+  return sanitized
 }
 
 async function runWithConcurrency(items, limit, mapper) {
@@ -289,9 +307,9 @@ function uniqueSearchQueries(queries) {
   })
 }
 
-function getStoredJson(key, fallback) {
+function getStoredJson(key, fallback, storage = localStorage) {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = storage.getItem(key)
     return raw ? JSON.parse(raw) : fallback
   } catch {
     return fallback
@@ -322,6 +340,12 @@ function getStoredDepartment() {
   return { code: '', name: '' }
 }
 
+function getProfileDepartment(profile, fallback) {
+  const code = profile?.department || ''
+  const name = profile?.department_name || profile?.institution_data?.department_name || code
+  return code || name ? { code, name } : fallback
+}
+
 function normalizeLocationText(value) {
   return String(value || '')
     .toLowerCase()
@@ -343,9 +367,8 @@ function getCandidateCity(candidate) {
 }
 
 function filterNearHomeCandidates(candidates, profile = {}, department = {}) {
-  if (profile.study_location !== 'near_home') return candidates
-  const code = getDepartmentCode(department)
-  if (!code) return []
+  const code = getStudyDepartmentCode(profile, department)
+  if (!code) return profile.study_location === 'near_home' ? [] : candidates
   return candidates.filter((candidate) => getDepartmentCode(candidate?.raw?.department) === code)
 }
 
@@ -388,6 +411,7 @@ function getStoredAnswersProgress() {
     localStorage.removeItem(ANSWERS_PROGRESS_KEY)
     localStorage.removeItem('answers_cache')
     localStorage.removeItem('orientation_resume_after_auth')
+    sessionStorage.removeItem(RESULTS_SESSION_KEY)
   }
   return {}
 }
@@ -413,6 +437,18 @@ function cleanQuestionText(raw) {
 
 function getAnalysisBlock(results) {
   return results?.inscriptionResults || results || null
+}
+
+function hasAnalysisContent(results) {
+  const analysis = getAnalysisBlock(results)
+  return Boolean(analysis && (
+    [analysis.personalityAnalysis, analysis.skillsAssessment].some((value) => typeof value === 'string' && value.trim()) ||
+    [analysis.jobRecommendations, analysis.studyRecommendations].some((value) => Array.isArray(value) && value.length)
+  ))
+}
+
+function selectionKey(ids) {
+  return JSON.stringify([...ids].sort())
 }
 
 function pickStudyTitle(study) {
@@ -1375,28 +1411,34 @@ function phaseIndex(phase) {
     'questions',
     'info',
     'analysis',
-    'personality',
-    'formationReveal',
-    'metierReveal',
-    'avatarReveal'
+    'results'
   ].indexOf(phase)
 }
 
 export default function OrientationFlow() {
   const navigate = useNavigate()
   const dragStartRef = useRef(null)
-  const answerTransitionTimerRef = useRef(null)
-  const microTransitionTimerRef = useRef(null)
+  const lastAnswerAt = useRef(-Infinity)
+  const completedMicroStep = useRef(null)
+  const focusStepRef = useRef(false)
+  const stageHeadingRef = useRef(null)
+  const exitButtonRef = useRef(null)
+  const focusExitRef = useRef(false)
+  const selectionInFlight = useRef(false)
+  const analysisInFlight = useRef(false)
   const orientationStepTrackingRef = useRef('')
+  const formationsViewedRef = useRef(false)
   const [initialProfileIdentity] = useState(() => normalizeProfileIdentity(getStoredJson(PROFILE_IDENTITY_KEY, DEFAULT_PROFILE_IDENTITY)))
   const [phase, setPhase] = useState(() => (Object.keys(getStoredAnswersProgress()).length > 0 ? 'questions' : 'intro'))
+  const [confirmedSelectionKey, setConfirmedSelectionKey] = useState(null)
+  const [savingSelection, setSavingSelection] = useState(false)
+  const [selectionSaveError, setSelectionSaveError] = useState('')
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [dragX, setDragX] = useState(0)
-  const [isAnswerTransitioning, setIsAnswerTransitioning] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState(() => localStorage.getItem('avatar_url') || buildLoreleiUrl({ seed: 'zelia' }))
   const [persona, setPersona] = useState(() => getPersonaBySlug(localStorage.getItem('orientation_persona') || ''))
   const [sharingPersona, setSharingPersona] = useState(false)
@@ -1428,16 +1470,8 @@ export default function OrientationFlow() {
   const [recommendationsRetryCount, setRecommendationsRetryCount] = useState(0)
   const savedRecommendationsPayload = useRef(null)
   const recommendationsSaveQueue = useRef(Promise.resolve())
-  const [requestInfoSelections, setRequestInfoSelections] = useState(() => new Set())
-  const initializedFormationIds = useRef(new Set())
+  const [likedFormationIds, setLikedFormationIds] = useState(() => new Set())
   const [profileIdentity, setProfileIdentity] = useState(initialProfileIdentity)
-
-  const preselectNewFormationIds = useCallback((ids) => {
-    const newIds = ids.filter((id) => !initializedFormationIds.current.has(id))
-    if (!newIds.length) return
-    newIds.forEach((id) => initializedFormationIds.current.add(id))
-    setRequestInfoSelections((previous) => new Set([...previous, ...newIds]))
-  }, [])
 
   const currentQuestion = questions[questionIndex]
   const analysisBlock = useMemo(() => getAnalysisBlock(analysisData), [analysisData])
@@ -1452,19 +1486,20 @@ export default function OrientationFlow() {
 
   const jobRecommendations = useMemo(() => getAnalysisJobCandidates(analysisData, 6), [analysisData])
   const formationRecommendations = useMemo(() => getAnalysisFormationCandidates(analysisData, 6), [analysisData])
-  const visiblePartnerCandidates = useMemo(() => mixFormationResults([], partnerFormations)
-    .map(({ formation }, index) => normalizePartnerFormation(formation, index)), [partnerFormations])
-  // Sponsored results are never revealed before the national catalog results.
-  // The first reveal also waits for the partner call so cards do not shift;
-  // a partner retry keeps the national results on screen.
-  const nationalFormationsPending = dbFormationsLoading || (Boolean(analysisData) && !dbFormationsResolved)
-  const formationResultsReady = !nationalFormationsPending && (partnerFormationsResolved || partnerRetryCount > 0)
+  const visiblePartnerCandidates = useMemo(() => selectPartnerSchoolResults(partnerFormations)
+    .flatMap(({ offers }) => offers).map(normalizePartnerFormation), [partnerFormations])
+  const formationCandidates = useMemo(() => [...dbFormations, ...visiblePartnerCandidates], [dbFormations, visiblePartnerCandidates])
+  const selectedFormationCount = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id)).length
+  const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
+  // Settle both sources before showing the list, so partner cards won't
+  // move the heart buttons under the user's pointer.
+  const formationResultsReady = dbFormationsResolved && partnerFormationsResolved
+  const formationsBusy = !formationResultsReady || dbFormationsLoading || partnerFormationsLoading
 
   useEffect(() => {
-    if (phase !== 'formationReveal') return
+    if (phase !== 'results' || !analysisData) return
     let mounted = true
     setPartnerFormationsLoading(true)
-    setPartnerFormationsResolved(false)
     setPartnerFormationsError('')
     ;(async () => {
       try {
@@ -1474,11 +1509,9 @@ export default function OrientationFlow() {
         }
         if (!mounted) return
         setPartnerFormations(matchedRes.data.matched)
-        preselectNewFormationIds(mixFormationResults([], matchedRes.data.matched).map(({ key }) => key))
       } catch (fetchError) {
         console.error('Partner formations fetch failed', fetchError)
         if (mounted) {
-          setPartnerFormations([])
           setPartnerFormationsError('Impossible de charger les formations partenaires pour le moment.')
         }
       } finally {
@@ -1489,7 +1522,19 @@ export default function OrientationFlow() {
       }
     })()
     return () => { mounted = false }
-  }, [phase, partnerRetryCount, preselectNewFormationIds])
+  }, [phase, analysisData, partnerRetryCount])
+
+  useEffect(() => {
+    if (!focusStepRef.current) return
+    focusStepRef.current = false
+    stageHeadingRef.current?.focus({ preventScroll: true })
+  }, [phase, questionIndex, infoIndex])
+
+  useEffect(() => {
+    if (!selectionConfirmed || !focusExitRef.current) return
+    focusExitRef.current = false
+    exitButtonRef.current?.focus({ preventScroll: true })
+  }, [selectionConfirmed])
 
   const hydrateProfileIdentity = useCallback((profile) => {
     const incomingIdentity = normalizeProfileIdentity(profile)
@@ -1511,32 +1556,23 @@ export default function OrientationFlow() {
   const stepLabel = useMemo(() => {
     if (phase === 'intro') return 'Bienvenue'
     if (phase === 'questions') return `Question ${Math.min(questionIndex + 1, questions.length)} / ${questions.length}`
-    if (phase === 'info') return `Étape ${infoIndex + 1} / ${Math.max(activeMicroSteps.length, 1)}`
-    if (phase === 'personality') return 'Ton profil'
-    if (phase === 'formationReveal') return 'Tes formations'
-    if (phase === 'metierReveal') return 'Tes métiers'
-    if (phase === 'avatarReveal') return 'Ton avatar'
-    return 'Zélia prépare la suite'
+    if (phase === 'info') return `Préférences ${infoIndex + 1} / ${Math.max(activeMicroSteps.length, 1)}`
+    return 'Ton bilan Zélia'
   }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length])
 
   useEffect(() => {
     if (loading || error || !phase) return
-    if (phase === 'formationReveal' && (!formationResultsReady || partnerFormationsLoading)) return
-
     const orientationStep = {
       intro: 'intro',
       questions: 'questions',
       info: 'micro_profile',
       analysis: 'analysis',
-      personality: 'persona',
-      formationReveal: 'formations',
-      metierReveal: 'metiers',
-      avatarReveal: 'avatar'
+      results: 'persona'
     }[phase] || phase
     const tracking = {
       orientation_step: orientationStep,
       orientation_step_index: phaseIndex(phase) + 1,
-      orientation_total_steps: 8
+      orientation_total_steps: 5
     }
 
     if (phase === 'questions') {
@@ -1554,27 +1590,43 @@ export default function OrientationFlow() {
       tracking.orientation_total_steps = activeMicroSteps.length
       tracking.orientation_micro_step = microStep?.id || 'unknown'
     }
-    if (phase === 'formationReveal') tracking.orientation_item_count = dbFormations.length + visiblePartnerCandidates.length
-    if (phase === 'metierReveal') tracking.orientation_item_count = jobRecommendations.length
+    if (phase === 'results') tracking.orientation_item_count = jobRecommendations.length
 
     const trackingKey = [orientationStep, tracking.orientation_step_index, tracking.orientation_micro_step || ''].join(':')
     if (orientationStepTrackingRef.current === trackingKey) return
     orientationStepTrackingRef.current = trackingKey
     trackOrientationEvent('orientation_step_viewed', tracking)
-  }, [activeMicroSteps, currentQuestion, infoIndex, loading, error, phase, questionIndex, questions.length, formationResultsReady, partnerFormationsLoading, dbFormations.length, visiblePartnerCandidates.length, jobRecommendations.length])
+  }, [activeMicroSteps, currentQuestion, infoIndex, loading, error, phase, questionIndex, questions.length, jobRecommendations.length])
 
-  const isAuthenticated = useCallback(async () => {
+  useEffect(() => {
+    if (phase !== 'results') {
+      formationsViewedRef.current = false
+      return
+    }
+    if (formationsBusy || formationsViewedRef.current) return
+    formationsViewedRef.current = true
+    trackOrientationEvent('orientation_step_viewed', {
+      orientation_step: 'formations',
+      orientation_step_index: phaseIndex('results') + 1,
+      orientation_total_steps: 5,
+      orientation_item_count: formationCandidates.length
+    })
+  }, [phase, formationsBusy, formationCandidates.length])
+
+  const getAuthenticatedUser = async () => {
     const token = localStorage.getItem('supabase_auth_token') || localStorage.getItem('token')
-    if (!token) return false
+    if (!token) return null
     try {
-      await orientationAPI.getCurrentUser()
-      return true
-    } catch {
+      const { data } = await orientationAPI.getCurrentUser()
+      if (!data?.user?.id) throw new Error('Missing orientation user')
+      return data.user
+    } catch (authError) {
+      if (![401, 403].includes(authError.response?.status)) throw authError
       localStorage.removeItem('supabase_auth_token')
       localStorage.removeItem('token')
-      return false
+      return null
     }
-  }, [])
+  }
 
   const savePersonaToProfile = useCallback(async (personaObj, url) => {
     const avatarData = {
@@ -1588,60 +1640,96 @@ export default function OrientationFlow() {
     })
   }, [])
 
-  const runInitialAnalysis = useCallback(async (questionsOverride = null, answersOverride = null, microProfileOverride = null) => {
-    const sourceQuestions = Array.isArray(questionsOverride) && questionsOverride.length ? questionsOverride : questions
-    const sourceAnswers = answersOverride || answers
-    const payload = {
-      answers: sourceQuestions.map((question) => ({ question_id: question.id, answer: sourceAnswers[question.id] }))
-    }
-    localStorage.setItem('answers_cache', JSON.stringify(payload))
+  const runInitialAnalysis = async (sourceQuestions = questions, finalMicroProfile = microProfile) => {
+    if (analysisInFlight.current) return
+    analysisInFlight.current = true
     setError('')
     setPhase('analysis')
-    setBusyMessage('On te fait ton analyse de personnalité et on trouve des formations et métiers pour toi...')
-
-    if (!(await isAuthenticated())) {
-      trackOrientationEvent('orientation_registration_required', {
-        orientation_step: 'analysis',
-        orientation_action: 'register'
-      })
-      setBusyMessage('')
-      goToAuth('/register')
-      return
-    }
-
-    trackOrientationEvent('orientation_analysis_started', {
-      orientation_step: 'analysis',
-      orientation_action: 'generate'
-    })
-
-    // Persona + avatar are computed automatically from the answers (no manual picker).
-    const {
-      persona: computedPersona,
-      profile: computedPersonaProfile,
-      axisStrength: computedAxisStrength,
-      topInterests: computedTopInterests
-    } = computePersonaFromAnswers(sourceQuestions, sourceAnswers)
-    const personaAvatarUrl = buildLoreleiUrl(buildPersonaAvatarConfig(computedPersona.slug, profileIdentity.firstName || 'zelia'), 360)
-    setPersona(computedPersona)
-    setAvatarUrl(personaAvatarUrl)
-    localStorage.setItem('avatar_url', personaAvatarUrl)
-    localStorage.setItem('orientation_persona', computedPersona.slug)
-
-    let analysisStage = 'submit_answers'
+    setBusyMessage('Préparation de ton bilan…')
+    const afterAuth = localStorage.getItem('orientation_resume_after_auth') === 'analysis'
+    const savedSession = !afterAuth && getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
+    let analysisStage = 'auth'
     try {
-      await savePersonaToProfile(computedPersona, personaAvatarUrl)
-      const profileResponse = await usersAPI.getProfile().catch(() => null)
-      const profileDepartment = profileResponse?.data?.profile?.department || ''
-      hydrateProfileIdentity(profileResponse?.data?.profile || {})
-      if (profileDepartment) {
-        setUserDepartment((current) => ({ code: profileDepartment, name: current.name || profileDepartment }))
+      const user = await getAuthenticatedUser()
+      if (savedSession && savedSession.userId !== user?.id) {
+        sessionStorage.removeItem(RESULTS_SESSION_KEY)
+        setInfoIndex(0)
+        setPhase('info')
+        return
       }
-      const finalMicroProfile = microProfileOverride || microProfile
-      const department = await resolveUserDepartment().catch(() => userDepartment)
-      await saveMicroProfile(finalMicroProfile, department).catch(() => null)
+      if (!user) {
+        trackOrientationEvent('orientation_registration_required', {
+          orientation_step: afterAuth ? 'analysis' : 'micro_profile',
+          orientation_action: 'register'
+        })
+        goToAuth('/register')
+        return
+      }
+
+      const readProfile = () => usersAPI.getProfile().then(({ data }) => data?.profile, (profileError) => {
+        console.warn('Orientation profile read failed', profileError)
+        return null
+      })
+      const applyProfile = (profile) => {
+        if (profile) hydrateProfileIdentity(profile)
+        const department = getProfileDepartment(profile, userDepartment)
+        setUserDepartment(department)
+        return department
+      }
+
+      if (savedSession) {
+        analysisStage = 'results'
+        const [{ data }, profile, selectionResponse] = await Promise.all([
+          orientationAPI.getResults(),
+          readProfile(),
+          savedSession.hasSelection ? usersAPI.getExtraInfo() : null
+        ])
+        if (!hasAnalysisContent(data?.results)) throw new Error('Missing saved orientation analysis')
+        if (savedSession.hasSelection) {
+          const entry = normalizeExtraInfoEntries(selectionResponse).find(({ question_id }) => question_id === FINAL_SELECTION_QUESTION_ID)
+          const candidates = JSON.parse(entry?.answer_text ?? 'null')
+          if (!Array.isArray(candidates)) throw new Error('Missing saved orientation selection')
+          const ids = new Set(candidates
+            .filter((candidate) => candidate?.type === 'formation' && candidate.requestMoreInformation === true && candidate.id)
+            .map((candidate) => candidate.id))
+          setLikedFormationIds(ids)
+          setConfirmedSelectionKey(selectionKey(ids))
+        }
+        applyProfile(profile)
+        setAnalysisData(data.results)
+        focusStepRef.current = true
+        setPhase('results')
+        return
+      }
+
+      trackOrientationEvent('orientation_analysis_started', {
+        orientation_step: 'analysis',
+        orientation_action: 'generate'
+      })
+      analysisStage = 'submit_answers'
+      setBusyMessage('Enregistrement de tes réponses…')
+      const payload = {
+        answers: sourceQuestions.map((question) => ({ question_id: question.id, answer: answers[question.id] }))
+      }
+      localStorage.setItem('answers_cache', JSON.stringify(payload))
+      const {
+        persona: computedPersona,
+        profile: computedPersonaProfile,
+        axisStrength: computedAxisStrength,
+        topInterests: computedTopInterests
+      } = computePersonaFromAnswers(sourceQuestions, answers)
+      const personaAvatarUrl = buildLoreleiUrl(buildPersonaAvatarConfig(computedPersona.slug, profileIdentity.firstName || 'zelia'), 360)
+      setPersona(computedPersona)
+      setAvatarUrl(personaAvatarUrl)
+      localStorage.setItem('avatar_url', personaAvatarUrl)
+      localStorage.setItem('orientation_persona', computedPersona.slug)
+      await savePersonaToProfile(computedPersona, personaAvatarUrl)
+      const department = applyProfile(await readProfile())
+      await saveMicroProfile(finalMicroProfile, department)
       await orientationAPI.submitInitialAnswers(payload.answers)
       analysisStage = 'generate'
-      await orientationAPI.generateInitialAnalysis({
+      setBusyMessage('Préparation de ton portrait et de tes pistes…')
+      const { data } = await orientationAPI.generateInitialAnalysis({
         orientationProfile: {
           personaSlug: computedPersona.slug,
           personaName: computedPersona.name,
@@ -1654,38 +1742,36 @@ export default function OrientationFlow() {
         }
       })
       analysisStage = 'results'
-      const { data } = await orientationAPI.getResults()
-      if (!data?.results || typeof data.results !== 'object') throw new Error('Missing orientation analysis results')
-      setAnalysisData(data.results)
+      if (!hasAnalysisContent(data?.analysis)) throw new Error('Missing generated orientation analysis')
+      sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ userId: user.id, hasSelection: false }))
       localStorage.removeItem('orientation_resume_after_auth')
+      setAnalysisData(data.analysis)
+      setLikedFormationIds(new Set())
+      setConfirmedSelectionKey(null)
+      setSelectionSaveError('')
+      setDbFormationsResolved(false)
+      setPartnerFormationsResolved(false)
+      setDbFormations([])
+      setPartnerFormations([])
       trackOrientationEvent('orientation_analysis_completed', {
         orientation_step: 'analysis'
       })
-      setPhase('personality')
+      focusStepRef.current = true
+      setPhase('results')
     } catch (analysisError) {
       console.error('Orientation analysis error', analysisError)
       trackOrientationEvent('orientation_analysis_failed', {
         orientation_step: 'analysis',
         orientation_error_stage: analysisStage
       })
-      setError("L'analyse n'a pas pu être générée. Réessaie dans quelques secondes.")
+      setError(savedSession
+        ? 'Ton bilan n’a pas pu être rouvert. Réessaie dans un instant.'
+        : "Ton bilan n'a pas pu être préparé. Réessaie dans un instant.")
     } finally {
       setBusyMessage('')
+      analysisInFlight.current = false
     }
-  }, [answers, questions, hydrateProfileIdentity, isAuthenticated, savePersonaToProfile, profileIdentity.firstName, microProfile, userDepartment])
-
-  const advanceFromInfo = useCallback(async (questionsOverride = null, profileOverride = null) => {
-    setError('')
-    if (!(await isAuthenticated())) {
-      trackOrientationEvent('orientation_registration_required', {
-        orientation_step: 'micro_profile',
-        orientation_action: 'register'
-      })
-      goToAuth('/register')
-      return
-    }
-    await runInitialAnalysis(questionsOverride, null, profileOverride)
-  }, [isAuthenticated, runInitialAnalysis])
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -1708,9 +1794,8 @@ export default function OrientationFlow() {
             orientation_source: localStorage.getItem('orientation_resume_after_auth') === 'analysis' ? 'after_auth' : 'saved_progress'
           })
         }
-        if (firstMissing === -1 && localStorage.getItem('orientation_resume_after_auth') === 'analysis') {
-          setLoading(false)
-          window.setTimeout(() => advanceFromInfo(compactQuestions), 0)
+        if (firstMissing === -1 && (localStorage.getItem('orientation_resume_after_auth') === 'analysis' || sessionStorage.getItem(RESULTS_SESSION_KEY))) {
+          runInitialAnalysis(compactQuestions)
           return
         }
 
@@ -1720,9 +1805,12 @@ export default function OrientationFlow() {
           setLoading(false)
           return
         }
-        if (firstMissing >= 0 && Object.keys(answers).length) {
-          setPhase('questions')
-          setQuestionIndex(firstMissing)
+        if (firstMissing >= 0) {
+          sessionStorage.removeItem(RESULTS_SESSION_KEY)
+          if (Object.keys(answers).length) {
+            setPhase('questions')
+            setQuestionIndex(firstMissing)
+          }
         }
       } catch (loadError) {
         console.error('Orientation questions load error', loadError)
@@ -1747,18 +1835,14 @@ export default function OrientationFlow() {
     return nextAnswers
   }, [answers])
 
-  useEffect(() => {
-    // Keep inputs locked until the next question has rendered.
-    answerTransitionTimerRef.current = null
-    setIsAnswerTransitioning(false)
-    return () => window.clearTimeout(answerTransitionTimerRef.current)
-  }, [phase, questionIndex])
-
   const answerQuestion = useCallback((choiceIndex) => {
-    if (phase !== 'questions' || !currentQuestion || answerTransitionTimerRef.current !== null) return
+    if (phase !== 'questions' || !currentQuestion) return
+    const now = performance.now()
+    if (now - lastAnswerAt.current < ANSWER_REPEAT_GUARD_MS) return
     const choices = getAnswerChoices(currentQuestion)
     const safeIndex = Math.max(0, Math.min(Number(choiceIndex) || 0, choices.length - 1))
     const picked = choices[safeIndex]
+    lastAnswerAt.current = now
     trackOrientationEvent('orientation_question_answered', {
       orientation_step: 'questions',
       orientation_question_number: questionIndex + 1,
@@ -1769,26 +1853,33 @@ export default function OrientationFlow() {
     })
     persistAnswer(currentQuestion.id, picked.answer)
     dragStartRef.current = null
-    setIsAnswerTransitioning(true)
-    setDragX(safeIndex >= choices.length / 2 ? 360 : -360)
-    answerTransitionTimerRef.current = window.setTimeout(() => {
-      setDragX(0)
-      if (questionIndex >= questions.length - 1) {
-        setInfoIndex(0)
-        setPhase('info')
-      } else {
-        setQuestionIndex(Math.min(questionIndex + 1, questions.length - 1))
-      }
-    }, 180)
-  }, [currentQuestion, persistAnswer, phase, questionIndex, questions])
+    setDragX(0)
+    focusStepRef.current = true
+    if (questionIndex >= questions.length - 1) {
+      trackOrientationEvent('orientation_step_completed', {
+        orientation_step: 'questions',
+        orientation_step_index: questions.length,
+        orientation_total_steps: questions.length,
+        orientation_action: 'answer'
+      })
+      completedMicroStep.current = null
+      setInfoIndex(0)
+      setPhase('info')
+    } else {
+      setQuestionIndex(questionIndex + 1)
+    }
+  }, [currentQuestion, persistAnswer, phase, questionIndex, questions.length])
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (phase === 'questions' && !event.repeat) {
+      if (phase === 'questions' && currentQuestion && !event.repeat && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const choiceCount = getAnswerChoices(currentQuestion).length
-        if (event.key === 'ArrowRight') answerQuestion(choiceCount - 1)
-        if (event.key === 'ArrowLeft') answerQuestion(0)
-        if (['1', '2', '3', '4'].includes(event.key) && Number(event.key) <= choiceCount) answerQuestion(Number(event.key) - 1)
+        const choiceIndex = event.key === 'ArrowRight' ? choiceCount - 1
+          : event.key === 'ArrowLeft' ? 0
+            : ['1', '2', '3', '4'].includes(event.key) && Number(event.key) <= choiceCount ? Number(event.key) - 1 : -1
+        if (choiceIndex < 0) return
+        event.preventDefault()
+        answerQuestion(choiceIndex)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1796,44 +1887,42 @@ export default function OrientationFlow() {
   }, [answerQuestion, currentQuestion, phase])
 
   const onPointerDown = (event) => {
-    if (phase !== 'questions' || answerTransitionTimerRef.current !== null) return
-    dragStartRef.current = { x: event.clientX }
+    if (phase !== 'questions' || !event.isPrimary || event.button !== 0 || performance.now() - lastAnswerAt.current < ANSWER_REPEAT_GUARD_MS) return
+    dragStartRef.current = { x: event.clientX, pointerId: event.pointerId }
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
   const onPointerMove = (event) => {
-    if (!dragStartRef.current) return
+    if (dragStartRef.current?.pointerId !== event.pointerId) return
     const delta = event.clientX - dragStartRef.current.x
     setDragX(Math.max(-180, Math.min(180, delta)))
   }
 
-  const onPointerUp = () => {
-    if (!dragStartRef.current) return
-    const delta = dragX
+  const onPointerUp = (event) => {
+    if (dragStartRef.current?.pointerId !== event.pointerId) return
+    const delta = event.clientX - dragStartRef.current.x
     dragStartRef.current = null
-    if (Math.abs(delta) < DRAG_THRESHOLD) {
-      setDragX(0)
-      return
-    }
-    if (phase === 'questions') answerQuestion(delta > 0 ? 3 : 0)
+    setDragX(0)
+    if (Math.abs(delta) >= DRAG_THRESHOLD) answerQuestion(delta > 0 ? getAnswerChoices(currentQuestion).length - 1 : 0)
   }
 
-  const onPointerCancel = () => {
+  const onPointerCancel = (event) => {
+    if (dragStartRef.current?.pointerId !== event.pointerId) return
     dragStartRef.current = null
-    if (answerTransitionTimerRef.current === null) setDragX(0)
+    setDragX(0)
   }
 
   const canGoBack = !loading && !error && (
     (phase === 'questions' && questionIndex > 0) ||
-    ['personality', 'info', 'formationReveal', 'metierReveal', 'avatarReveal'].includes(phase)
+    phase === 'info' || (phase === 'results' && !savingSelection)
   )
 
   const goBack = () => {
+    lastAnswerAt.current = -Infinity
+    completedMicroStep.current = null
+    focusStepRef.current = true
     if (phase === 'questions') {
       if (questionIndex > 0) {
-        window.clearTimeout(answerTransitionTimerRef.current)
-        answerTransitionTimerRef.current = null
-        setIsAnswerTransitioning(false)
         dragStartRef.current = null
         setDragX(0)
         setQuestionIndex((index) => index - 1)
@@ -1842,24 +1931,17 @@ export default function OrientationFlow() {
     }
     if (phase === 'info') {
       if (infoIndex > 0) setInfoIndex((index) => index - 1)
-      else setPhase('questions')
+      else {
+        setQuestionIndex(Math.max(0, questions.length - 1))
+        setPhase('questions')
+      }
       return
     }
-    if (phase === 'personality') {
+    if (phase === 'results') {
+      sessionStorage.removeItem(RESULTS_SESSION_KEY)
       setQuestionIndex(Math.max(0, questions.length - 1))
       setPhase('questions')
-      return
-    }
-    if (phase === 'formationReveal') {
-      setPhase('personality')
-      return
-    }
-    if (phase === 'metierReveal') {
-      setPhase('formationReveal')
-      return
-    }
-    if (phase === 'avatarReveal') {
-      setPhase('metierReveal')
+      window.scrollTo({ top: 0, behavior: 'auto' })
     }
   }
 
@@ -1925,28 +2007,11 @@ export default function OrientationFlow() {
     navigate(`${path}?after=orientation-analysis`)
   }
 
-  const resolveUserDepartment = async () => {
-    if (userDepartment?.code || userDepartment?.name) return userDepartment
-    const profileResponse = await usersAPI.getProfile().catch(() => null)
-    const profile = profileResponse?.data?.profile || {}
-    hydrateProfileIdentity(profile)
-    const institutionData = profile.institution_data && typeof profile.institution_data === 'object'
-      ? profile.institution_data
-      : {}
-    const nextDepartment = {
-      code: profile.department || '',
-      name: profile.department_name || institutionData.department_name || profile.department || '',
-      city: profile.city || profile.location || institutionData.city || institutionData.ville || institutionData.commune || ''
-    }
-    if (nextDepartment.code || nextDepartment.name) setUserDepartment(nextDepartment)
-    return nextDepartment
-  }
-
   const fetchTableCandidates = async (plans, pageSize = 8, intentValue = intent, searchContext = {}) => {
     const shouldSearchFormations = intentValue === 'formations' || intentValue === 'both'
     const nearHome = searchContext.studyLocation === 'near_home'
-    const department = nearHome ? searchContext.department || {} : {}
-    const formationDepartment = nearHome ? getFormationSearchDepartment(department) : ''
+    const requestedDepartment = resolveNationalDepartment(searchContext.profile?.study_department)
+    const formationDepartment = requestedDepartment || (nearHome ? getFormationSearchDepartment(searchContext.department || {}) : '')
     const targetLevel = getTargetStudyLevel(searchContext.profile || searchContext)
     const requestCache = new Map()
 
@@ -2053,9 +2118,9 @@ export default function OrientationFlow() {
     return (scopedPlans.length ? scopedPlans : directPlans).slice(0, count)
   }
 
-  const getInitialFormationDeckCandidates = async (profile, department, count = AI_FORMATION_DECK_SIZE) => {
+  const getInitialFormationDeckCandidates = useCallback(async (profile, department, count = AI_FORMATION_DECK_SIZE) => {
     const nearHome = profile.study_location === 'near_home'
-    const departmentName = nearHome ? resolveNationalDepartment(department) : ''
+    const departmentName = resolveNationalDepartment(getStudyDepartmentCode(profile, department))
     if (nearHome && !departmentName) throw new Error('Précise ton département pour rechercher près de chez toi.')
     const context = { analysis: analysisData, profile: { ...profile, department: departmentName } }
     const result = await loadExplorerCatalog(orientationAPI.searchFormations, {
@@ -2074,7 +2139,7 @@ export default function OrientationFlow() {
       notice: nationalSearchNotice(profile, result.rows),
       error: result.errors.length ? 'Certaines formations nationales n’ont pas pu être chargées. Réessaie pour compléter les résultats.' : ''
     }
-  }
+  }, [analysisData])
 
   const getFinalFormationSearchPlans = (profile, liked = [], count = AI_FORMATION_KEYWORD_COUNT) => {
     const plans = buildDirectFormationSearchPlans(profile, liked, count)
@@ -2087,26 +2152,22 @@ export default function OrientationFlow() {
   // study location, department) and runs them through the search_formations
   // RPC (trigram-scored) to surface concrete formations from the database.
   useEffect(() => {
-    if (phase !== 'formationReveal' || !analysisData) return
+    if (phase !== 'results' || !analysisData) return
     let mounted = true
     setDbFormationsLoading(true)
-    setDbFormationsResolved(false)
     setDbFormationsError('')
     setDbFormationsNotice('')
     ;(async () => {
       try {
-        const department = await resolveUserDepartment().catch(() => userDepartment)
-        const result = await getInitialFormationDeckCandidates(microProfile, department, 10)
+        const result = await getInitialFormationDeckCandidates(microProfile, userDepartment, 10)
         if (!mounted) return
         const concrete = result.candidates.filter(isDatabaseCandidate).slice(0, 8)
         setDbFormations(concrete)
         setDbFormationsNotice(result.notice)
         setDbFormationsError(result.error)
-        preselectNewFormationIds(concrete.map((candidate) => candidate.id))
       } catch (matchError) {
         console.warn('Formation matching failed', matchError)
         if (mounted) {
-          setDbFormations([])
           setDbFormationsError('Impossible de rechercher les formations nationales. Vérifie ton département et réessaie.')
         }
       } finally {
@@ -2117,12 +2178,11 @@ export default function OrientationFlow() {
       }
     })()
     return () => { mounted = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, analysisData, nationalRetryCount])
+  }, [phase, analysisData, getInitialFormationDeckCandidates, microProfile, userDepartment, nationalRetryCount])
 
   useEffect(() => {
-    if (phase !== 'formationReveal' || !formationResultsReady || partnerFormationsLoading) return
-    const answerText = JSON.stringify([...dbFormations, ...visiblePartnerCandidates]
+    if (phase !== 'results' || formationsBusy) return
+    const answerText = JSON.stringify(formationCandidates
       .map((candidate) => {
         const recommendation = serializeFinalCandidate(candidate, false)
         delete recommendation.requestMoreInformation
@@ -2146,14 +2206,16 @@ export default function OrientationFlow() {
       if (mounted) setRecommendationsSaveError('Impossible d’enregistrer les recommandations pour le moment.')
     })
     return () => { mounted = false }
-  }, [phase, formationResultsReady, partnerFormationsLoading, dbFormations, visiblePartnerCandidates, recommendationsRetryCount])
+  }, [phase, formationsBusy, formationCandidates, recommendationsRetryCount])
 
-  const toggleRequestInfoSelection = (candidateId) => {
+  const toggleFormationLike = (candidateId) => {
+    if (selectionInFlight.current) return
     trackOrientationEvent('orientation_formation_selection_changed', {
       orientation_step: 'formations',
-      orientation_action: requestInfoSelections.has(candidateId) ? 'deselect' : 'select'
+      orientation_action: likedFormationIds.has(candidateId) ? 'deselect' : 'select'
     })
-    setRequestInfoSelections((prev) => {
+    setSelectionSaveError('')
+    setLikedFormationIds((prev) => {
       const next = new Set(prev)
       if (next.has(candidateId)) next.delete(candidateId)
       else next.add(candidateId)
@@ -2161,68 +2223,61 @@ export default function OrientationFlow() {
     })
   }
 
-  const persistOrientationSelection = async (serialized, errorLabel) => {
-    if (!serialized.length) return
-    const answerText = JSON.stringify(serialized)
-    localStorage.setItem('orientation_final_selection', answerText)
-    await usersAPI.saveExtraInfo([{
-      question_id: 'orientation_final_selection',
-      question_text: 'Sélection finale orientation',
-      answer_text: answerText
-    }]).catch((saveError) => {
-      console.warn(`${errorLabel} save failed`, saveError)
-    })
-  }
-
-  const getSelectedFormations = () => [
-    ...dbFormations,
-    ...visiblePartnerCandidates
-  ].map((candidate) => (
-    serializeFinalCandidate(candidate, requestInfoSelections.has(candidate.id))
-  ))
-
-  const persistFormationSelection = async () => {
-    await persistOrientationSelection(getSelectedFormations(), 'Formation selection')
-  }
-
-  const persistMetierSelection = async () => {
-    const serialized = [
-      ...getSelectedFormations(),
+  const confirmFormationSelection = async (requestInfo) => {
+    if (formationsBusy || selectionConfirmed || selectionInFlight.current || (requestInfo && !selectedFormationCount)) return
+    selectionInFlight.current = true
+    setSavingSelection(true)
+    setSelectionSaveError('')
+    const ids = new Set(requestInfo ? formationCandidates
+      .filter((candidate) => likedFormationIds.has(candidate.id))
+      .map((candidate) => candidate.id) : [])
+    const answerText = JSON.stringify([
+      ...formationCandidates.map((candidate) => serializeFinalCandidate(candidate, ids.has(candidate.id))),
       ...jobRecommendations.map((candidate) => serializeFinalCandidate(candidate, false))
-    ]
-    await persistOrientationSelection(serialized, 'Orientation selection')
-  }
-
-  const continueFromFormationReveal = () => {
+    ])
+    try {
+      const { data } = await usersAPI.saveExtraInfo([{
+        question_id: FINAL_SELECTION_QUESTION_ID,
+        question_text: 'Sélection finale orientation',
+        answer_text: answerText
+      }])
+      if (data?.message !== 'Saved') throw new Error('Missing orientation selection confirmation')
+    } catch (saveError) {
+      console.error('Orientation selection save failed', saveError)
+      setSelectionSaveError('Tes choix n’ont pas pu être enregistrés. Réessaie.')
+      return
+    } finally {
+      selectionInFlight.current = false
+      setSavingSelection(false)
+    }
+    try {
+      localStorage.setItem(FINAL_SELECTION_QUESTION_ID, answerText)
+      const savedSession = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
+      if (savedSession) sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ ...savedSession, hasSelection: true }))
+    } catch (storageError) {
+      console.warn('Orientation selection cache update failed', storageError)
+    }
+    focusExitRef.current = true
+    setLikedFormationIds(ids)
+    setConfirmedSelectionKey(selectionKey(ids))
     trackOrientationEvent('orientation_step_completed', {
       orientation_step: 'formations',
-      orientation_item_count: dbFormations.length + visiblePartnerCandidates.length,
-      orientation_selected_count: [...dbFormations, ...visiblePartnerCandidates].filter((candidate) => requestInfoSelections.has(candidate.id)).length,
-      orientation_action: 'discover_jobs'
+      orientation_item_count: formationCandidates.length,
+      orientation_selected_count: ids.size,
+      orientation_action: requestInfo ? 'confirm_formations' : 'skip_formations'
     })
-    persistFormationSelection()
-    setPhase('metierReveal')
-  }
-
-  const continueFromMetierReveal = async () => {
-    await persistMetierSelection()
-    trackOrientationEvent('orientation_step_completed', {
-      orientation_step: 'metiers',
-      orientation_item_count: jobRecommendations.length,
-      orientation_action: 'discover_avatar'
-    })
-    setPhase('avatarReveal')
   }
 
   const advanceMicroStep = (nextProfile) => {
-    if (microTransitionTimerRef.current !== null) return
     const completedStep = activeMicroSteps[infoIndex]
+    if (completedMicroStep.current === completedStep.id) return
+    completedMicroStep.current = completedStep.id
     const selection = nextProfile[completedStep.id]
     const selectionCount = Array.isArray(selection) ? selection.length : selection ? 1 : 0
     const submittedProfile = completedStep?.id === 'formation_preferences'
       ? { ...nextProfile, formation_preferences: getVisibleFormationPreferences(nextProfile.formation_preferences) }
       : nextProfile
-    if (completedStep?.id === 'formation_preferences') {
+    if (completedStep.id === 'formation_preferences' || completedStep.id === LOCATION_STEP_ID) {
       setMicroProfile(submittedProfile)
       localStorage.setItem('orientation_micro_profile', JSON.stringify(submittedProfile))
     }
@@ -2234,18 +2289,13 @@ export default function OrientationFlow() {
       orientation_selected_count: selectionCount,
       orientation_action: selectionCount ? 'answer' : 'skip'
     })
-    microTransitionTimerRef.current = window.setTimeout(() => {
-      if (infoIndex >= activeMicroSteps.length - 1) advanceFromInfo(null, submittedProfile)
-      else setInfoIndex((index) => index + 1)
-    }, 200)
+    focusStepRef.current = true
+    if (infoIndex >= activeMicroSteps.length - 1) runInitialAnalysis(questions, submittedProfile)
+    else setInfoIndex(infoIndex + 1)
   }
 
-  useEffect(() => {
-    microTransitionTimerRef.current = null
-    return () => window.clearTimeout(microTransitionTimerRef.current)
-  }, [phase, infoIndex])
-
   const chooseMicroOption = (step, option) => {
+    if (completedMicroStep.current === step.id || (infoIndex === 0 && performance.now() - lastAnswerAt.current < ANSWER_REPEAT_GUARD_MS)) return
     const currentValue = step.id === 'formation_preferences'
       ? getVisibleFormationPreferences(microProfile[step.id])
       : microProfile[step.id]
@@ -2268,7 +2318,7 @@ export default function OrientationFlow() {
     setMicroProfile(nextProfile)
     localStorage.setItem('orientation_micro_profile', JSON.stringify(nextProfile))
 
-    if (!step.multi) advanceMicroStep(nextProfile)
+    if (!step.multi && step.id !== LOCATION_STEP_ID) advanceMicroStep(nextProfile)
   }
 
   const saveMicroProfile = async (profile, departmentOverride = userDepartment) => {
@@ -2276,16 +2326,15 @@ export default function OrientationFlow() {
       { question_id: 'orientation_grade_confidence', question_text: 'Moyenne matières fortes', answer_text: profile.grade_confidence || '' },
       { question_id: 'orientation_school_level', question_text: 'Classe actuelle', answer_text: profile.school_level || '' },
       { question_id: 'orientation_study_location', question_text: 'Préférence géographique', answer_text: profile.study_location || '' },
+      { question_id: STUDY_DEPARTMENT_QUESTION_ID, question_text: 'Département souhaité pour les études', answer_text: getDepartmentCode(profile.study_department) },
       { question_id: 'orientation_department', question_text: 'Département', answer_text: departmentOverride?.code || '' },
       { question_id: 'orientation_department_name', question_text: 'Département nom', answer_text: departmentOverride?.name || '' },
       { question_id: 'orientation_strong_subjects', question_text: 'Matières fortes', answer_text: JSON.stringify(profile.strong_subjects || []) },
       { question_id: 'orientation_formation_preferences', question_text: 'Formats de formation à privilégier', answer_text: JSON.stringify(profile.formation_preferences || []) },
       { question_id: 'orientation_career_domains', question_text: 'Domaines professionnels attirants', answer_text: JSON.stringify(profile.career_domains || []) }
-    ].filter((entry) => entry.answer_text && entry.answer_text !== '[]')
+    ].filter((entry) => entry.question_id === STUDY_DEPARTMENT_QUESTION_ID || entry.answer_text && entry.answer_text !== '[]')
     if (!entries.length) return
-    await usersAPI.saveExtraInfo(entries).catch((saveError) => {
-      console.warn('Micro profile save failed', saveError)
-    })
+    await usersAPI.saveExtraInfo(entries)
   }
 
   const renderAvatarFace = (className = 'message-avatar') => (
@@ -2302,33 +2351,35 @@ export default function OrientationFlow() {
     return (
       <div className="orientation-stage question-stage">
         <div
-          className="orientation-card swipe-card question-card"
-          tabIndex={0}
+          className="orientation-card zelia-card swipe-card question-card"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
-          style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
+          onLostPointerCapture={onPointerCancel}
+          style={{ '--question-drag': `${dragX}px` }}
         >
-          <h1>{cleanQuestionText(currentQuestion.contenu)}</h1>
-          {agreementQuestion && !comparativeQuestion && <p className="question-prompt">Ça te ressemble ?</p>}
+          <div key={currentQuestion.id} className="question-content-enter">
+            <h1 ref={stageHeadingRef} tabIndex={-1} id="orientation-question-title">{cleanQuestionText(currentQuestion.contenu)}</h1>
+            {agreementQuestion && !comparativeQuestion && <p className="question-prompt">Ça te ressemble ?</p>}
+          </div>
         </div>
         <div className="orientation-actions answer-scale">
           <div
             className={`scale-actions${dilemmaQuestion ? ' dilemma-scale' : ''}${choices.length === 2 ? ' two-choices' : ''}`}
             role="group"
-            aria-label={dilemmaQuestion ? 'Ton activité préférée' : agreementQuestion ? 'À quel point ça te ressemble' : 'Ta réponse'}
+            aria-labelledby="orientation-question-title"
           >
             {choices.map((choice) => (
               <button
                 key={choice.answer}
                 type="button"
-                className={`scale-choice level-${choice.level}${choice.index === selectedIndex ? ' selected' : ''}`}
-                disabled={isAnswerTransitioning}
+                className={`scale-choice${choice.index === selectedIndex ? ' selected' : ''}`}
                 onClick={() => answerQuestion(choice.index)}
                 aria-pressed={choice.index === selectedIndex}
               >
-                {choice.label}
+                <span>{choice.label}</span>
+                <PiCheckCircle className="scale-choice-check" size={19} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -2345,8 +2396,8 @@ export default function OrientationFlow() {
   const renderBusy = () => (
     <div className="orientation-stage compact">
       <div className="orientation-card message-card">
-        <h1>{loading ? 'On prépare les questions' : 'Ton profil prend forme'}</h1>
-        <OrientationLoading label={busyMessage || 'Chargement du questionnaire…'} playful={!loading} />
+        <h1 ref={stageHeadingRef} tabIndex={-1}>{loading ? 'Ton test d’orientation' : 'Ton bilan Zélia'}</h1>
+        <OrientationLoading label={loading ? 'Chargement des questions…' : busyMessage} />
       </div>
     </div>
   )
@@ -2356,11 +2407,10 @@ export default function OrientationFlow() {
       <div className="orientation-card message-card accent-pink">
         {renderAvatarFace()}
         <span className="orientation-pill">Bienvenue</span>
-        <h1>Salut, moi c'est Zélia !</h1>
+        <h1>À toi de jouer</h1>
         <p>
-          Je vais te poser 20 questions rapides pour mieux te connaître. Tu pourras nuancer
-          chaque réponse. Ensuite, je te révèle ton profil, tes pistes de formation, tes idées
-          de métiers et ton avatar personnalisé. Prêt·e ?
+          20 questions pour faire le point sur ce qui te plaît, puis quelques préférences pour trouver
+          des formations et des métiers à explorer. Tu peux revenir sur tes réponses à tout moment.
         </p>
       </div>
       <button className="primary-action" onClick={() => {
@@ -2368,49 +2418,264 @@ export default function OrientationFlow() {
           orientation_step: 'intro',
           orientation_action: 'start'
         })
+        focusStepRef.current = true
         setPhase('questions')
       }}>C'est parti !</button>
     </div>
   )
 
-  const renderPersonality = () => {
-    const revealPersona = persona || computePersonaFromAnswers(questions, answers).persona
-    return (
-      <div className="orientation-stage compact personality-stage reveal-continue-stage">
-        <div className="persona-reveal-wrap">
-          <PersonaRevealCard
-            persona={revealPersona}
-            avatarUrl={avatarUrl}
-            onShare={sharePersonaProfile}
-            sharing={sharingPersona}
-          />
-          {visiblePersonality.length > 0 && (
-            <details className="personality-details">
-              <summary>Voir le détail de mon analyse</summary>
-              <div className="recommendation-list">
-                {visiblePersonality.map((item) => (
-                  <div key={item.label} className={`recommendation-row ${item.tone || ''}`}>
-                    <span>{item.label}</span>
-                    <strong className="analysis-value">{item.value}</strong>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
+  const renderFormationsPickerBlock = () => (
+    <section className="persona-card formations-picker-card" id="bilan-formations" tabIndex={-1} aria-labelledby="bilan-formations-title">
+      <div className="persona-card-head">
+        <div>
+          <span className="persona-kicker">Formations</span>
+          <h2 className="persona-name persona-name-section" id="bilan-formations-title">Tes pistes de formation</h2>
         </div>
-        <div className="persona-actions personality-reveal-actions reveal-continue-actions">
-          <button type="button" className="persona-continue" onClick={() => {
-            trackOrientationEvent('orientation_step_completed', {
-              orientation_step: 'persona',
-              orientation_action: 'discover_studies'
-            })
-            setPhase('formationReveal')
-          }}>
-            Découvre tes formations
-            <PiArrowRight size={20} aria-hidden="true" focusable="false" />
+        <PiGraduationCap className="results-section-icon" aria-hidden="true" />
+      </div>
+
+      {formationsBusy && (
+        <OrientationLoading
+          label={!dbFormationsResolved || dbFormationsLoading ? 'Recherche des formations adaptées à tes critères…' : 'Chargement des formations partenaires…'}
+        />
+      )}
+
+      {formationResultsReady && partnerFormationsError && (
+        <div className="formation-lead-empty" role="alert">
+          <p>{partnerFormationsError}</p>
+          <button type="button" className="secondary-action" disabled={savingSelection} onClick={() => setPartnerRetryCount((count) => count + 1)}>
+            Réessayer les formations partenaires
           </button>
         </div>
-      </div>
+      )}
+      {formationResultsReady && dbFormationsError && (
+        <div className="formation-lead-empty" role="alert">
+          <p>{dbFormationsError}</p>
+          <button type="button" className="secondary-action" disabled={savingSelection} onClick={() => setNationalRetryCount((count) => count + 1)}>
+            Réessayer les formations nationales
+          </button>
+        </div>
+      )}
+      {formationResultsReady && !dbFormationsError && dbFormationsNotice && (
+        <p className="formation-lead-empty-text">{dbFormationsNotice}</p>
+      )}
+
+      {recommendationsSaveError && (
+        <div className="formation-lead-empty" role="alert">
+          <p>{recommendationsSaveError}</p>
+          <button type="button" className="secondary-action" onClick={() => setRecommendationsRetryCount((count) => count + 1)}>
+            Réessayer l’enregistrement des recommandations
+          </button>
+        </div>
+      )}
+
+      {formationResultsReady && formationCandidates.length > 0 && (
+        <>
+          <p className="formation-like-hint">
+            <PiHeart size={19} aria-hidden="true" />
+            Mets un cœur aux formations qui te plaisent. Rien n’est partagé avant ta confirmation.
+          </p>
+          <OrientationFormationResults
+            formations={dbFormations}
+            partners={partnerFormations}
+            likedIds={likedFormationIds}
+            onToggleLike={toggleFormationLike}
+            disabled={savingSelection}
+            getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
+          />
+        </>
+      )}
+
+      {formationResultsReady && !dbFormationsError && !getNationalStudyLevels(microProfile).length && !microProfile.study_department && microProfile.study_location !== 'near_home' && dbFormations.length === 0 && formationRecommendations.length > 0 && (
+        <div className="persona-portrait-grid">
+          {formationRecommendations.map((formation) => (
+            <div key={formation.id} className="persona-portrait-tile">
+              <small>Formation</small>
+              <i className="ph ph-graduation-cap persona-portrait-emoji" aria-hidden="true" />
+              <strong>{formation.title}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {formationResultsReady && (
+        <div className="formation-lead-empty is-followup">
+          <p className="formation-lead-empty-text">
+            {formationCandidates.length > 0
+              ? "Tu veux explorer d’autres pistes ?"
+              : dbFormationsError || partnerFormationsError
+                ? 'Tu peux aussi parcourir le catalogue.'
+                : "Aucune formation ne correspond exactement à ton profil pour le moment."}
+          </p>
+          <button
+            type="button"
+            className="formation-lead-empty-cta"
+            onClick={() => window.open('/formations', '_blank', 'noopener,noreferrer')}
+          >
+            <i className="ph ph-magnifying-glass" aria-hidden="true" />
+            Voir d'autres formations
+          </button>
+        </div>
+      )}
+    </section>
+  )
+
+  const renderResults = () => {
+    const revealPersona = persona || computePersonaFromAnswers(questions, answers).persona
+    return (
+      <>
+        <div className="orientation-results-content">
+          <header className="zelia-card results-overview">
+            <h1 ref={stageHeadingRef} tabIndex={-1}>Ton bilan Zélia</h1>
+            <p>Ce qui te ressemble, des métiers à explorer et des formations à garder.</p>
+            <nav className="results-jump-links" aria-label="Dans ton bilan">
+              <a href="#bilan-portrait">Portrait</a>
+              <a href="#bilan-metiers">Métiers</a>
+              <a href="#bilan-formations">Formations</a>
+            </nav>
+          </header>
+
+          <section className="results-portrait" id="bilan-portrait" tabIndex={-1} aria-labelledby="bilan-portrait-title">
+            <PersonaRevealCard
+              persona={revealPersona}
+              avatarUrl={avatarUrl}
+              onShare={sharePersonaProfile}
+              sharing={sharingPersona}
+              headingTag="h2"
+              headingId="bilan-portrait-title"
+            />
+            {visiblePersonality.length > 0 && (
+              <details className="personality-details">
+                <summary>Voir mon analyse de personnalité</summary>
+                <div className="recommendation-list">
+                  {visiblePersonality.map((item) => (
+                    <div key={item.label} className={`recommendation-row ${item.tone}`}>
+                      <span>{item.label}</span>
+                      <p className="analysis-value">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </section>
+
+          <section className="persona-card metier-reveal-card" id="bilan-metiers" tabIndex={-1} aria-labelledby="bilan-metiers-title">
+            <div className="persona-card-head metier-reveal-head">
+              <div className="metier-reveal-heading">
+                <span className="persona-kicker">Métiers</span>
+                <h2 className="persona-name" id="bilan-metiers-title">Des métiers qui pourraient te plaire</h2>
+              </div>
+              <PiBriefcase className="results-section-icon" aria-hidden="true" />
+            </div>
+            <p className="persona-tagline">
+              {jobRecommendations.length
+                ? "Ces idées sont basées sur tes réponses. À toi de découvrir celles qui t'attirent."
+                : "On n'a pas encore assez d'infos pour te proposer des métiers précis, tu pourras les découvrir plus tard dans ton espace."}
+            </p>
+            {jobRecommendations.length > 0 && (
+              <section className="metier-reveal-section" aria-labelledby="metier-reveal-list-heading">
+                <div className="metier-reveal-section-head">
+                  <h3 id="metier-reveal-list-heading">
+                    <PiBriefcase size={19} aria-hidden="true" focusable="false" />
+                    Tes pistes
+                  </h3>
+                  <span className="metier-reveal-count">
+                    {jobRecommendations.length} métier{jobRecommendations.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <ul className="metier-reveal-list">
+                  {jobRecommendations.map((job) => (
+                    <li key={job.id} className="metier-reveal-item">
+                      <div className="metier-reveal-copy">
+                        <strong>{job.title}</strong>
+                        {job.raw.skills.length > 0 && (
+                          <p className="metier-reveal-skills">
+                            <span>Compétences :</span> {job.raw.skills.slice(0, 2).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </section>
+
+          {renderFormationsPickerBlock()}
+
+          {confirmedSelectionKey !== null && <OrientationCallback />}
+
+          <div className="results-share-strip">
+            <p>Tu peux aussi partager Zélia à tes potes pour les aider à y voir plus clair.</p>
+            <button
+              type="button"
+              className="persona-icon-btn"
+              onClick={shareOrientationLink}
+              disabled={sharingPersona}
+              aria-label="Partager le lien Zélia"
+              title="Partager le lien Zélia"
+            >
+              <PiShareNetwork size={22} aria-hidden="true" focusable="false" />
+            </button>
+          </div>
+        </div>
+
+        <footer className="orientation-results-actions" aria-label="Tes choix de formation">
+          <div className="orientation-results-actions-inner">
+            <div className="orientation-results-actions-copy">
+              <p className="orientation-selection-status" role="status">
+                {savingSelection ? 'Enregistrement…' : selectionConfirmed ? (
+                  <><PiCheckCircle size={18} aria-hidden="true" /> Choix enregistré</>
+                ) : !formationResultsReady ? 'Recherche des formations…' : selectedFormationCount ? (
+                  <><PiHeart size={18} aria-hidden="true" /> {selectedFormationCount} coup{selectedFormationCount === 1 ? '' : 's'} de cœur</>
+                ) : (
+                  'Aucun coup de cœur'
+                )}
+              </p>
+              {!selectionConfirmed && selectedFormationCount > 0 && (
+                <p className="orientation-sharing-notice" id="orientation-sharing-notice">{SCHOOL_SHARING_NOTICE}</p>
+              )}
+              {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
+            </div>
+            <div className="orientation-results-buttons">
+              {selectionConfirmed ? (
+                <button
+                  ref={exitButtonRef}
+                  type="button"
+                  className="zelia-button zelia-button--lime"
+                  onClick={() => {
+                    trackOrientationEvent('orientation_flow_completed', {
+                      orientation_step: 'persona',
+                      orientation_action: 'open_app'
+                    })
+                    navigate('/app')
+                  }}
+                >
+                  Découvrir l'app <PiArrowRight size={18} aria-hidden="true" />
+                </button>
+              ) : (
+                <>
+                  {selectedFormationCount > 0 && (
+                    <button
+                      type="button"
+                      className="zelia-button zelia-button--lime"
+                      disabled={formationsBusy || savingSelection}
+                      onClick={() => confirmFormationSelection(true)}
+                      aria-describedby="orientation-sharing-notice"
+                    >Demander des infos ({selectedFormationCount})</button>
+                  )}
+                  <button
+                    type="button"
+                    className={`zelia-button zelia-button--${selectedFormationCount ? 'secondary' : 'lime'}`}
+                    disabled={formationsBusy || savingSelection}
+                    onClick={() => confirmFormationSelection(false)}
+                  >Terminer sans demande</button>
+                </>
+              )}
+            </div>
+          </div>
+        </footer>
+      </>
     )
   }
 
@@ -2418,274 +2683,99 @@ export default function OrientationFlow() {
     const step = activeMicroSteps[infoIndex]
     if (!step) return null
     const selected = microProfile[step.id]
+    const isLocation = step.id === LOCATION_STEP_ID
     const selectedFormationPreferences = getVisibleFormationPreferences(selected)
     const selectedCareerDomains = Array.isArray(selected) ? selected : []
     return (
       <div className="orientation-stage info-stage">
         <div className={`orientation-card choice-card${step.type === 'formation_preferences' ? ' formation-preference-card' : step.type === 'career_domains' ? ' career-domain-card' : ''}`}>
-          {renderAvatarFace()}
-          <span className="orientation-pill">{infoIndex + 1} / {activeMicroSteps.length}</span>
-          <h1>{step.title}</h1>
-          {step.description && <p>{step.description}</p>}
-          {step.type === 'formation_preferences' ? (
-            <>
-              <div className="formation-preference-grid" aria-label="Formats de formation">
-                {step.options.map((option) => {
-                  const active = selectedFormationPreferences.includes(option.value)
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`formation-preference-option${active ? ' active' : ''}`}
-                      onClick={() => chooseMicroOption(step, option)}
-                      aria-pressed={active}
-                      aria-label={option.label}
-                      aria-describedby={`formation-preference-description-${option.value}`}
-                    >
-                      <i className={`ph ${option.icon}`} aria-hidden="true" />
-                      <span className="formation-preference-label">{option.label}</span>
-                      <small className="formation-preference-description" id={`formation-preference-description-${option.value}`}>{option.description}</small>
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="formation-preference-hint">{selectedFormationPreferences.length}/3 formats sélectionnés</p>
-            </>
-          ) : step.type === 'career_domains' ? (
-            <>
-              <div className="career-domain-grid" aria-label="Domaines professionnels">
-                {step.options.map((option) => {
-                  const active = selectedCareerDomains.includes(option.value)
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`career-domain-option${active ? ' active' : ''}`}
-                      onClick={() => chooseMicroOption(step, option)}
-                      aria-pressed={active}
-                    >
-                      <i className={`ph ${option.icon}`} aria-hidden="true" />
-                      <span>{option.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="career-domain-hint">{selectedCareerDomains.length}/3 univers sélectionnés</p>
-            </>
-          ) : (
-            <div className="choice-grid">
-              {step.options.map((option) => {
-                const active = step.multi ? Array.isArray(selected) && selected.includes(option.value) : selected === option.value
-                return (
-                  <button key={option.value} className={`choice-chip ${active ? 'active' : ''}`} onClick={() => chooseMicroOption(step, option)}>
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-        {step.multi && (
-          <button className="primary-action" onClick={() => advanceMicroStep({ ...microProfile })}>Continuer</button>
-        )}
-      </div>
-    )
-  }
-
-  const renderFormationReveal = () => (
-    <div className="orientation-stage compact personality-stage formation-reveal-stage reveal-continue-stage">
-      <div className="persona-reveal-wrap">
-        <div className="persona-card">
-          <div className="persona-card-head">
-            <div>
-              <span className="persona-kicker">Analyse formation</span>
-              <h1 className="persona-name">Les formations qui matchent ton profil</h1>
-            </div>
-            {renderAvatarFace('persona-avatar')}
-          </div>
-          <p className="persona-tagline">
-            {!formationResultsReady
-              ? 'On cherche parmi 127 498 formations celles qui collent vraiment à ton profil...'
-              : dbFormations.length
-                ? "Sélectionnées à partir de tes réponses, ton niveau visé et ta localisation."
-                : "Aucune formation nationale ne respecte tous tes critères dans le catalogue consulté."}
-          </p>
-
-          {(!formationResultsReady || partnerFormationsLoading) && (
-            <OrientationLoading
-              label={formationResultsReady ? 'On recharge les formations partenaires…' : 'On compare les formations à ton profil…'}
-            />
-          )}
-
-          {formationResultsReady && partnerFormationsError && (
-            <div className="formation-lead-empty" role="alert">
-              <p>{partnerFormationsError}</p>
-              <button type="button" className="secondary-action" onClick={() => setPartnerRetryCount((count) => count + 1)}>
-                Réessayer les formations partenaires
-              </button>
-            </div>
-          )}
-          {formationResultsReady && dbFormationsError && (
-            <div className="formation-lead-empty" role="alert">
-              <p>{dbFormationsError}</p>
-              <button type="button" className="secondary-action" onClick={() => setNationalRetryCount((count) => count + 1)}>
-                Réessayer les formations nationales
-              </button>
-            </div>
-          )}
-          {formationResultsReady && !dbFormationsError && dbFormationsNotice && (
-            <p className="formation-lead-empty-text">{dbFormationsNotice}</p>
-          )}
-
-          {recommendationsSaveError && (
-            <div className="formation-lead-empty" role="alert">
-              <p>{recommendationsSaveError}</p>
-              <button type="button" className="secondary-action" onClick={() => setRecommendationsRetryCount((count) => count + 1)}>
-                Réessayer l’enregistrement des recommandations
-              </button>
-            </div>
-          )}
-
-          {formationResultsReady && (dbFormations.length > 0 || partnerFormations.length > 0) && (
-            <OrientationFormationResults
-              formations={dbFormations}
-              partners={partnerFormations}
-              selectedIds={requestInfoSelections}
-              onToggleInfo={toggleRequestInfoSelection}
-              getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
-            />
-          )}
-
-          {formationResultsReady && !getNationalStudyLevels(microProfile).length && microProfile.study_location !== 'near_home' && dbFormations.length === 0 && formationRecommendations.length > 0 && (
-            <div className="persona-portrait-grid">
-              {formationRecommendations.map((formation) => (
-                <div key={formation.id} className="persona-portrait-tile">
-                  <small>Formation</small>
-                  <i className="ph ph-graduation-cap persona-portrait-emoji" aria-hidden="true" />
-                  <strong>{formation.title}</strong>
+          <div key={step.id} className="micro-step-enter">
+            <span className="orientation-pill">{infoIndex + 1} / {activeMicroSteps.length}</span>
+            <h1 ref={stageHeadingRef} tabIndex={-1}>{step.title}</h1>
+            {step.description && <p>{step.description}</p>}
+            {step.type === 'formation_preferences' ? (
+              <>
+                <div className="formation-preference-grid" aria-label="Formats de formation">
+                  {step.options.map((option) => {
+                    const active = selectedFormationPreferences.includes(option.value)
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`formation-preference-option${active ? ' active' : ''}`}
+                        onClick={() => chooseMicroOption(step, option)}
+                        aria-pressed={active}
+                        aria-label={option.label}
+                        aria-describedby={`formation-preference-description-${option.value}`}
+                      >
+                        <i className={`ph ${option.icon}`} aria-hidden="true" />
+                        <span className="formation-preference-label">{option.label}</span>
+                        <small className="formation-preference-description" id={`formation-preference-description-${option.value}`}>{option.description}</small>
+                      </button>
+                    )
+                  })}
                 </div>
-              ))}
-            </div>
-          )}
-
-          {formationResultsReady && (
-            <div className={`formation-lead-empty${dbFormations.length > 0 || partnerFormations.length > 0 || formationRecommendations.length > 0 ? ' is-followup' : ''}`}>
-              <p className="formation-lead-empty-text">
-                {dbFormations.length > 0 || partnerFormations.length > 0 || formationRecommendations.length > 0
-                  ? "Aucune de ces formations ne te convient ?"
-                  : "Aucune formation ne correspond exactement à ton profil pour le moment."}
-              </p>
-              <button
-                type="button"
-                className="formation-lead-empty-cta"
-                onClick={() => window.open('/formations', '_blank', 'noopener,noreferrer')}
-              >
-                <i className="ph ph-magnifying-glass" aria-hidden="true" />
-                Voir d'autres formations
-              </button>
-            </div>
-          )}
-        </div>
-
-      </div>
-      <div className="persona-actions formation-reveal-actions reveal-continue-actions">
-        <button type="button" className="persona-continue" disabled={!formationResultsReady || partnerFormationsLoading} onClick={continueFromFormationReveal}>
-          Découvre tes métiers
-          <PiArrowRight size={20} aria-hidden="true" focusable="false" />
-        </button>
-      </div>
-    </div>
-  )
-
-
-  const renderMetierReveal = () => (
-    <div className="orientation-stage compact personality-stage">
-      <div className="persona-reveal-wrap">
-        <div className="persona-card metier-reveal-card">
-          <div className="persona-card-head metier-reveal-head">
-            <div className="metier-reveal-heading">
-              <span className="persona-kicker metier-reveal-kicker">
-                <PiSparkle aria-hidden="true" focusable="false" />
-                Analyse métier
-              </span>
-              <h1 className="persona-name">Des métiers qui pourraient te plaire</h1>
-            </div>
-            {renderAvatarFace('persona-avatar')}
-          </div>
-          <p className="persona-tagline">
-            {jobRecommendations.length
-              ? "Ces idées sont basées sur tes réponses. À toi de découvrir celles qui t'attirent."
-              : "On n'a pas encore assez d'infos pour te proposer des métiers précis, tu pourras les découvrir plus tard dans ton espace."}
-          </p>
-          {jobRecommendations.length > 0 && (
-            <section className="metier-reveal-section" aria-labelledby="metier-reveal-list-heading">
-              <div className="metier-reveal-section-head">
-                <h2 id="metier-reveal-list-heading">
-                  <PiBriefcase size={19} aria-hidden="true" focusable="false" />
-                  Tes pistes
-                </h2>
-                <span className="metier-reveal-count">
-                  {jobRecommendations.length} métier{jobRecommendations.length > 1 ? 's' : ''}
-                </span>
+                <p className="formation-preference-hint">{selectedFormationPreferences.length}/3 formats sélectionnés</p>
+              </>
+            ) : step.type === 'career_domains' ? (
+              <>
+                <div className="career-domain-grid" aria-label="Domaines professionnels">
+                  {step.options.map((option) => {
+                    const active = selectedCareerDomains.includes(option.value)
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`career-domain-option${active ? ' active' : ''}`}
+                        onClick={() => chooseMicroOption(step, option)}
+                        aria-pressed={active}
+                      >
+                        <i className={`ph ${option.icon}`} aria-hidden="true" />
+                        <span>{option.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="career-domain-hint">{selectedCareerDomains.length}/3 univers sélectionnés</p>
+              </>
+            ) : (
+              <div className="choice-grid">
+                {step.options.map((option) => {
+                  const active = step.multi ? Array.isArray(selected) && selected.includes(option.value) : selected === option.value
+                  return (
+                    <button key={option.value} type="button" className={`choice-chip ${active ? 'active' : ''}`} aria-pressed={active} onClick={() => chooseMicroOption(step, option)}>
+                      {option.label}
+                    </button>
+                  )
+                })}
               </div>
-              <ul className="metier-reveal-list">
-                {jobRecommendations.map((job) => (
-                  <li key={job.id} className="metier-reveal-item">
-                    <div className="metier-reveal-copy">
-                      <strong>{job.title}</strong>
-                      {job.raw.skills.length > 0 && (
-                        <p className="metier-reveal-skills">
-                          <span>Compétences :</span> {job.raw.skills.slice(0, 2).join(' · ')}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <div className="persona-actions metier-reveal-actions">
-            <button type="button" className="persona-continue" onClick={continueFromMetierReveal}>
-              Découvrir mon avatar
-              <PiArrowRight size={20} aria-hidden="true" focusable="false" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderAvatarReveal = () => {
-    const revealPersona = persona || computePersonaFromAnswers(questions, answers).persona
-    return (
-      <div className="orientation-stage compact personality-stage">
-        <div className="persona-reveal-wrap">
-          <div className="persona-card">
-            <div className="persona-card-head">
-              <div>
-                <span className="persona-kicker">Ton avatar</span>
-                <h1 className="persona-name">Te voilà, {revealPersona?.name || 'toi'} !</h1>
+            )}
+            {isLocation && (
+              <div className="orientation-department-field">
+                <label htmlFor="orientation-study-department">Département d’études (facultatif)</label>
+                <select
+                  id="orientation-study-department"
+                  value={microProfile.study_department || ''}
+                  onChange={(event) => {
+                    const next = { ...microProfile, study_department: getDepartmentCode(event.target.value) }
+                    setMicroProfile(next)
+                    localStorage.setItem('orientation_micro_profile', JSON.stringify(next))
+                  }}
+                  aria-describedby="orientation-study-department-hint"
+                >
+                  <option value="">Aucun département précis</option>
+                  {STUDY_DEPARTMENT_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                <small id="orientation-study-department-hint">Si tu en choisis un, je cherche dans tout le département, pas juste dans les villes indiquées.</small>
               </div>
-            </div>
-            <div className="avatar-reveal-showcase">
-              <img src={avatarUrl} alt="Ton avatar" className="avatar-reveal-image" />
-            </div>
-            <p className="persona-tagline">Voilà tu as fini la première étape, la découverte de soi. Bravo ! Continue d'explorer l'app et apprends à te connaître en appuyant sur "Découvrir l'app".</p>
-            <p className="persona-tagline">Tu peux aussi partager Zélia à tes potes avec le lien, pour les aider à y voir plus clair.</p>
-            <div className="persona-actions">
-              <button type="button" className="persona-icon-btn" onClick={shareOrientationLink} disabled={sharingPersona} aria-label="Partager le lien Zélia" title="Partager le lien Zélia">
-                <i className="ph ph-share-network" aria-hidden="true" />
-              </button>
-              <button type="button" className="persona-continue" onClick={() => {
-                trackOrientationEvent('orientation_flow_completed', {
-                  orientation_step: 'avatar',
-                  orientation_action: 'open_app'
-                })
-                navigate('/app')
-              }}>Découvrir l'app</button>
-            </div>
+            )}
           </div>
         </div>
+        {(step.multi || isLocation) && (
+          <button type="button" className="primary-action" onClick={() => advanceMicroStep({
+            ...microProfile, ...(isLocation ? { study_location: selected || 'both' } : {})
+          })}>Continuer</button>
+        )}
       </div>
     )
   }
@@ -2709,16 +2799,13 @@ export default function OrientationFlow() {
     if (phase === 'intro') return renderIntro()
     if (phase === 'questions') return renderQuestionCard()
     if (phase === 'analysis') return renderBusy()
-    if (phase === 'personality') return renderPersonality()
     if (phase === 'info') return renderMicroInfo()
-    if (phase === 'formationReveal') return renderFormationReveal()
-    if (phase === 'metierReveal') return renderMetierReveal()
-    if (phase === 'avatarReveal') return renderAvatarReveal()
+    if (phase === 'results') return renderResults()
     return null
   }
 
   return (
-    <main className="orientation-flow">
+    <main className={`orientation-flow${phase === 'results' ? ' is-results' : ''}`}>
       <SEO
         title="Test d'orientation gratuit en ligne (5 min) - Zélia"
         description="Fais le test d'orientation gratuit Zélia en 20 questions rapides : découvre ton profil, les métiers et les formations post-bac qui te correspondent."
@@ -2744,7 +2831,12 @@ export default function OrientationFlow() {
         </div>
         {!loading && ['intro', 'questions', 'info'].includes(phase) && (
           <div className="flow-progress" role="progressbar" aria-label="Progression du questionnaire" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-            <span style={{ width: `${progress}%` }} />
+            {Array.from({ length: QUESTION_SEGMENTS }, (_, index) => {
+              const fill = Math.min(100, Math.max(0, progress * QUESTION_SEGMENTS - index * 100))
+              return <span className="flow-progress-segment" key={index} aria-hidden="true">
+                <span className="flow-progress-fill" style={{ width: `${fill}%` }} />
+              </span>
+            })}
           </div>
         )}
       </header>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiCompass, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiTool, FiUsers } from 'react-icons/fi'
+import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiUsers } from 'react-icons/fi'
 import SEO from '../components/SEO.jsx'
 import PublicHeader from '../components/PublicHeader.jsx'
 import { parentKitAPI, parentTrainingAPI } from '../lib/api.js'
@@ -42,33 +42,48 @@ const STATS = [
 
 const MODULES = [
   {
-    Icon: FiCompass,
-    title: 'Décoder',
-    summary: "Comprendre la psychologie, les doutes profonds, les craintes et les envies propres à la génération actuelle d'adolescents au lycée.",
-    bullets: [
-      'La peur de faire le « mauvais choix » et de s\u2019enfermer.',
-      'La sensation de ne pas se connaître eux-mêmes.',
-      'La peur de décevoir leurs parents et leurs professeurs.'
+    title: 'Décoder', minutes: 7,
+    topics: [
+      ['À quoi sert d’étudier ?', 'Ce que les études peuvent encore apporter'],
+      ['Générations Z et Alpha', 'Ce qui compte pour vos ados'],
+      ['La parole aux jeunes', 'Leurs envies et leurs doutes'],
+      ['Leurs peurs, votre rôle', 'Copilote, pas pilote']
     ]
   },
   {
-    Icon: FiMessageCircle,
-    title: 'Briser la glace',
-    summary: 'Instaurer un dialogue sain, constructif et sans tension autour de son avenir, en évitant les écueils classiques du blocage.',
-    bullets: [
-      'Éviter les interrogatoires, la projection de vos rêves non accomplis et la précipitation.',
-      "Privilégier l'écoute active et les questions ouvertes plutôt que les métiers de suite.",
-      'Un rituel court : 15 minutes par semaine, pour ne pas en faire un sujet de conflit.'
+    title: 'Le terrain', minutes: 11,
+    topics: [
+      ['Parcoursup 2027', 'Les dates à retenir'],
+      ['Lire un diplôme', 'Diplôme national ou titre RNCP ?'],
+      ['Fac, BTS, alternance', 'Les voies qu’on oublie'],
+      ['Salons et portes ouvertes', 'Y aller avec un plan']
     ]
   },
   {
-    Icon: FiTool,
-    title: 'Les outils',
-    summary: "Maîtriser Parcoursup, utiliser l'intelligence artificielle comme alliée et naviguer efficacement sur les plateformes de recherche.",
-    bullets: [
-      'Désacraliser Parcoursup : calendrier, vœux et sous-vœux, projet de formation motivé.',
-      "Utiliser l'IA (Zélia, GPT, Claude…) pour générer des idées de métiers, jamais pour décider à sa place.",
-      "Savoir analyser une fiche métier et les réelles opportunités d'insertion professionnelle."
+    title: 'Le monde qui les attend', minutes: 11,
+    topics: [
+      ['Ce qui recrute', 'Où sont les emplois ?'],
+      ['Ce que ça paie', 'Comprendre les chiffres des salaires'],
+      ['Ses passions', 'Des compétences déjà en germe'],
+      ['Les idées reçues', 'Faire le tri entre le vrai et le faux']
+    ]
+  },
+  {
+    title: 'Les outils', minutes: 6,
+    topics: [
+      ['L’intelligence artificielle', 'Un assistant, pas un conseiller'],
+      ['Le test Zélia', 'Des pistes selon ses réponses'],
+      ['Les sources fiables', 'Les sites à garder sous la main'],
+      ['Les infox', 'Apprendre à les repérer']
+    ]
+  },
+  {
+    title: 'Le dialogue', minutes: 10,
+    topics: [
+      ['Les pièges à éviter', 'En parler sans se braquer'],
+      ['Les bonnes phrases', 'Celles qui ouvrent la discussion'],
+      ['Les angles morts', 'Budget, mobilité, santé'],
+      ['Le plan à 30 jours', 'Quoi faire, et quand']
     ]
   }
 ]
@@ -604,26 +619,30 @@ export default function ParentsFormation() {
 
       <section className="parents-section parents-program" id="programme" aria-labelledby="parents-program-title">
         <div className="parents-section-heading">
-          <span className="parents-eyebrow">Trois étapes, une méthode</span>
-          <h2 className="parents-section-title" id="parents-program-title">Programme de la formation</h2>
+          <span className="parents-eyebrow">L’allié orientation · Formation parents</span>
+          <h2 className="parents-section-title" id="parents-program-title">La formation en une page.</h2>
+        </div>
+        <div className="parents-program-sources">
+          <strong>Elle s’appuie sur :</strong>
+          <ul><li>Des retours du terrain</li><li>La parole des jeunes</li><li>Des sources publiques</li></ul>
         </div>
         <ol className="parents-modules-grid">
-          {MODULES.map(({ Icon, ...module }, index) => (
+          {MODULES.map((module, index) => (
             <li key={module.title} className="zelia-card parents-module-card">
               <div className="parents-module-top">
-                <Icon className="parents-card-icon" aria-hidden="true" />
-                <span className="parents-module-number">0{index + 1}</span>
+                <span className="parents-module-number" aria-hidden="true">0{index + 1}</span>
+                <span className="parents-module-time">{module.minutes} min</span>
               </div>
               <h3>{module.title}</h3>
-              <p>{module.summary}</p>
               <ul>
-                {module.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
+                {module.topics.map(([title, detail]) => (
+                  <li key={title}><strong>{title}</strong><span>{detail}</span></li>
                 ))}
               </ul>
             </li>
           ))}
         </ol>
+        <p className="parents-program-format"><strong>Le format</strong><span>1 h en direct, en visio · 15 min de questions incluses · le kit de l’allié offert</span></p>
       </section>
 
       <section className="parents-section parents-outcome" id="plan-action" aria-labelledby="parents-plan-title">

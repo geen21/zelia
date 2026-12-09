@@ -124,3 +124,10 @@ export function getDepartmentCode(department = {}) {
   }
   return ''
 }
+
+export const STUDY_DEPARTMENT_QUESTION_ID = 'orientation_study_department'
+
+export function getStudyDepartmentCode(profile = {}, residence = profile.department) {
+  return getDepartmentCode(profile.study_department)
+    || (profile.study_location === 'near_home' ? getDepartmentCode(residence) : '')
+}

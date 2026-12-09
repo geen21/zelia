@@ -221,6 +221,7 @@ CLOUDINARY_URL=<cloudinary-url>
 # EMAIL_BCC=<comma-separated-bcc>
 # Generative AI chat endpoint
 # GEMINI_API_KEY=<google-genai-key>
+# ZELIA_GEMINI_MODEL=gemini-4-hydrogen  # après validation du projet Gemini en préproduction
 # Additional client origins separated by commas if needed
 # ADDITIONAL_CLIENT_ORIGINS=https://app.example.com,https://admin.example.com
 # ... any other secrets referenced in config/*.js
@@ -357,6 +358,27 @@ sudo systemctl reload nginx
 > Run the copy command from inside `~/apps/zelia/client` (or replace `./dist/` with the absolute path) so Nginx serves the latest bundle.
 
 This process keeps the existing `clean-ai` service on port 5050 untouched while running Zelia on the local loopback at port 5051.
+
+## Rendez-vous, demandes et modele IA
+
+1. En préproduction, appliquer [la migration rendez-vous](server/database/migration_orientation_callbacks.sql)
+   après le back-office, puis [la migration formulaires](server/database/migration_formation_contact_forms.sql)
+   après le portail école et les rattachements partenaires. Utiliser les
+   migrations de cette version : la migration de dashboard conserve alors le
+   déclencheur privé installé par celle des formulaires.
+2. Déployer ensemble l'API, le SSR et le client via `npm run build` depuis `client`.
+   Publier un créneau de test depuis `/admin/rendez-vous`. Recetter l'option
+   « Non merci », la réservation, le conflit et l'import `.ics`. Sur une fiche
+   canonique, tester une demande sans compte et une demande autorisée vers un
+   partenaire de recette. Vérifier que les demandes « Zélia seule » ne remontent
+   dans aucun portail et que le nouveau segment back-office reste privé.
+3. Dans le projet Gemini de préproduction, vérifier la disponibilité du modèle
+   `gemini-4-hydrogen` pour `generateContent`. Comparer les réponses Flash et
+   Hydrogen sur des profils synthétiques : recommandations, contenu structuré,
+   troncature, latence et coût. Activer ensuite `ZELIA_GEMINI_MODEL=gemini-4-hydrogen`
+   côté serveur. Pour revenir à Flash, définir `ZELIA_GEMINI_MODEL=gemini-2.5-flash`
+   et redémarrer le service avec l'environnement à jour. Le modèle du catalogue
+   SEO et les slugs ne dépendent pas de ce réglage.
 
 ## Back-office mise en service
 

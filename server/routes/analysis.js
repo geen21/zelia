@@ -1,4 +1,5 @@
 import express from 'express'
+import { requestZeliaGemini, zeliaGeminiText } from '../utils/zeliaGemini.js'
 import dotenv from 'dotenv'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js'
@@ -74,7 +75,7 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       .eq('user_id', userId)
       .in('question_id', [
         'orientation_grade_confidence', 'orientation_school_level', 'orientation_target_level',
-        'orientation_study_location', 'orientation_department', 'orientation_department_name',
+        'orientation_study_location', 'orientation_study_department', 'orientation_department', 'orientation_department_name',
         'orientation_strong_subjects', 'orientation_formation_preferences', 'orientation_career_domains'
       ])
       .order('created_at', { ascending: false })
@@ -84,7 +85,7 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       console.error('Orientation preferences fetch error:', preferencesError)
       return res.status(503).json({ error: 'Impossible de charger tes préférences d’orientation. Réessaie dans un instant.' })
     }
-    const { searchProfile, formationPreference, careerDomains, locationLabel } = buildOrientationSearchContext(orientationProfile, savedPreferences || [])
+    const { searchProfile, formationPreference, careerDomains, locationLabel, studyDepartmentName } = buildOrientationSearchContext(orientationProfile, savedPreferences || [])
 
     // Get user profile information
     const { data: profile, error: profileError } = await db
@@ -95,10 +96,6 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
 
     if (profileError) {
       console.warn('Profile not found or not accessible, continuing with placeholders. Details:', profileError)
-    }
-
-    if (profile) {
-      console.log('Found profile:', profile)
     }
 
     // Get user responses with questions and interpretations
@@ -147,8 +144,9 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       searchProfile.schoolLevel && `- Classe actuelle : ${searchProfile.schoolLevel}`,
       searchProfile.gradeConfidence && `- Moyenne dans les matières fortes : ${searchProfile.gradeConfidence}`,
       searchProfile.targetLevel && `- Niveau d'études visé : ${searchProfile.targetLevel}`,
-      searchProfile.studyLocation && `- Mobilité pour les études : ${locationLabel}`,
-      (searchProfile.departmentName || searchProfile.department) && `- Département de référence : ${searchProfile.departmentName || searchProfile.department}`,
+      !studyDepartmentName && searchProfile.studyLocation && `- Mobilité pour les études : ${locationLabel}`,
+      studyDepartmentName && `- Département souhaité pour les études (sans élargir) : ${studyDepartmentName}`,
+      !studyDepartmentName && (searchProfile.departmentName || searchProfile.department) && `- Département de référence : ${searchProfile.departmentName || searchProfile.department}`,
       searchProfile.strongSubjects.length && `- Matières fortes : ${searchProfile.strongSubjects.join(', ')}`,
       formationPreference && `- Formats de formation à privilégier : ${formationPreference}`,
       careerDomains && `- Univers professionnels attirants : ${careerDomains}`
@@ -236,14 +234,11 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       + `Répondez uniquement en français et tutoies la personne concernée.\n\n`
       + `Voici les données à analyser :\n\n${formattedData}---\n`
 
-    // Call Gemini API (2.5 Flash)
     const geminiApiKey = process.env.GEMINI_API_KEY
     if (!geminiApiKey) {
       console.error('Missing GEMINI_API_KEY environment variable')
       return res.status(500).json({ error: 'Server configuration error: missing Gemini API key' })
     }
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
-
     // Retry loop: relancer Gemini si les recommandations sont vides (max 3 tentatives)
     const MAX_RETRIES = 3
     let sections = null
@@ -252,36 +247,20 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       console.log(`Gemini inscription analysis attempt ${attempt}/${MAX_RETRIES} for user ${userId}`)
 
-      const geminiResponse = await fetch(geminiUrl, {
-        method: 'POST',
-        signal: generationSignal,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 512 } },
-          contents: [{
-            parts: [{
-              text: prompt
-            }]
-          }]
-        })
-      })
+      const geminiResponse = await requestZeliaGemini(geminiApiKey, {
+        generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 512 } },
+        contents: [{ parts: [{ text: prompt }] }]
+      }, { signal: generationSignal })
 
       if (!geminiResponse.ok) {
-        const errorData = await geminiResponse.text()
-        console.error(`Gemini API error (attempt ${attempt}):`, errorData)
+        console.error(`Gemini API error (attempt ${attempt}):`, geminiResponse.status)
         if (attempt === MAX_RETRIES) {
           return res.status(500).json({ error: 'Error calling Gemini API' })
         }
         continue
       }
 
-      const geminiData = await geminiResponse.json()
-      const generatedText = geminiData.candidates?.[0]?.content?.parts
-        ?.filter((part) => !part.thought)
-        .map((part) => part.text || '')
-        .join('\n')
+      const generatedText = zeliaGeminiText(await geminiResponse.json())
 
       if (!generatedText) {
         console.error(`No response from Gemini API (attempt ${attempt})`)
@@ -569,8 +548,6 @@ router.post('/generate-analysis-by-type', authenticateToken, async (req, res) =>
       console.error('Missing GEMINI_API_KEY environment variable')
       return res.status(500).json({ error: 'Server configuration error: missing Gemini API key' })
     }
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
-
     // Pour MBTI: pas de retry, job_recommendations n'est pas obligatoire
     // Pour inscription/autres: retry si les recommandations sont vides (max 3 tentatives)
     const MAX_RETRIES = isMbti ? 1 : 3
@@ -581,23 +558,17 @@ router.post('/generate-analysis-by-type', authenticateToken, async (req, res) =>
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       console.log(`Gemini analysis attempt ${attempt}/${MAX_RETRIES} for user ${userId} (${qType})`)
 
-      const geminiResponse = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      })
+      const geminiResponse = await requestZeliaGemini(geminiApiKey, { contents: [{ parts: [{ text: prompt }] }] })
 
       if (!geminiResponse.ok) {
-        const errorData = await geminiResponse.text()
-        console.error(`Gemini API error (attempt ${attempt}):`, errorData)
+        console.error(`Gemini API error (attempt ${attempt}):`, geminiResponse.status)
         if (attempt === MAX_RETRIES) {
           return res.status(500).json({ error: 'Error calling Gemini API' })
         }
         continue
       }
 
-      const geminiData = await geminiResponse.json()
-      const generatedText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text
+      const generatedText = zeliaGeminiText(await geminiResponse.json())
       if (!generatedText) {
         console.error(`No response from Gemini API (attempt ${attempt})`)
         if (attempt === MAX_RETRIES) {
@@ -684,15 +655,10 @@ router.post('/generate-analysis-by-type', authenticateToken, async (req, res) =>
           "competences": ["...", "...", "..."]
         }`
 
-        const shareResp = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: sharePrompt }] }] })
-        })
+        const shareResp = await requestZeliaGemini(geminiApiKey, { contents: [{ parts: [{ text: sharePrompt }] }] })
 
         if (shareResp.ok) {
-          const shareJson = await shareResp.json()
-          const shareText = shareJson.candidates?.[0]?.content?.parts?.[0]?.text
+          const shareText = zeliaGeminiText(await shareResp.json(), '')
           if (shareText) {
             const cleanJson = shareText.replace(/```json/g, '').replace(/```/g, '').trim()
             shareCardData = JSON.parse(cleanJson)
@@ -1076,24 +1042,14 @@ const evaluateJobHandler = async (req, res) => {
     if (!geminiApiKey) return res.status(500).json({ error: 'Configuration IA manquante' })
 
     const prompt = `Tu es Zelia, conseillere d'orientation bienveillante mais lucide. Tu disposes du profil suivant:\n${sections.join('\n')}\n\nAnalyse si la personne est adaptee pour le metier suivant: "${jobTitle}".\nReponds STRICTEMENT au format: "Oui - explication" ou "Non - explication".\nSi le metier est dans la liste "Metiers qui te correspondent deja", tu dois repondre "Oui".\nL'explication doit faire au maximum 100 mots, directe et precise, sans proposer d'autres metiers.`
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
-    const resp = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-    })
+    const resp = await requestZeliaGemini(geminiApiKey, { contents: [{ parts: [{ text: prompt }] }] })
 
     if (!resp.ok) {
-      const txt = await resp.text()
-      console.error('Level7 AI error:', txt)
+      console.error('Level7 AI error:', resp.status)
       return res.status(500).json({ error: 'Erreur IA' })
     }
 
-    const data = await resp.json()
-    const reply = data?.candidates?.[0]?.content?.parts
-      ?.map((part) => part?.text || '')
-      .join('')
-      .trim()
+    const reply = zeliaGeminiText(await resp.json(), '')
 
     if (!reply) return res.status(500).json({ error: 'Reponse IA vide' })
 
@@ -1373,25 +1329,17 @@ router.get('/level10/bilan', authenticateToken, async (req, res) => {
         .slice(0, 8)
 
       const prompt = `Tu es un conseiller d'orientation. Tu dois produire un JSON strict, sans markdown.\n\nDonnees disponibles:\n- Niveau d'anglais: ${englishLevel || 'Non disponible'}\n- Formations: ${studyTitles.length ? studyTitles.join(' | ') : 'Non disponible'}\n- Metiers recommandes: ${jobTitles.length ? jobTitles.join(' | ') : 'Non disponible'}\n\nAnalyse de personnalite:\n${(personalityAnalysis || '').slice(0, 4000)}\n\nEvaluation des competences:\n${(skillsAssessment || '').slice(0, 2000)}\n\nReponses du Niveau 1:\n${niveau1TextBlock || 'Non disponible'}\n\nFormat JSON attendu: {"personalitySummary":"...","niveau1Summary":"...","skillsBilan":"..."}`
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`
-
       try {
-        const geminiResponse = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        })
+        const geminiResponse = await requestZeliaGemini(geminiApiKey, { contents: [{ parts: [{ text: prompt }] }] })
 
         if (geminiResponse.ok) {
-          const geminiData = await geminiResponse.json()
-          const generatedText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text
+          const generatedText = zeliaGeminiText(await geminiResponse.json(), '')
           if (generatedText) {
             const clean = generatedText.replace(/```json/gi, '').replace(/```/g, '').trim()
             summaries = JSON.parse(clean)
           }
         } else {
-          const text = await geminiResponse.text()
-          console.warn('level10 bilan AI error:', text)
+          console.warn('level10 bilan AI error:', geminiResponse.status)
         }
       } catch (summaryError) {
         console.warn('level10 bilan AI call failed:', summaryError)

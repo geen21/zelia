@@ -194,9 +194,10 @@ export default function Results() {
 		const response = await usersAPI.getExtraInfo()
 		const entries = normalizeExtraInfoEntries(response)
 		const finalEntry = entries.find((entry) => String(entry?.question_id || '').toLowerCase() === 'orientation_final_selection')
-		const remoteSelections = normalizeOrientationSelections(finalEntry?.answer_text)
+		const parsed = parseMaybeJson(finalEntry?.answer_text)
+		const remoteCandidates = Array.isArray(parsed) ? parsed : parsed?.candidates
 
-		return remoteSelections.length ? remoteSelections : localSelections
+		return Array.isArray(remoteCandidates) ? normalizeOrientationSelections(remoteCandidates) : localSelections
 	}
 
 	const loadExistingResults = async () => {

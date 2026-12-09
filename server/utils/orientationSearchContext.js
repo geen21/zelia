@@ -1,3 +1,6 @@
+import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
+import { resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
+
 const FORMAT_LABELS = {
   bts: 'BTS', but: 'BUT', licence: 'Licence', bachelor: 'Bachelor', master: 'Master',
   doctorat: 'Doctorat', ecole_specialisee: 'École spécialisée', alternance: 'Alternance',
@@ -57,8 +60,11 @@ export function buildOrientationSearchContext(orientationProfile = {}, saved = [
     formationPreferences: savedOrClientList('formationPreferences', 'orientation_formation_preferences', 3, FORMAT_LABELS),
     careerDomains: savedOrClientList('careerDomains', 'orientation_career_domains', 3, DOMAIN_LABELS)
   }
+  const studyDepartment = getDepartmentCode(scalar('studyDepartment', STUDY_DEPARTMENT_QUESTION_ID))
+  if (studyDepartment) searchProfile.studyDepartment = studyDepartment
   return {
     searchProfile,
+    studyDepartmentName: resolveNationalDepartment(studyDepartment),
     formationPreference: text(orientationProfile.formationPreference, 160) || searchProfile.formationPreferences.join(', '),
     careerDomains: text(orientationProfile.careerDomains, 160) || searchProfile.careerDomains.join(', '),
     locationLabel: LOCATION_LABELS[searchProfile.studyLocation] || searchProfile.studyLocation

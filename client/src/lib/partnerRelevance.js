@@ -1,12 +1,12 @@
-// Partner (sponsored) formations go through the exact same relevance scoring as
-// national catalog formations: thematic match on the formation title/domain,
-// same target-level rules, same 50-98 score scale. The back-office priority is
-// only a small ranking bonus between relevant partners; it never makes an
-// off-topic partner visible and never changes the displayed score.
+// Sponsored offers use the catalogue scorer, but require evidence in the
+// programme title; a broad school domain cannot qualify an unrelated offer.
 import { buildFormationRelevanceProfile, normalizeRelevanceText, scoreFormationRelevance } from './formationRelevance.js'
 import { FORMATION_PREFERENCE_LEVELS, candidateMatchesTargetStudyLevel, getTargetStudyLevel, inferFormationStudyLevel } from './formationLevel.js'
+import { getNationalAcademicGrade, getNationalDiplomaFormat, NATIONAL_FORMAT_PATTERNS } from './nationalFormationMatching.js'
+import { getDepartmentCode } from './departments.js'
 
 export const PARTNER_PRIORITY_MAX_BONUS = 5
+const MIN_PARTNER_TITLE_COVERAGE = 0.3
 
 function parseAnswerList(raw) {
   if (!raw) return []
@@ -39,24 +39,41 @@ export function getPartnerRankScore(partner) {
   return (Number.isFinite(score) ? score : 0) + getPartnerPriorityBonus(partner)
 }
 
-// Keeps the first campus of each school formation so one programme offered in
-// many cities does not fill every sponsored slot. Input order is preserved.
-export function dedupePartnerCampuses(partners = []) {
-  const seen = new Set()
-  return partners.filter((partner) => {
-    const name = normalizeRelevanceText(partner?.formation_name)
-    const key = name ? `${normalizeRelevanceText(partner?.school_name)}|${name}` : `id:${partner?.id}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+export function groupPartnerSchools(partners = []) {
+  const groups = new Map()
+  const companyByName = new Map()
+  const schoolName = (partner) => normalizeRelevanceText(partner.school_name)
+  for (const partner of partners) {
+    const name = schoolName(partner)
+    if (partner.portal_company_id && name) companyByName.set(name, partner.portal_company_id)
+  }
+  for (const partner of partners) {
+    const name = schoolName(partner)
+    const company = partner.portal_company_id || companyByName.get(name)
+    const key = company ? `company:${company}` : name ? `name:${name}` : `offer:${partner.id}`
+    if (!groups.has(key)) groups.set(key, { key, school: partner.school_name, offers: new Map() })
+    const offers = groups.get(key).offers
+    const offerKey = [partner.formation_name, partner.city, partner.diploma_level].map(normalizeRelevanceText).join('|')
+      + `|${getDepartmentCode(partner.department)}`
+    if (!offers.has(offerKey)) offers.set(offerKey, partner)
+  }
+  return [...groups.values()].map((group) => ({ ...group, offers: [...group.offers.values()] }))
 }
 
 function isSameCity(left, right) {
   const a = normalizeRelevanceText(left)
   const b = normalizeRelevanceText(right)
   if (!a || !b) return false
-  return a === b || a.includes(b) || b.includes(a)
+  return a === b
+}
+
+function matchesPreferredFormat(partner, preferences) {
+  const formats = preferences.filter((value) => Object.hasOwn(NATIONAL_FORMAT_PATTERNS, value))
+  if (!formats.length || preferences.length !== formats.length) return true
+  const title = { nm: [partner.formation_name] }
+  const format = getNationalDiplomaFormat(title) || getNationalDiplomaFormat({ nmc: partner.diploma_level })
+  return formats.includes(format) || (formats.includes('master') && !['bachelor', 'licence', 'bts', 'but'].includes(format)
+    && getNationalAcademicGrade({ ...title, fl: [partner.diploma_level] }) === 'master')
 }
 
 export function rankPartnerFormations(partners = [], { analysis, profile = {}, userCity = '' } = {}) {
@@ -69,11 +86,12 @@ export function rankPartnerFormations(partners = [], { analysis, profile = {}, u
 
   return partners
     .map((partner) => {
+      if (partner.is_active === false || partner.show_in_results === false || !matchesPreferredFormat(partner, preferences)) return null
       const candidate = { type: 'formation', raw: partner }
       if (!candidateMatchesTargetStudyLevel(candidate, targetLevel)) return null
       const levelMatches = preferredLevels.has(inferFormationStudyLevel(candidate))
-      const relevance = scoreFormationRelevance(candidate, relevanceProfile, { levelMatches })
-      if (!relevance.relevant) return null
+      const relevance = scoreFormationRelevance({ raw: { formation_name: partner.formation_name } }, relevanceProfile, { levelMatches })
+      if (relevance.coverage < MIN_PARTNER_TITLE_COVERAGE) return null
       const ranked = { ...partner, match_score: relevance.score }
       return { partner: ranked, rank: getPartnerRankScore(ranked), local: isSameCity(userCity, partner.city) }
     })

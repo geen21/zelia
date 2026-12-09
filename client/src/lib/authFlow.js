@@ -105,6 +105,7 @@ function buildMicroProfileEntries(profile) {
     { question_id: 'orientation_grade_confidence', question_text: 'Moyenne matières fortes', answer_text: profile.grade_confidence || '' },
     { question_id: 'orientation_school_level', question_text: 'Classe actuelle', answer_text: profile.school_level || '' },
     { question_id: 'orientation_study_location', question_text: 'Preference geographique', answer_text: profile.study_location || '' },
+    { question_id: 'orientation_study_department', question_text: 'Département souhaité pour les études', answer_text: profile.study_department ?? null },
     { question_id: 'orientation_department', question_text: 'Departement', answer_text: profile.department || '' },
     { question_id: 'orientation_department_name', question_text: 'Nom departement', answer_text: profile.department_name || '' },
     { question_id: 'orientation_school_type', question_text: 'Preference public/prive', answer_text: profile.school_type || '' },
@@ -113,7 +114,9 @@ function buildMicroProfileEntries(profile) {
     { question_id: 'orientation_formation_preferences', question_text: 'Formats de formation à privilégier', answer_text: JSON.stringify(profile.formation_preferences || []) },
     { question_id: 'orientation_career_domains', question_text: 'Domaines professionnels attirants', answer_text: JSON.stringify(profile.career_domains || []) }
   ]
-  return entries.filter((entry) => entry.answer_text && entry.answer_text !== '[]')
+  return entries.filter((entry) => entry.question_id === 'orientation_study_department'
+    ? entry.answer_text !== null
+    : entry.answer_text && entry.answer_text !== '[]')
 }
 
 export function clearOnboardingCache() {

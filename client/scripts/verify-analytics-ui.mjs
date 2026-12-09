@@ -4,8 +4,9 @@ import { chromium, expect } from '@playwright/test'
 import { startViteTestServer } from './vite-test-server.mjs'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
 
-const server = await startViteTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
-const base = `http://127.0.0.1:${server.httpServer.address().port}`
+const testUrl = process.env.ANALYTICS_TEST_URL
+const server = testUrl ? null : await startViteTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
+const base = testUrl || `http://127.0.0.1:${server.httpServer.address().port}`
 let browser
 const questions = Array.from({ length: 20 }, (_, index) => ({
   id: index + 1, content: `Question ${index + 1}`, category: 'hands_mind',
@@ -75,10 +76,10 @@ async function prepare({ authenticated = false, ...options } = {}) {
       if (path === '/auth/register') return reply({ user })
       if (path === '/users/me') return reply({ user })
       if (path === '/users/profile') return reply({ profile: user })
-      if (path === '/users/profile/extra-info') return reply({ entries: [] })
+      if (path === '/users/profile/extra-info') return reply(request.method() === 'GET' ? { entries: [] } : { message: 'Saved' })
       if (path === '/users/school-sharing') return reply({ saved: true, granted: true, schools: [] })
       if (path === '/questionnaire/submit') return reply({ success: true })
-      if (path === '/analysis/generate-analysis') return reply({ success: true })
+      if (path === '/analysis/generate-analysis') return reply({ analysis: results })
       if (path === '/analysis/my-results') return reply({ results })
       if (path === '/catalog/formations/search') return reply({ items: [], total: 0 })
       if (path === '/formations') return reply({ formations: [formation], total: 1 })
@@ -86,14 +87,13 @@ async function prepare({ authenticated = false, ...options } = {}) {
       if (path === '/ecoles/matched') return reply({ matched: [partner] })
       if (path === '/ecoles/partenaires') return reply({ formations: [partner] })
       if (path === '/ecoles/partenaires/partner-fixture') return reply({ formation: partner })
-      if (path === '/ecoles/my-submissions') return reply({ submissions: state.submitted.map((id) => ({ formation_id: id })) })
-      if (path === '/formations/1/request-info' || path === '/ecoles/submit') {
+      if (path === '/orientation/callback') return reply({ booking: null, slots: [] })
+      if (path.endsWith('/request-info')) {
+        if (request.method() === 'GET') return reply({ schoolRecipient: null })
         if (state.failLead) return reply({ error: 'Fixture indisponible', message: 'Fixture indisponible' }, 503)
-        if (path === '/ecoles/submit') {
-          if (state.duplicateLead) return reply({ message: 'Déjà envoyé' }, 409)
-          state.submitted.push(request.postDataJSON().formation_id)
-        }
-        return reply({ success: true })
+        if (state.duplicateLead) return reply({ message: 'Déjà envoyé', code: 'FORMATION_CONTACT_DUPLICATE' }, 409)
+        state.submitted.push(path)
+        return reply({ sharedWithSchool: false }, 201)
       }
       if (path === '/chat/ai') return state.failChat
         ? reply({ error: 'Fixture indisponible' }, 503) : reply({ reply: 'Réponse de test.' })
@@ -127,6 +127,15 @@ async function check(name, options, run) {
   }
 }
 
+async function fillFormationForm(page) {
+  const form = page.locator('#demande-informations')
+  await form.getByLabel('Prénom', { exact:true }).fill('Camille')
+  await form.getByLabel('Nom', { exact:true }).fill('Exemple')
+  await form.getByLabel('Adresse e-mail').fill('private@example.com')
+  await form.getByLabel('Ta question').fill('private message')
+  return form.getByRole('button', { name:'Envoyer ma demande' })
+}
+
 try {
   browser = await chromium.launch({ headless: true })
   await check('public-navigation', {}, async ({ page, state }) => {
@@ -150,20 +159,23 @@ try {
   await check('orientation-and-registration', {}, async ({ page, state }) => {
     await page.goto(`${base}/orientation`)
     await page.getByRole('button', { name: "C'est parti !", exact: true }).click()
+    await page.clock.install()
     for (let index = 0; index < questions.length; index += 1) {
       await expect(page.locator('.flow-step-label')).toHaveText(`Question ${index + 1} / 20`)
       await page.locator('.scale-choice').first().evaluate((button) => { button.click(); button.click() })
+      await page.clock.runFor(160)
     }
     await expect(page.locator('.choice-card')).toBeVisible()
     for (let index = 0; index < 6; index += 1) {
-      await expect(page.locator('.flow-step-label')).toHaveText(`Étape ${index + 1} / 6`)
+      await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${index + 1} / 6`)
       await page.locator('.choice-card button').first().click()
-      if ([1, 3, 5].includes(index)) {
+      if ([1, 3, 4, 5].includes(index)) {
         await page.getByRole('button', { name: 'Continuer', exact: true }).evaluate((button) => { button.click(); button.click() })
       }
     }
     await expect(page).toHaveURL(`${base}/register?after=orientation-analysis`)
     assert.equal(count(state, 'orientation_question_answered'), 20)
+    assert.equal(state.events.filter((event) => event.event === 'orientation_step_completed' && event.orientation_step === 'questions').length, 1)
     assert.equal(count(state, 'orientation_micro_step_completed'), 6)
     assert.deepEqual(state.events.filter((event) => event.event === 'orientation_micro_step_completed')
       .map((event) => event.orientation_micro_step),
@@ -179,18 +191,23 @@ try {
     await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
     await page.getByRole('checkbox').first().check()
     await page.getByRole('button', { name: 'Voir mon profil complet', exact: true }).click()
-    await page.getByRole('button', { name: 'Découvre tes formations', exact: true }).click()
     await expect(page.locator('.formation-lead-card')).toHaveCount(1)
     await expect.poll(() => state.events.filter((event) => event.event === 'orientation_step_viewed' && event.orientation_step === 'formations').length).toBe(1)
     const formationView = state.events.findLast((event) => event.event === 'orientation_step_viewed' && event.orientation_step === 'formations')
     assert.equal(formationView.orientation_item_count, 1)
     assert.equal(formationView.orientation_micro_step, null)
-    await page.locator('.formation-lead-check').click()
-    await expect(page.locator('.formation-lead-check input')).not.toBeChecked()
-    await page.getByRole('button', { name: 'Découvre tes métiers', exact: true }).click()
+    const like = page.getByRole('button', { name: /Coup de cœur/ })
+    await like.click()
+    await expect(like).toHaveAttribute('aria-pressed', 'true')
+    assert.equal(count(state, 'generate_lead'), 0)
+    assert.equal(state.events.filter((event) => event.event === 'orientation_step_completed' && event.orientation_step === 'formations').length, 0)
+    await page.getByRole('button', { name: 'Terminer sans demande', exact: true }).click()
+    await expect(page.getByText('Choix enregistré')).toBeVisible()
+    await expect.poll(() => state.events.filter((event) => event.event === 'orientation_step_completed' && event.orientation_step === 'formations').length).toBe(1)
     const selection = state.events.findLast((event) => event.event === 'orientation_step_completed' && event.orientation_step === 'formations')
     assert.equal(selection.orientation_selected_count, 0)
-    await page.getByRole('button', { name: 'Découvrir mon avatar', exact: true }).click()
+    assert.equal(selection.orientation_action, 'skip_formations')
+    await page.getByRole('button', { name: 'Non merci', exact: true }).click()
     await page.getByRole('button', { name: "Découvrir l'app", exact: true }).click()
     await expect(page).toHaveURL(`${base}/app`)
     await expect.poll(() => count(state, 'orientation_flow_completed')).toBe(1)
@@ -223,26 +240,31 @@ try {
 
   for (const duplicateLead of [false, true]) {
     await check(`partner-lead-${duplicateLead ? 'duplicate' : 'success'}`, { authenticated: true, duplicateLead }, async ({ page, state }) => {
-      await page.goto(`${base}/app/ecoles-partenaires/partner-fixture`)
+      await page.goto(`${base}/app/ecoles-partenaires/partner-fixture#demande-informations`)
+      const send = await fillFormationForm(page)
       if (!duplicateLead) {
         state.failLead = true
-        await page.getByRole('button', { name: "Demande d'informations", exact: true }).click()
+        await send.click()
         await expect.poll(() => count(state, 'formation_info_failed')).toBe(1)
         assert.equal(count(state, 'generate_lead'), 0)
         state.failLead = false
       }
-      await page.getByRole('button', { name: "Demande d'informations", exact: true }).click()
-      await expect(page.getByRole('button', { name: 'Demande envoyée', exact: true })).toBeVisible()
+      await send.click()
+      if (duplicateLead) await expect(page.getByRole('alert')).toContainText('Déjà envoyé')
+      else await expect(page.locator('#demande-informations').getByRole('status')).toContainText('C’est envoyé')
       await expect.poll(() => count(state, 'formation_info_requested')).toBe(duplicateLead ? 1 : 2)
       assert.equal(count(state, 'generate_lead'), duplicateLead ? 0 : 1)
-      assert.equal(count(state, 'formation_info_failed'), duplicateLead ? 0 : 1)
+      await expect.poll(() => count(state, 'formation_info_failed')).toBe(1)
     })
   }
 
   await check('app-explorer-and-activity', { authenticated: true }, async ({ page, state }) => {
     await page.goto(`${base}/app/formations`)
     await expect(page.locator('.fe-card')).toHaveCount(1)
-    await page.getByRole('button', { name: 'Demander des informations', exact: true }).click()
+    await page.getByRole('link', { name: 'Demander des informations', exact: true }).click()
+    const send = await fillFormationForm(page)
+    assert.equal(count(state, 'generate_lead'), 0)
+    await send.click()
     await expect.poll(() => count(state, 'generate_lead')).toBe(1)
     assert.equal(last(state, 'formation_results_viewed').formation_source, 'mixed')
     await page.locator('.zelia-topbar-logo').click()
@@ -318,5 +340,5 @@ try {
   }
 } finally {
   await browser?.close()
-  await server.close()
+  await server?.close()
 }

@@ -60,6 +60,98 @@ export function DataTable({ title, resource, columns, params = {}, filters, acti
   </>
 }
 
+const callbackStatuses = { open: 'Disponible', booked: 'Réservé', completed: 'Traité', cancelled: 'Annulé' }
+const callbackDate = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
+const contactStatuses = { new: 'Nouvelle', in_progress: 'En cours', completed: 'Traitée' }
+
+function contactDelivery(row) {
+  if (!row.from_form) return 'Demande historique'
+  if (row.sharing_withdrawn_at) return 'Partage retiré'
+  return row.recipient_company_id ? `Zélia et ${row.companies?.name || row.school_name}` : 'Zélia seule'
+}
+
+function callbackStatus(row) {
+  return row.status === 'open' && Date.parse(row.starts_at) <= Date.now() ? 'Expiré' : callbackStatuses[row.status]
+}
+
+export function AdminFormationRequests() {
+  const resource = '/formation-requests'
+  const [selected, setSelected] = useState(null)
+  const [status, setStatus] = useState('all')
+  const [source, setSource] = useState('all')
+  return <>
+    <DataTable title="Demandes d’informations" resource={resource} params={{ status, source }} filters={<>
+      <label>Traitement<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Tous</option>{Object.entries(contactStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Source<select value={source} onChange={(event) => setSource(event.target.value)}><option value="all">Toutes</option><option value="formation_france">Catalogue national</option><option value="ecoles_partenaires">Partenaires</option></select></label>
+    </>} columns={[
+      { key: 'created_at', label: 'Date', render: (row) => dateLabel(row.created_at) },
+      { key: 'formation_title', label: 'Formation', render: (row) => <>{row.formation_title || 'Intitulé non renseigné'}<small className="bo-cell-detail">{row.school_name}</small></> },
+      { key: 'email', label: 'Demandeur', render: (row) => <>{nameLabel(row)}<small className="bo-cell-detail">{row.email}</small></> },
+      { key: 'recipient_company_id', label: 'Destinataire', render: contactDelivery },
+      { key: 'status', label: 'Traitement', render: (row) => <Badge active={row.status === 'new'}>{contactStatuses[row.status]}</Badge> }
+    ]} onView={(row, reload) => setSelected({ row, reload })} />
+    {selected && <RecordPanel title="Demande d’informations" path={`${resource}/${selected.row.id}`} onClose={() => setSelected(null)}>{({ item }) => {
+      const href = item.formation_source === 'ecoles_partenaires'
+        ? `/app/ecoles-partenaires/${encodeURIComponent(item.formation_ref)}`
+        : `/formations/${encodeURIComponent(item.formation_ref)}`
+      const change = (next, reason) => adminApi.patch(`${resource}/${item.id}`, { status: next, reason })
+      const done = () => { selected.reload(); setSelected(null) }
+      return <>
+        <dl className="bo-facts"><dt>Reçue le</dt><dd>{dateLabel(item.created_at)}</dd>
+          <dt>Demandeur</dt><dd>{nameLabel(item)}<small className="bo-cell-detail">{item.email}</small></dd>
+          <dt>Fiche d’origine</dt><dd><Link to={href}>{item.formation_title || 'Voir la formation'}</Link> <small className="bo-cell-detail">{item.school_name}</small></dd>
+          <dt>Destinataire</dt><dd>{contactDelivery(item)}</dd>
+          <dt>Suivi</dt><dd>{contactStatuses[item.status]}</dd>
+          <dt>Message</dt><dd className="bo-analysis">{item.message || 'Aucun message'}</dd>
+        </dl>
+        <div className="bo-actions">
+          {item.status === 'new' && <ConfirmAction label="Prendre en charge" action={(reason) => change('in_progress', reason)} onDone={done} />}
+          {item.status !== 'completed' && <ConfirmAction label="Marquer comme traitée" action={(reason) => change('completed', reason)} onDone={done} />}
+          {item.status === 'completed' && <ConfirmAction label="Rouvrir la demande" action={(reason) => change('in_progress', reason)} onDone={done} />}
+        </div>
+      </>
+    }}</RecordPanel>}
+  </>
+}
+
+export function AdminOrientationCallbacks() {
+  const resource = '/orientation-callbacks'
+  const [selected, setSelected] = useState(null)
+  const [creating, setCreating] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [status, setStatus] = useState('booked')
+  return <>
+    <DataTable key={revision} title="Rendez-vous conseillers" resource={resource} params={{ status }}
+      actions={<button type="button" className="bo-button bo-primary" onClick={() => setCreating(true)}><PiPlus aria-hidden="true" /> Publier un créneau</button>}
+      filters={<label>Statut<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Tous</option>{Object.entries(callbackStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+      columns={[
+        { key: 'starts_at', label: 'Date et heure (Paris)', render: (row) => callbackDate.format(new Date(row.starts_at)) },
+        { key: 'status', label: 'Statut', render: (row) => <Badge active={row.status === 'booked'}>{callbackStatus(row)}</Badge> },
+        { key: 'phone', label: 'Téléphone' }
+      ]} onView={(row, reload) => setSelected({ row, reload })} />
+    {creating && <RecordPanel title="Publier un créneau" onClose={() => setCreating(false)}>{() => <>
+      <p className="bo-muted">Créneau de 20 minutes, en heure de Paris.</p>
+      <EditForm fields={[[ 'date', 'Date', 'date', true ], [ 'time', 'Heure de Paris', 'time', true ]]}
+        submit={(payload) => adminApi.post(resource, payload)}
+        onSaved={() => { setCreating(false); setStatus('open'); setRevision((value) => value + 1) }} />
+    </>}</RecordPanel>}
+    {selected && <RecordPanel title="Détail du créneau" initial={{ item: selected.row }} onClose={() => setSelected(null)}>{({ item }) => {
+      const change = (next, reason) => adminApi.patch(`${resource}/${item.id}`, { status: next, expectedStatus: item.status, reason })
+      const done = () => { selected.reload(); setSelected(null) }
+      return <>
+        <dl className="bo-facts"><dt>Heure de Paris</dt><dd>{callbackDate.format(new Date(item.starts_at))}</dd>
+          <dt>Statut</dt><dd>{callbackStatus(item)}</dd><dt>Téléphone</dt><dd>{item.phone || '—'}</dd>
+          {item.booked_at && <><dt>Réservé le</dt><dd>{callbackDate.format(new Date(item.booked_at))}</dd></>}
+        </dl>
+        <div className="bo-actions">
+          {item.status === 'booked' && Date.parse(item.starts_at) <= Date.now() && <ConfirmAction label="Marquer comme traité" action={(reason) => change('completed', reason)} onDone={done} />}
+          {['open', 'booked'].includes(item.status) && <ConfirmAction label="Annuler le créneau" description={item.status === 'booked' ? 'Prévenez le jeune avant d’annuler : son agenda n’est pas synchronisé avec Zélia.' : undefined} action={(reason) => change('cancelled', reason)} onDone={done} danger />}
+        </div>
+      </>
+    }}</RecordPanel>}
+  </>
+}
+
 export function AdminDashboard() {
   const [state,setState] = useState({ loading: true })
   useEffect(() => {

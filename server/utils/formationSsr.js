@@ -213,7 +213,8 @@ export function renderFormationBodyHtml(formation, related = []) {
       <h1>${escHtml(title)}</h1>
       <p class="fp-hero-school">${escHtml(formation.etab_nom || 'Établissement à préciser')}${location ? `<span class="dot">·</span>${escHtml(location)}` : ''}</p>
       <div class="fp-hero-actions">
-        ${ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--primary">Voir la fiche Parcoursup</a>` : ''}
+        <a href="#demande-informations" class="fp-btn fp-btn--primary">Demande d’informations</a>
+        ${ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--ghost">Voir la fiche Parcoursup</a>` : ''}
         <a href="/orientation" class="fp-btn fp-btn--ghost">Est-ce fait pour moi ?</a>
       </div>
     </div>
@@ -243,6 +244,20 @@ export function renderFormationBodyHtml(formation, related = []) {
             <h2>Établissement</h2>
             <p><strong>${escHtml(formation.etab_nom || 'Établissement à préciser')}</strong>${location ? ` — ${escHtml(location)}${formation.region ? `, ${escHtml(formation.region)}` : ''}` : ''}</p>
             <div class="fp-links-list">${externalLinks}</div>
+          </section>
+          <section class="fp-card formation-info" id="demande-informations" aria-labelledby="formation-info-title">
+            <h2 id="formation-info-title">Demande d’informations</h2>
+            <p>Une question sur cette formation ? Écris à Zélia.</p>
+            <form class="formation-info-fields" method="post" action="/api/formations/${escHtml(String(formation.id))}/request-info">
+              <div class="formation-info-names">
+                <label>Prénom<input name="firstName" required autocomplete="given-name" maxlength="80"></label>
+                <label>Nom<input name="lastName" required autocomplete="family-name" maxlength="80"></label>
+              </div>
+              <label>Adresse e-mail<input name="email" type="email" required autocomplete="email" maxlength="254"></label>
+              <label>Ta question (facultatif)<textarea name="message" rows="3" maxlength="2000"></textarea></label>
+              <small>Ce formulaire est destiné à Zélia. Ton bilan d’orientation n’est pas joint.</small>
+              <button type="submit" class="fp-btn fp-btn--primary">Envoyer ma demande</button>
+            </form>
           </section>
         </div>
         <aside class="fp-aside">

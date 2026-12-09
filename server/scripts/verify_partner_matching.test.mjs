@@ -163,7 +163,7 @@ test('the back-office priority is only a small bonus between relevant partners',
   assert.ok(byId['dev-web'].match_score - byId.informatique.match_score > 5)
 })
 
-test('partner scores and level eligibility equal national scores for the same formation', () => {
+test('partners score eligible formations with the shared catalogue scorer', () => {
   const formations = [
     { id: 'bts', formation_name: 'BTS Bâtiment', results_priority: 100 },
     { id: 'bachelor', formation_name: 'Bachelor Conducteur de travaux BTP' },
@@ -175,9 +175,6 @@ test('partner scores and level eligibility equal national scores for the same fo
   const analysis = { jobRecommendations, studyRecommendations: [{ degree: 'Master Génie civil' }] }
   for (const values of [
     {},
-    { orientation_formation_preferences: '["bts"]' },
-    { orientation_formation_preferences: '["bachelor"]' },
-    { orientation_formation_preferences: '["bts","master"]' },
     { orientation_target_level: 'Bac+5' },
     { orientation_target_level: 'Bac+8' }
   ]) {
@@ -203,6 +200,19 @@ test('partner scores and level eligibility equal national scores for the same fo
     assert.deepEqual(actual, expected, JSON.stringify(values))
   }
   assert.deepEqual(formations, before, 'Scoring must not mutate partner records')
+})
+
+test('specific offers and exact formats beat generic school domains and priority', () => {
+  const named = { job_recommendations: [{ title: 'Développeur web' }] }
+  const options = [
+    { id: 'generic', formation_name: 'BTS Management commercial', domain: 'Développement web', results_priority: 100 },
+    { id: 'licence', formation_name: 'Licence Développement web' },
+    { id: 'precise', formation_name: 'Bachelor Développeur web' },
+    { id: 'hidden', formation_name: 'Bachelor Développeur web', show_in_results: false },
+    { id: 'inactive', formation_name: 'Bachelor Développeur web', is_active: false }
+  ]
+  assert.deepEqual(ids(match(options, {}, named)), ['licence', 'precise'])
+  assert.deepEqual(ids(match(options, { orientation_formation_preferences: '["bachelor"]' }, named)), ['precise'])
 })
 
 test('the student campus comes first for the same formation', () => {

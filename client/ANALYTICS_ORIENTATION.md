@@ -41,16 +41,16 @@ Use these dimensions to distinguish this funnel from historical v1/v3/v4 data.
 | `orientation_flow_started` | Start button | `orientation_action` |
 | `orientation_flow_resumed` | Saved answers are restored | `orientation_source`: `saved_progress` or `after_auth` |
 | `orientation_load_failed` | Questionnaire cannot load | `orientation_error_stage` |
-| `orientation_step_viewed` | A question, micro-step, analysis, or reveal is visible | `orientation_step`, `orientation_step_index`, `orientation_total_steps` |
-| `orientation_question_answered` | An accepted answer, not repeated taps during transition | `orientation_question_number`, `orientation_question_category`, `orientation_answer_position`, `orientation_answer_count`, `orientation_question_format` |
+| `orientation_step_viewed` | A question, micro-step, analysis, or results section is ready | `orientation_step`, `orientation_step_index`, `orientation_total_steps` |
+| `orientation_question_answered` | An accepted answer, not repeated taps | `orientation_question_number`, `orientation_question_category`, `orientation_answer_position`, `orientation_answer_count`, `orientation_question_format` |
 | `orientation_micro_step_completed` | A complementary step is answered or skipped | `orientation_micro_step`, `orientation_selected_count`, `orientation_action`: `answer` or `skip` |
 | `orientation_registration_required` | Authentication is needed before analysis | `orientation_step`, `orientation_action` |
 | `orientation_analysis_started` | Authenticated analysis starts | `orientation_step` |
-| `orientation_analysis_completed` | Results have been retrieved | `orientation_step` |
-| `orientation_analysis_failed` | Answer submission, generation, or result retrieval fails | `orientation_error_stage`: `submit_answers`, `generate`, `results` |
-| `orientation_formation_selection_changed` | An information checkbox changes | `orientation_action`: `select` or `deselect` |
-| `orientation_step_completed` | Persona, formation, or job reveal is continued | `orientation_step`, `orientation_action`, `orientation_item_count`, `orientation_selected_count` |
-| `orientation_flow_completed` | Open app after avatar reveal | `orientation_step`, `orientation_action` |
+| `orientation_analysis_completed` | A new analysis has been generated and its response is ready | `orientation_step` |
+| `orientation_analysis_failed` | Authentication, answer submission, generation, or results fail | `orientation_error_stage`: `auth`, `submit_answers`, `generate`, `results` |
+| `orientation_formation_selection_changed` | A draft heart is toggled; no request is confirmed | `orientation_action`: `select` or `deselect` |
+| `orientation_step_completed` | The last questionnaire answer is accepted, or a formation decision is saved | `orientation_step`, `orientation_action`: `answer`, `confirm_formations` or `skip_formations`; formation decisions include `orientation_item_count` and `orientation_selected_count` |
+| `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
 
 `orientation_answer_position` is the displayed position, not the scoring value.
 For `orientation_question_format: agreement`, positions 1-4 are "Carrement",
@@ -62,12 +62,13 @@ The six complementary steps are `school_level`, `strong_subjects`,
 `grade_confidence`, `formation_preferences`, `study_location`, `career_domains`.
 Only their identifiers and number of selections are tracked, never the choices.
 Step indices/totals are local to the questionnaire (20) or micro-profile (6);
-other phases use their position in the eight-phase funnel.
+other phases use their position in the five-phase flow.
 
-Formation reveal is counted only after the result loading gates finish, not
-when the loading screen first appears. `orientation_item_count` describes the
-displayed national/partner cards; `orientation_selected_count` counts current
-information selections. Selecting a checkbox is **not** a `generate_lead`.
+On the results page, `persona` is counted as soon as the portrait and careers
+are ready; `formations` is counted after both formation sources settle. For a
+formation decision, `orientation_item_count` counts displayed national and
+partner offers, and `orientation_selected_count` counts confirmed requests
+for information. A heart toggle is **not** a `generate_lead`.
 
 ## Other site events
 
@@ -168,16 +169,19 @@ Code changes alone do not update the remote container. In GTM Preview:
 ## Funnels and validation
 
 - Orientation: `intro` -> `questions` -> `micro_profile` -> registration/login
-  if needed -> `analysis` -> `persona` -> `formations` -> `metiers` -> `avatar`
-  -> `orientation_flow_completed`. Use `orientation_step_viewed` and
-  `orientation_step` for phase-level exploration, not question indices.
+  if needed -> `analysis` -> `persona` (portrait and careers ready) ->
+  `formations` (catalog settled) -> `orientation_step_completed` with a
+  formation decision -> `orientation_flow_completed`. Use
+  `orientation_step_viewed` and `orientation_step` for phase-level
+  exploration, not question indices.
 - Formations: results -> selection/detail -> information request ->
   `generate_lead`.
 - Parents: CTA -> checkout started -> redirect -> payment confirmed -> booking.
 - App: dashboard activity selected -> tool opened. Opening an activity is not
   evidence of completing it.
 
-Run `npm run verify:analytics`. Unit checks validate contracts, parameter
+Run `npm run verify:analytics`. Set `ANALYTICS_TEST_URL` to reuse a running
+local Vite server. Unit checks validate contracts, parameter
 resets, exclusions and the HTML bootstrap. Browser checks start/close their
 own Vite server and simulate auth, APIs, checkout and Calendly. All external
 requests (including Google) are intercepted; no test analytics are sent.

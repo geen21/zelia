@@ -56,6 +56,8 @@ const AdminParentKitLeads = adminPage('AdminParentKitLeads')
 const AdminFormations = adminPage('AdminFormations')
 const AdminPartners = adminPage('AdminPartners')
 const AdminResults = adminPage('AdminResults')
+const AdminOrientationCallbacks = adminPage('AdminOrientationCallbacks')
+const AdminFormationRequests = adminPage('AdminFormationRequests')
 const AdminAudit = adminPage('AdminAudit')
 
 // Boîte à outils : les anciens composants restent internes, exposés via des URLs fonctionnelles.
@@ -210,6 +212,8 @@ function App() {
           <Route path="formations" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminFormations /></Suspense>} />
           <Route path="partenaires" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminPartners /></Suspense>} />
           <Route path="resultats" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminResults /></Suspense>} />
+          <Route path="rendez-vous" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminOrientationCallbacks /></Suspense>} />
+          <Route path="demandes-informations" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminFormationRequests /></Suspense>} />
           <Route path="journal" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminAudit /></Suspense>} />
         </Route>
         <Route path="/app" element={<RequireAuth><Layout /></RequireAuth>}>

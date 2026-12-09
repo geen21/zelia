@@ -1,4 +1,4 @@
-import { DEPARTMENTS } from './departments.js'
+import { DEPARTMENTS, getDepartmentCode } from './departments.js'
 import { getFormationTitle } from './formationDisplay.js'
 import { FORMATION_PREFERENCE_LEVELS } from './formationLevel.js'
 import { buildFormationRelevanceProfile, buildRelevanceDiscoveryQueries, normalizeRelevanceText, scoreFormationRelevance } from './formationRelevance.js'
@@ -101,12 +101,8 @@ export function inferNationalStudyLevel(row = {}) {
 // Only a department actually supplied by the student scopes the national search.
 // The reference city is not a substitute for an entire department.
 export function resolveNationalDepartment(value) {
-  const raw = typeof value === 'object' && value
-    ? value.code || value.department || value.name || value.department_name || ''
-    : value
-  const key = normalizeRelevanceText(raw)
-  const padded = /^\d$/.test(key) ? key.padStart(2, '0') : key
-  const match = DEPARTMENTS.find(([code, name]) => normalizeRelevanceText(code) === padded || normalizeRelevanceText(name) === key)
+  const department = getDepartmentCode(value)
+  const match = department && DEPARTMENTS.find(([code]) => code === department)
   return match?.[1] || ''
 }
 
@@ -120,7 +116,10 @@ export function getNationalFormationTitle(row = {}) {
 }
 
 export function nationalFormationMatches(row, profile = {}, department = '') {
-  if (department && normalizeRelevanceText(row.departement) !== normalizeRelevanceText(department)) return false
+  if (department) {
+    const code = getDepartmentCode(department)
+    if (!code || getDepartmentCode(row.departement) !== code) return false
+  }
   const levels = getNationalStudyLevels(profile)
   if (levels.length && !levels.includes(inferNationalStudyLevel(row))) return false
   const preferences = profile.formation_preferences || []

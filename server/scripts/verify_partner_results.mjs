@@ -278,6 +278,15 @@ try {
   assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)),new Set(['muret','toulouse']),'Muret is local even when the profile city is Toulouse')
   profile.department = '06'
   assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)),new Set(['nice','cannes','valbonne']),'All matching cities in the department are eligible, regardless of the stored city')
+  entries = [
+    { user_id: student.id, question_id: 'orientation_study_location', answer_text: 'move_city' },
+    { user_id: student.id, question_id: 'orientation_study_department', answer_text: '06' }
+  ]
+  profile.department = '75'
+  assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)), new Set(['nice','cannes','valbonne']))
+  entries[1].answer_text = ''
+  assert.ok((await matched()).matched.some((row) => row.id === 'wrong-paris'), 'Clearing the destination restores the saved mobility')
+  entries[0].answer_text = 'near_home'
   profile = { id: student.id,institution_data:{city:'Muret'} }
   assert.equal((await request('/ecoles/matched')).status,400,'A city alone must not silently infer or broaden the department')
 

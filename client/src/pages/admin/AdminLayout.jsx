@@ -11,7 +11,9 @@ const sections = [
   ['ecoles', 'Écoles', PiBuildings], ['inscriptions-ecoles', 'Inscriptions écoles', PiEnvelope],
   ['kit-parents', 'Kit parents', PiBookOpenText],
   ['formations', 'Formations', PiGraduationCap],
+  ['demandes-informations', 'Demandes d’informations', PiEnvelope],
   ['partenaires', 'Partenaires', PiHandshake], ['resultats', 'Résultats', PiChartBar],
+  ['rendez-vous', 'Rendez-vous conseillers', PiClockCounterClockwise],
   ['journal', 'Journal', PiClockCounterClockwise]
 ]
 

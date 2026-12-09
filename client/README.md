@@ -82,9 +82,13 @@ Pages metiers (/metiers/)
 - Ajouter `--skip-build` pour verifier les fichiers deja construits contre ce meme snapshot. Les serveurs de test utilisent des ports attribues par Node, sans occuper le port 5173 d'un serveur de developpement existant.
 
 Orientation (/orientation)
-- "Decouvre tes formations" et "Decouvre tes metiers" partagent le meme bouton citron et la meme barre fixe en bas, avec un espace reserve pour ne pas masquer le contenu. Les actions de partage du profil restent dans la carte ; `verify:orientation-ui` compare les styles et dimensions des deux CTA sur desktop et mobile.
+- Le portrait, l'analyse de personnalite, les metiers et les formations sont accessibles dans un seul bilan. Le portrait et les metiers n'attendent pas le chargement des formations.
+- Les coeurs sont vides au depart. Une carte partenaire regroupe les offres d'une ecole, avec un coeur distinct par formation et campus. Aimer une formation ne transmet rien : « Demander des infos » confirme les choix, et « Terminer sans demande » enregistre une decision sans partage. En cas d'echec, les coeurs restent en place pour reessayer.
+- Actualiser le bilan dans le meme onglet restaure l'analyse et les choix deja confirmes pour le meme compte, sans relancer la generation.
+- Dans la question de mobilite, un departement facultatif distinct du domicile filtre les offres sur tout le departement. Les villes des libelles ne sont que des reperes.
+- Une fois la decision sur les formations enregistree, le rappel par un conseiller reste facultatif : la reservation permet de telecharger un fichier `.ics` avec rappel, sans synchroniser l'agenda. Avec Vite sur le port 5187 : `node scripts\verify-orientation-ui.mjs --followup-only` couvre le departement, la selection par offre, le refus et la reservation.
 - La v5 place chaque dilemme dans une phrase comparative courte, plutot que dans de longs boutons.
-- Quatre boutons colores : Carrement / Plutot oui / Plutot pas / Pas du tout. Un clic repond et avance, sans A/B ni second choix ; les touches 1-4 permettent de nuancer et les fleches/swipes choisissent les extremes.
+- Memes reponses : Carrement / Plutot oui / Plutot pas / Pas du tout. Le clic affiche la question suivante sans attendre une animation de sortie ; les touches 1-4, les fleches et les swipes sont conserves. La barre de progression est partagee en quatre segments et les animations respectent la preference de mouvement reduit.
 - Les six etapes de preferences apres le test gardent le meme alignement en haut et le meme espacement sous l'en-tete que les questions, sans centrage vertical variable. L'en-tete conserve sa hauteur quand le bouton retour apparait ; `verify:orientation-ui` controle ces dimensions sur desktop et mobile.
 - L'accord favorise la premiere activite ; le desaccord favorise l'alternative, pas un rejet des deux activites.
 - Les pistes moins choisies sont depriorisees progressivement, sans elimination d'un secteur sur une seule reponse. Les preferences ne mesurent pas les aptitudes.
@@ -93,8 +97,8 @@ Orientation (/orientation)
 
 Page parents (/parents)
 - Presentation de la formation d'une heure, situations du quotidien, programme et groupe WhatsApp.
-- Mise en page editoriale inspiree du blog et de l'accueil : introduction et video cote a cote sur desktop, navigation par ancres, programme en trois etapes et inscription avec recapitulatif du parcours. Les blocs s'empilent sur mobile.
-- Les sections et le hero partagent un cadre centre de 1280 px maximum, sans etirer les colonnes sur les tres grands ecrans. Cette page conserve les gouttieres communes, avec un rythme vertical de 64 px sur ordinateur/tablette et 44 px sur mobile.
+- Mise en page editoriale inspiree du blog et de l'accueil : introduction et video cote a cote sur desktop, navigation par ancres, programme en cinq cartes et inscription avec recapitulatif du parcours. Les cartes s'empilent sur mobile. Le format annonce une heure, dont quinze minutes de questions.
+- Les sections et le hero partagent un cadre centre de 1200 px maximum, sans etirer les colonnes sur les tres grands ecrans. Cette page conserve les gouttieres communes, avec un rythme vertical de 64 px sur ordinateur/tablette et 44 px sur mobile.
 - Les styles de la page sont limites a `ParentsFormation.css`, sans dependance au gabarit du questionnaire. Les cartes, boutons et champs reutilisent le socle UX commun.
 - Video YouTube responsive : https://www.youtube.com/watch?v=__cJzw_RYnM.
 - Trois appels a l'inscription affichent le tarif fourni par l'API de paiement, comme le formulaire Stripe.
@@ -144,7 +148,7 @@ Verification formations (depuis client)
 1. npm run dev -- --host 127.0.0.1 --port 5187 --strictPort
 2. npm run verify:formations-ui
 
-FORMATIONS_TEST_URL permet de choisir un autre serveur. Les API sont simulees et aucun contact reel n'est cree. Le controle utilise le CDN Tailwind deja requis par l'application et bloque les autres services externes. Il couvre les scores partages, les campus, le recalcul, les liens, le partage explicite, la pagination, les erreurs partielles et les largeurs 1440/390/320 px. Le scenario principal exige 18 formations nationales et 6 partenaires dans les 24 premieres cartes, y compris lorsque la recherche exacte et la premiere page SQL ne contiennent aucune formation pertinente.
+FORMATIONS_TEST_URL permet de choisir un autre serveur. Les API sont simulees et aucun contact reel n'est cree. Le controle utilise le CDN Tailwind deja requis par l'application et bloque les autres services externes. Il couvre les scores partages, les campus, le recalcul, les liens, le formulaire accessible sans compte sur les fiches nationales et son partage facultatif sur les fiches partenaires, la pagination, les erreurs partielles et les largeurs 1440/390/320 px. Le scenario principal exige 18 formations nationales et 6 partenaires dans les 24 premieres cartes, y compris lorsque la recherche exacte et la premiere page SQL ne contiennent aucune formation pertinente.
 
 Blog (/blog)
 - Les cinq articles du lot du 3 novembre 2026 sont dans `src/pages/blog/editorialPosts.js` : textes, tableaux, graphiques, FAQ, sources et liens internes.

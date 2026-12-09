@@ -72,10 +72,10 @@ export default function Home() {
   }, [location.hash, navigate])
 
   const steps = [
-    { Icon: FiMessageCircle, title: 'Réponds à 20 questions', detail: "Zélia apprend à te connaître à travers un quiz rapide et sans prise de tête." },
-    { Icon: FiSmile, title: 'Découvre ton profil', detail: 'Une carte dédiée révèle ta personnalité et tes forces.' },
-    { Icon: FiCompass, title: 'Reçois des formations qui matchent', detail: 'Des formations chez nos écoles partenaires, sélectionnées selon ton profil et ta ville.' },
-    { Icon: FiSend, title: 'Contacte les écoles en un clic', detail: "Demande plus d'infos directement depuis l'appli, sans formulaire interminable." }
+    { Icon: FiMessageCircle, title: 'Joue le jeu des 20 questions', detail: "Dis-nous ce qui te ressemble, puis précise ce que tu aimerais étudier. Pas de bonne ou de mauvaise réponse." },
+    { Icon: FiSmile, title: 'Découvre ton profil', detail: 'Ton portrait Zélia te montre tes forces et te donne des idées de métiers à explorer.' },
+    { Icon: FiCompass, title: 'Explore tes pistes de formation', detail: 'Des formations du catalogue national et de nos écoles partenaires, selon ton profil et tes envies.' },
+    { Icon: FiSend, title: 'À toi de choisir la suite', detail: 'Demande des infos sur les formations qui t’intriguent, ou garde simplement tes pistes pour plus tard.' }
   ]
 
   const pillars = [
@@ -87,8 +87,8 @@ export default function Home() {
 
   const faqs = [
     { q: 'Est-ce que Zélia est vraiment gratuit ?', a: "Oui. Le quiz d'orientation, la découverte de ton profil et les pistes de formation sont 100% gratuits pour les élèves." },
-    { q: 'Comment fonctionne le matching avec les écoles ?', a: "À partir de tes réponses et de ta ville, Zélia te propose des formations chez nos écoles partenaires qui correspondent réellement à ton profil." },
-    { q: "Qu'est-ce qui se passe quand je clique sur \"Demande d'infos\" ?", a: "L'école reçoit ton profil et te recontacte directement. Rien n'est transmis sans ton accord." },
+    { q: 'Comment Zélia choisit les formations proposées ?', a: "Tes réponses, le type de formation qui t’intéresse et l’endroit où tu aimerais étudier guident les suggestions." },
+    { q: "Qu'est-ce qui se passe si je demande des infos sur une fiche ?", a: "Zélia reçoit ton message. Il est transmis à l’école rattachée uniquement si tu l’autorises. Ton bilan n’est pas joint." },
     { q: 'Je suis un établissement, comment devenir partenaire ?', a: "Remplissez le formulaire d'inscription sur notre espace écoles. Notre équipe vous recontactera dans les 2 jours ouvrés." }
   ]
 
@@ -104,14 +104,14 @@ export default function Home() {
 
       <section id="landing-content" className="zelia-home-hero zelia-home-container" tabIndex={-1} aria-labelledby="landing-title">
         <div className="zelia-home-hero-content">
-          <h1 id="landing-title">L'expérience ultime des 15-20 ans pour <span>apprendre à se connaître</span> et préparer sereinement son futur.</h1>
+          <h1 id="landing-title">Trouve les pistes <span>qui te ressemblent.</span> La suite, c’est toi qui la choisis.</h1>
           <ul className="zelia-home-proof" aria-label="Les petits plus du quiz">
             {['5 minutes', '20 questions originales', '100% gratuit'].map((item) => (
               <li key={item}><FiCheck aria-hidden="true" />{item}</li>
             ))}
           </ul>
           <p className="zelia-home-lead">
-            On découvre ensemble qui tu es et quelles formations sont faites pour toi !
+            Pas besoin d’avoir déjà tout prévu : un quiz pour te découvrir, des idées de métiers et de vraies formations à explorer.
           </p>
           <div className="zelia-home-actions">
             <Link to="/orientation" className="zelia-home-button zelia-home-button--primary">

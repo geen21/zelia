@@ -101,7 +101,7 @@ async function verifyLayout(page) {
     const issues = []
     const hero = document.querySelector('.parents-hero').getBoundingClientRect()
     const expectedLeft = (document.documentElement.clientWidth - hero.width) / 2
-    if (hero.width > 1281 || Math.abs(hero.left - expectedLeft) > 1) issues.push('Hero width and centering')
+    if (hero.width > 1201 || Math.abs(hero.left - expectedLeft) > 1) issues.push(`Hero width and centering: ${hero.width}px at ${hero.left}px`)
     for (const section of document.querySelectorAll('.parents-section')) {
       const rect = section.getBoundingClientRect()
       if (Math.abs(rect.left - hero.left) > 1 || Math.abs(rect.width - hero.width) > 1) {
@@ -119,7 +119,11 @@ async function verifyLayout(page) {
       const copy = document.querySelector('.parents-kit-copy').getBoundingClientRect()
       const card = document.querySelector('.parents-kit-card').getBoundingClientRect()
       const gap = card.left - copy.right
-      if (gap < 24 || gap > 49) issues.push(`Kit columns too far apart: ${gap}`)
+      if (gap < 24 || gap > 49) issues.push(`Kit columns spacing out of range: ${gap}`)
+      const offer = document.querySelector('.parents-offer').getBoundingClientRect()
+      if (offer.width > 561 || Math.abs(offer.right - hero.right) > 1) {
+        issues.push(`Offer card alignment: width=${offer.width}, right=${offer.right}, heroRight=${hero.right}`)
+      }
     }
     return issues
   })
@@ -210,9 +214,10 @@ try {
     await expect(page.locator('.parents-situations-grid h4')).toHaveText([
       'Le mur du silence', 'Le sentiment de désarroi', 'La jungle administrative'
     ])
-    await expect(page.locator('.parents-modules-grid h3')).toHaveText(['Décoder', 'Briser la glace', 'Les outils'])
-    await expect(page.locator('.parents-modules-grid ul li')).toHaveCount(9)
-    await expect(page.locator('.parents-modules-grid > li')).toHaveCount(3)
+    await expect(page.locator('.parents-modules-grid h3')).toHaveText(['Décoder', 'Le terrain', 'Le monde qui les attend', 'Les outils', 'Le dialogue'])
+    await expect(page.locator('.parents-modules-grid ul li')).toHaveCount(20)
+    await expect(page.locator('.parents-program-format')).toContainText('15 min de questions incluses')
+    assert.equal((await page.locator('.parents-module-time').allTextContents()).reduce((sum, duration) => sum + parseInt(duration, 10), 15), 60)
     await expect(page.locator('.parents-section-copy').last()).toContainText('WhatsApp')
     const video = page.locator('.parents-video iframe')
     await expect(video).toHaveAttribute('src', videoUrl)

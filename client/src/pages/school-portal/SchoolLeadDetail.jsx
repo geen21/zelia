@@ -78,6 +78,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
           <strong>{action.title}</strong><span className="sp-cell-secondary">{action.campus || 'Campus non renseigné'} · {action.source === 'formation_france' ? 'Naturel' : 'Sponsorisé'}</span><span className="sp-cell-secondary">{new Date(action.date).toLocaleDateString('fr-FR')}</span>
         </li>)}</ul>
       </div>
+      {data.requestMessage && <div className="sp-detail-section"><h3>Message envoyé avec la demande</h3><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.requestMessage}</p></div>}
       <div className="sp-detail-section">
         {!data.detail ? <p className="sp-notice"><PiLockKey aria-hidden="true" /><span>{data.detailLocked ? 'Révélez ce contact pour consulter son dossier autorisé.' : 'Dossier détaillé non autorisé. Seuls les contacts et champs historiques autorisés sont accessibles.'}</span></p> : <>
           <h3>Profil et coordonnées autorisés</h3><Facts values={profileValues} labels={Object.fromEntries(Object.keys(profileValues).map((key) => [key, profileLabels[key] || key.replace(/_/g, ' ')]))} />

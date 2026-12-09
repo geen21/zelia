@@ -118,6 +118,69 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
   }
 
   router.get('/me', run(async (req, res) => res.json({ user: { id: req.user.id, email: req.user.email } })))
+  const contactFields = 'id,created_at,formation_source,formation_ref,formation_title,school_name,email,first_name,last_name,from_form,recipient_company_id,sharing_withdrawn_at,status,companies(name)'
+  router.get('/formation-requests', run(async (req, res) => {
+    const { status, source } = req.query
+    let builder = db.from('formation_info_requests').select(contactFields, { count: 'exact' })
+    if (status && status !== 'all') {
+      if (!['new','in_progress','completed'].includes(status)) throw invalid('Statut de demande invalide.')
+      builder = builder.eq('status', status)
+    }
+    if (source && source !== 'all') {
+      if (!['formation_france','ecoles_partenaires'].includes(source)) throw invalid('Source de demande invalide.')
+      builder = builder.eq('formation_source', source)
+    }
+    const text = searchText(req.query.q)
+    if (text) builder = builder.or(`email.ilike.%${text}%,school_name.ilike.%${text}%,formation_title.ilike.%${text}%`)
+    await list(builder.order('created_at', { ascending: false }).order('id', { ascending: false }), req, res)
+  }))
+  router.get('/formation-requests/:id', run(async (req, res) => {
+    const { data } = await query(db.from('formation_info_requests').select(`${contactFields},message`)
+      .eq('id', identifier(req.params.id)).maybeSingle())
+    if (!data) return res.status(404).json({ message: 'Demande introuvable.' })
+    res.json({ item: data })
+  }))
+  router.patch('/formation-requests/:id', run(async (req, res) => {
+    const { status } = req.body || {}
+    if (!['new','in_progress','completed'].includes(status)) throw invalid('Statut de demande invalide.')
+    await rpc('backoffice_change_formation_request', {
+      p_actor: req.user.id, p_id: identifier(req.params.id), p_status: status, p_reason: mutationReason(req.body, true)
+    })
+    res.json({ status })
+  }))
+  router.get('/orientation-callbacks', run(async (req, res) => {
+    const { status, q } = req.query
+    let builder = db.from('orientation_callback_slots').select('id,starts_at,status,user_id,phone,booked_at,created_at', { count: 'exact' })
+    if (status && status !== 'all') {
+      if (!['open','booked','completed','cancelled'].includes(status)) throw invalid('Statut de rendez-vous invalide.')
+      builder = builder.eq('status', status)
+      if (status === 'open') builder = builder.gt('starts_at', new Date().toISOString())
+    }
+    const phone = searchText(q)
+    if (phone) builder = builder.ilike('phone', `%${phone}%`)
+    await list(builder.order('starts_at', { ascending: status === 'open' || status === 'booked' }).order('id'), req, res)
+  }))
+  router.post('/orientation-callbacks', run(async (req, res) => {
+    const { date, time } = req.body || {}
+    if (typeof date !== 'string' || typeof time !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw invalid('Indique une date et une heure valides.')
+    try {
+      const id = await rpc('backoffice_publish_callback', { p_actor: req.user.id, p_local: `${date}T${time}:00` })
+      res.status(201).json({ id })
+    } catch (error) {
+      if (['22007','22008','22023'].includes(error.code)) throw invalid('Choisis une date et une heure futures et non ambiguës en heure de Paris.')
+      if (error.code === '23505') return res.status(409).json({ message: 'Ce créneau chevauche un rendez-vous déjà publié.' })
+      throw error
+    }
+  }))
+  router.patch('/orientation-callbacks/:id', run(async (req, res) => {
+    const { status, expectedStatus } = req.body || {}
+    if (!['completed','cancelled'].includes(status) || !['open','booked'].includes(expectedStatus)) throw invalid('Statut de rendez-vous invalide.')
+    await rpc('backoffice_change_callback', {
+      p_actor: req.user.id, p_id: identifier(req.params.id, true), p_expected_status: expectedStatus, p_status: status, p_reason: mutationReason(req.body, true)
+    })
+    res.json({ status })
+  }))
   router.get('/overview', run(async (req, res) => res.json(await rpc('backoffice_overview'))))
   router.get('/student-growth', run(async (req, res) => {
     const days = Number(req.query.days ?? 30)

@@ -240,6 +240,7 @@ async function loadMergedLeads(db, company) {
     db
       .from('formation_info_requests')
       .select('*')
+      .eq('from_form', false)
       .eq('school_name', company.name)
       .order('created_at', { ascending: false })
       .limit(2000)
@@ -883,6 +884,7 @@ router.get('/direct-requests', authenticateToken, async (req, res) => {
     const { data, error } = await db
       .from('formation_info_requests')
       .select('*')
+      .eq('from_form', false)
       .eq('school_name', company.name)
       .order('created_at', { ascending: false })
       .limit(500)
@@ -924,6 +926,7 @@ router.post('/direct-requests/:id/reveal', authenticateToken, async (req, res) =
     const { data: row, error } = await db
       .from('formation_info_requests')
       .select('*')
+      .eq('from_form', false)
       .eq('id', req.params.id)
       .eq('school_name', company.name)
       .maybeSingle()

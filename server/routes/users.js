@@ -2,6 +2,7 @@ import express from 'express'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken } from '../middleware/auth.js'
 import { notifyPortalLeads, SHARING_VERSION } from '../utils/schoolDashboard.js'
+import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
 
 const router = express.Router()
 
@@ -243,6 +244,10 @@ router.post('/profile/extra-info', authenticateToken, async (req, res) => {
 
     if (rows.length === 0) {
       return res.status(400).json({ error: 'No valid entries' })
+    }
+    const studyDepartments = rows.filter((row) => row.question_id === STUDY_DEPARTMENT_QUESTION_ID)
+    if (studyDepartments.length > 1 || studyDepartments.some((row) => row.answer_text && !getDepartmentCode(row.answer_text))) {
+      return res.status(400).json({ error: 'Indique un département d’études valide ou efface le choix.' })
     }
 
     const db = supabaseAdmin || supabase

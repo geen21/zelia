@@ -83,6 +83,12 @@ export const authAPI = {
   refreshToken: (refreshToken) => apiClient.post('/auth/refresh', { refreshToken }),
 }
 
+export const orientationCallbackAPI = {
+  get: (options) => apiClient.get('/orientation/callback', options),
+  book: (payload) => apiClient.post('/orientation/callback', payload),
+  calendar: (id) => apiClient.get(`/orientation/callback/${id}/calendar.ics`, { responseType: 'blob' })
+}
+
 // Users API
 export const usersAPI = {
   getSchoolSharing: () => apiClient.get('/users/school-sharing'),
@@ -136,6 +142,7 @@ export const formationsAPI = {
   create: (formationData) => apiClient.post('/formations', formationData),
   update: (id, formationData) => apiClient.put(`/formations/${id}`, formationData),
   delete: (id) => apiClient.delete(`/formations/${id}`),
+  infoRecipient: (id, options) => apiClient.get(`/formations/${id}/request-info`, options),
   requestInfo: (id, payload = {}) => apiClient.post(`/formations/${id}/request-info`, payload),
 }
 
@@ -255,6 +262,8 @@ export const waitlistAPI = {
 export const ecolesAPI = {
   partenaires: () => apiClient.get('/ecoles/partenaires'),
   formation: (id) => apiClient.get(`/ecoles/partenaires/${id}`),
+  infoRecipient: (id, options) => apiClient.get(`/ecoles/partenaires/${id}/request-info`, options),
+  requestInfo: (id, payload) => apiClient.post(`/ecoles/partenaires/${id}/request-info`, payload),
   matched: (config) => apiClient.get('/ecoles/matched', config),
   submit: (formationId) => apiClient.post('/ecoles/submit', { formation_id: formationId, sharingVersion: SCHOOL_SHARING_VERSION }),
   mySubmissions: () => apiClient.get('/ecoles/my-submissions')

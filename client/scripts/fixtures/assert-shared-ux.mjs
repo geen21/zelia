@@ -20,7 +20,7 @@ export async function assertSharedUX(page) {
         const box = container.getBoundingClientRect()
         const viewportWidth = container.closest('.zelia-app-main') ? appMain.clientWidth : document.documentElement.clientWidth
         const viewportLeft = container.closest('.zelia-app-main') ? appMain.getBoundingClientRect().left : 0
-        const expectedWidth = container.matches('.parents-section') ? Math.min(viewportWidth * .9, 1280) : viewportWidth * .9
+        const expectedWidth = container.matches('.parents-section') ? Math.min(viewportWidth * .9, 1200) : viewportWidth * .9
         const expectedLeft = viewportLeft + (viewportWidth - expectedWidth) / 2
         if (box.width && (Math.abs(box.width - expectedWidth) > 1 || Math.abs(box.left - expectedLeft) > 1)) {
           problems.push(`Desktop content width and centering: ${container.className} (${box.width}px at ${box.left}px, expected ${expectedWidth}px at ${expectedLeft}px)`)

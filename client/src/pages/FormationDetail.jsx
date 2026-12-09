@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ecolesAPI } from '../lib/api'
-import { FaLocationDot, FaGraduationCap, FaPaperPlane, FaCheck, FaArrowLeft } from 'react-icons/fa6'
+import { FaLocationDot, FaGraduationCap, FaArrowLeft } from 'react-icons/fa6'
 import { PiGraduationCapBold } from 'react-icons/pi'
 import { externalFormationHref } from '../lib/formationExplorer'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
+import FormationInfoForm from '../components/FormationInfoForm.jsx'
 
 const DESCRIPTION_MARKERS = [
   'Objectif',
@@ -54,37 +55,20 @@ export default function FormationDetail() {
   const [formation, setFormation] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [matchScore, setMatchScore] = useState(null)
   const [matchError, setMatchError] = useState('')
-  const [actionError, setActionError] = useState('')
-  const [submissionsReady, setSubmissionsReady] = useState(false)
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let mounted = true
     setLoading(true)
     setError('')
-    setActionError('')
-    setSubmissionsReady(false)
-    setSubmitted(false)
     ;(async () => {
       try {
-        const [formRes, myRes] = await Promise.all([
-          ecolesAPI.formation(id),
-          ecolesAPI.mySubmissions().catch((loadError) => {
-            console.error('Formation submissions load failed', loadError)
-            if (mounted) setActionError('Impossible de vérifier tes demandes déjà envoyées.')
-            return null
-          })
-        ])
+        const formRes = await ecolesAPI.formation(id)
         if (!mounted) return
         setFormation(formRes?.data?.formation || null)
         if (formRes?.data?.formation) trackSiteEvent('formation_detail_viewed', { formation_source: 'partner' })
-        const subs = (myRes?.data?.submissions || []).map((s) => s.formation_id)
-        setSubmitted(subs.includes(id))
-        setSubmissionsReady(Boolean(myRes))
       } catch (e) {
         console.error('FormationDetail load error', e)
         if (mounted) setError('Formation introuvable.')
@@ -108,27 +92,6 @@ export default function FormationDetail() {
     })
     return () => { active = false }
   }, [id, retry])
-
-  const handleSubmit = async () => {
-    if (submitted || submitting || !submissionsReady || formation?.is_active === false) return
-    setSubmitting(true)
-    setActionError('')
-    trackSiteEvent('formation_info_requested', { formation_source: 'partner' })
-    try {
-      await ecolesAPI.submit(id)
-      trackSiteEvent('generate_lead', { formation_source: 'partner' })
-      setSubmitted(true)
-    } catch (e) {
-      console.error('Submit error', e)
-      if (e.response?.status === 409) setSubmitted(true)
-      else {
-        trackSiteEvent('formation_info_failed', { formation_source: 'partner', error_stage: 'request_info' })
-        setActionError(e.response?.data?.message || 'Impossible d’envoyer ta demande. Réessaie dans un instant.')
-      }
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   if (loading) {
     return (
@@ -164,8 +127,8 @@ export default function FormationDetail() {
 
   return (
     <div className="formation-detail p-2 md:p-6">
-      {(matchError || actionError) && <div role="alert" className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl mb-4">
-        {matchError && <p>{matchError}</p>}{actionError && <p>{actionError}</p>}
+      {matchError && <div role="alert" className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl mb-4">
+        <p>{matchError}</p>
         <button className="underline" onClick={() => setRetry((value) => value + 1)}>Réessayer</button>
       </div>}
       <div className="mb-6">
@@ -226,30 +189,8 @@ export default function FormationDetail() {
           )}
         </div>
 
-        <aside className="zelia-card lg:sticky lg:top-6">
-          <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mb-4">
-            <FaPaperPlane className="w-5 h-5 text-gray-700" />
-          </div>
-          <h2 className="text-sm font-semibold text-gray-900 mb-1">Demande d'informations</h2>
-          <p className="text-xs text-gray-500 mb-4">En envoyant cette demande, tu autorises cette école à recevoir tes coordonnées, ton profil scolaire, tes réponses au questionnaire et ton bilan pour te recontacter. Tu peux retirer ce partage depuis ton profil.</p>
-          <p className="text-xs text-gray-500 mb-4">
-            {formation.is_active === false ? 'Cette formation n’est plus disponible pour de nouvelles demandes.' : `${formation.school_name} te recontactera après ta demande.`}
-          </p>
-          <button
-            onClick={handleSubmit}
-            disabled={submitted || submitting || !submissionsReady || formation.is_active === false}
-            className={`zelia-button w-full${submitted ? ' is-success' : ''}`}
-          >
-            {submitted ? (
-              <><FaCheck className="w-3.5 h-3.5" /> Demande envoyée</>
-            ) : formation.is_active === false ? (
-              'Formation indisponible'
-            ) : submitting ? (
-              'Envoi...'
-            ) : (
-              <><FaPaperPlane className="w-3.5 h-3.5" /> Demande d'informations</>
-            )}
-          </button>
+        <aside className="lg:sticky lg:top-6">
+          <FormationInfoForm key={id} id={id} source="partner" active={formation.is_active !== false} className="zelia-card" />
         </aside>
       </div>
     </div>

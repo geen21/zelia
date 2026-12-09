@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import api, { usersAPI, ecolesAPI } from '../lib/api';
-import { dedupePartnerCampuses } from '../lib/partnerRelevance';
+import { selectPartnerSchoolResults } from '../lib/orientationFormationResults';
 import { ALL_QUEST_IDS, MAX_LEVEL, XP_PER_LEVEL, completeQuest, questLabel } from '../lib/progression';
 
 // Zélia Game Engine - French Career Orientation Game
@@ -440,7 +440,7 @@ const Activites = () => {
                 try {
                     const ecolesRes = await ecolesAPI.matched().catch(() => null);
                     const matchedEcoles = Array.isArray(ecolesRes?.data?.matched) ? ecolesRes.data.matched : [];
-                    if (isMounted) setEcolesPreview(dedupePartnerCampuses(matchedEcoles));
+                    if (isMounted) setEcolesPreview(selectPartnerSchoolResults(matchedEcoles));
                 } catch {}
             } catch (e) {
                 console.error('Init load error:', e);
@@ -636,9 +636,9 @@ const Activites = () => {
                         </p>
                     ) : (
                         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {ecolesPreview.slice(0, 3).map((f) => (
+                            {ecolesPreview.map(({ key, school, offers: [f, ...otherOffers] }) => (
                                 <button
-                                    key={f.id}
+                                    key={key}
                                     type="button"
                                     onClick={() => navigate(`/app/ecoles-partenaires/${f.id}`)}
                                     className="relative text-left border border-gray-200 rounded-xl p-3 hover:border-[#c1ff72] hover:shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
@@ -649,8 +649,10 @@ const Activites = () => {
                                         </span>
                                     )}
                                     <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 mb-1">{f.diploma_level}</span>
+                                    <p className="text-[11px] font-semibold text-gray-700">{school}</p>
                                     <h3 className="font-bold text-gray-800 text-xs leading-tight mb-0.5 pr-10 line-clamp-2">{f.formation_name}</h3>
                                     <p className="text-[11px] text-gray-500">{f.city}</p>
+                                    {otherOffers.length > 0 && <span className="text-[11px] text-gray-600">{otherOffers.length + 1} offres recommandées</span>}
                                 </button>
                             ))}
                         </div>

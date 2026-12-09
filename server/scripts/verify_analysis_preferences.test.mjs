@@ -6,6 +6,7 @@ import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '../utils/orientationSearchContext.js'
 import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
+import { zeliaGeminiText } from '../utils/zeliaGemini.js'
 
 const saved = [
   { id: 1, question_id: 'orientation_formation_preferences', answer_text: '["bts"]', created_at: '2026-01-01' },
@@ -59,7 +60,7 @@ test('study prioritisation uses the diploma title, never promises in a descripti
 })
 
 let fixtureIndex = 0
-async function routeFixture(t, { preferencesError = false, generationTimeout = false } = {}) {
+async function routeFixture(t, { preferencesError = false, generationTimeout = false, model = 'gemini-2.5-flash' } = {}) {
   const userId = 'orientation-analysis-fixture'
   const state = { prompts: [], writes: [], requests: [] }
   const db = createClient('http://analysis.fixture', 'fixture-key', {
@@ -97,19 +98,26 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
   })
   const nativeFetch = globalThis.fetch
   const previousKey = process.env.GEMINI_API_KEY
+  const previousModel = process.env.ZELIA_GEMINI_MODEL
   process.env.GEMINI_API_KEY = 'fixture-no-paid-calls'
+  process.env.ZELIA_GEMINI_MODEL = model
   t.after(() => {
     if (previousKey === undefined) delete process.env.GEMINI_API_KEY
     else process.env.GEMINI_API_KEY = previousKey
+    if (previousModel === undefined) delete process.env.ZELIA_GEMINI_MODEL
+    else process.env.ZELIA_GEMINI_MODEL = previousModel
   })
   t.mock.method(console, 'log', () => {})
   t.mock.method(console, 'error', () => {})
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     if (!String(input).startsWith('https://generativelanguage.googleapis.com/')) return nativeFetch(input, options)
+    assert.equal(new URL(input).pathname, `/v1beta/models/${model}:generateContent`)
+    assert.equal(new URL(input).search, '')
+    assert.equal(options.headers['x-goog-api-key'], 'fixture-no-paid-calls')
     assert.ok(options.signal instanceof AbortSignal)
     const payload = JSON.parse(options.body)
     assert.equal(payload.generationConfig.maxOutputTokens, 4096)
-    assert.equal(payload.generationConfig.thinkingConfig.thinkingBudget, 512)
+    assert.deepEqual(payload.generationConfig.thinkingConfig, model === 'gemini-4-hydrogen' ? { thinkingLevel: 'low' } : { thinkingBudget: 512 })
     state.prompts.push(payload.contents[0].parts[0].text)
     if (generationTimeout) throw new DOMException('Fixture generation timeout', 'TimeoutError')
     const text = `###Type de personalité###\nLe Bâtisseur\n###Analyse de personnalité###\nProfil de test.\n###Évaluation des compétences###\nRigueur.\n###Recommandations d'emploi###\n${['Chercheur', 'Biologiste', 'Physicien', 'Mathématicien', 'Ingénieur', 'Statisticien'].map((title, index) => `${index + 1}. ${title}\n - Compétences requises: Analyse, Rigueur`).join('\n')}\n###Recommandations d'études###\n1. Licence informatique\n Description: Poursuite en doctorat après master.\n2. Doctorat informatique\n Description: Recherche après un master.\n3. Master informatique\n Description: Diplôme national.`
@@ -131,6 +139,7 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
     `import { enforceOrientationRecommendationQuality, JOB_SELECTION_GUIDELINES, JOB_TITLE_GUIDELINES } from '${new URL('../utils/orientationRecommendationGuard.js', import.meta.url).href}';`,
     `import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '${new URL('../utils/orientationQuestionnaireContext.js', import.meta.url).href}';`,
     `import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '${new URL('../utils/orientationSearchContext.js', import.meta.url).href}';`,
+    `import { requestZeliaGemini, zeliaGeminiText } from '${new URL('../utils/zeliaGemini.js', import.meta.url).href}';`,
     source.slice(offset)
   ].join('\n')
   let router
@@ -180,4 +189,22 @@ test('model generation deadlines surface a retryable error without persisting pa
   assert.equal(response.status, 503)
   assert.match((await response.json()).error, /trop de temps/)
   assert.equal(state.writes.length, 0)
+})
+
+test('Hydrogen analyzes with the explicit study destination instead of the residence', async (t) => {
+  const { state, request } = await routeFixture(t, { model: 'gemini-4-hydrogen' })
+  const response = await request({ orientationProfile: { searchProfile: { studyDepartment: '75', studyLocation: 'move_city' } } })
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
+  assert.match(state.prompts[0], /Département souhaité pour les études \(sans élargir\) : Paris/)
+  assert.doesNotMatch(state.prompts[0], /Département de référence : Alpes-Maritimes/)
+  assert.doesNotMatch(state.prompts[0], /Changer de ville/)
+  assert.equal(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartment, '75')
+})
+
+test('structured model parts reconstruct a JSON reply without thoughts or partial results', () => {
+  const candidate = { finishReason: 'STOP', content: { parts: [
+    { thought: true, text: 'Considered alternatives.' }, { text: '{"recommendation":"' }, { text: 'licence"}' }
+  ] } }
+  assert.deepEqual(JSON.parse(zeliaGeminiText({ candidates: [candidate] }, '')), { recommendation: 'licence' })
+  assert.equal(zeliaGeminiText({ candidates: [{ ...candidate, finishReason: 'MAX_TOKENS' }] }), '')
 })

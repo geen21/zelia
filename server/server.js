@@ -30,6 +30,7 @@ import { createSitemapRouter } from './routes/sitemap.js'
 import { createFormationSeoIndex } from './utils/formationSeoIndex.js'
 import { createFormationSsrRouter } from './utils/formationSsr.js'
 import { createAdminRouter } from './routes/admin.js'
+import { createOrientationCallbacksRouter } from './routes/orientationCallbacks.js'
 import { authenticateToken } from './middleware/auth.js'
 import { createApiRateLimiters } from './middleware/rateLimit.js'
 import { requirePlatformAdmin } from './middleware/admin.js'
@@ -167,6 +168,7 @@ setFormationsSeoIndex(formationSeoIndex)
 app.use('/api/waitlist', waitlistRoutes)
 app.use('/api/parents/kit', createParentKitRouter({ db: supabaseAdmin }))
 app.use('/api/ecoles', ecolesRoutes)
+app.use('/api/orientation/callback', createOrientationCallbacksRouter({ db: supabaseAdmin, authenticateToken }))
 app.use('/api/users/school-sharing', createSchoolSharingRouter({ db: supabaseAdmin, authenticateToken }))
 app.use('/api/school-portal', createPartnerDashboardRouter({ db: supabaseAdmin, authenticateToken }))
 app.use('/api/school-portal', schoolPortalRoutes)

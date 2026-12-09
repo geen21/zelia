@@ -24,7 +24,7 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
       CREATE TABLE public.informations_complementaires(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id uuid,
         question_id text,question_text text,answer_text text,created_at timestamptz DEFAULT now());
       CREATE TABLE public.formation_info_requests(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id uuid,formation_source text,
-        formation_ref text,created_at timestamptz DEFAULT now(),email text,first_name text,last_name text);
+        formation_ref text,created_at timestamptz DEFAULT now(),email text,first_name text,last_name text,UNIQUE(formation_ref,email));
       CREATE TABLE public.contact_submitted(id uuid DEFAULT gen_random_uuid(),user_id uuid,formation_id uuid,submitted_at timestamptz DEFAULT now());
       CREATE TABLE public.school_portal_members(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,company_id bigint,user_id uuid,role text,UNIQUE(company_id,user_id));
       CREATE TABLE public.school_lead_status(company_id bigint,lead_key text,status text DEFAULT 'nouveau',note text,notified_at timestamptz,updated_at timestamptz DEFAULT now(),UNIQUE(company_id,lead_key));
@@ -198,6 +198,45 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
       const link = (await db.query("SELECT company_id,campus FROM school_catalog_links WHERE source='ecoles_partenaires' AND formation_ref=$1",[campus.id])).rows[0]
       assert.deepEqual(link,{company_id:mdsCompany,campus:campus.city})
     }
+
+    await db.exec(`ALTER TABLE formation_france ADD COLUMN nm text[], ADD COLUMN fl text[];
+      ALTER TABLE formation_info_requests ADD COLUMN school_name text, ADD COLUMN formation_title text;
+      ALTER TABLE companies ADD COLUMN approved_at timestamptz;
+      UPDATE companies SET approved_at=now() WHERE id=1;
+      INSERT INTO formation_france(id,etab_nom,nmc) VALUES(123,'School','Bachelor sans contact');`)
+    const formMigration = await readFile(new URL('../database/migration_formation_contact_forms.sql', import.meta.url), 'utf8')
+    await db.exec(formMigration)
+    await db.exec(formMigration)
+    const contact = async (source, form, email, recipient = null, account = student) => (await db.query(
+      `SELECT submit_formation_contact($1,$2,$3,'Alex','Exemple',$4,'Quelles matières en première année ?',$5) item`, [source, form, account, email, recipient]
+    )).rows[0].item
+    const noRecipient = await contact('formation_france', '123', 'private@example.com')
+    assert.equal(noRecipient.recipient, null, 'A public fiche requires no partner or school contact details')
+    await db.query("INSERT INTO school_catalog_links(company_id,source,formation_ref,validated_by) VALUES(1,'formation_france','123',$1)", [owner])
+    assert.equal((await dashboard(1, { leadKey: `request:${noRecipient.id}` })).total, 0, 'A later school link cannot forward a private request')
+    await db.exec(migration)
+    const afterReplay = await contact('formation_france', '123', 'still-private@example.com')
+    assert.equal((await dashboard(1, { leadKey: `request:${afterReplay.id}` })).total, 0, 'Replaying the older dashboard migration cannot restore name-based form sharing')
+    await assert.rejects(contact('formation_france', '123', 'invalid@example.com', 2), /FORMATION_RECIPIENT_CHANGED/)
+    await assert.rejects(contact('formation_france', '123', 'PRIVATE@example.com'), /FORMATION_CONTACT_DUPLICATE/)
+    const routed = await contact('ecoles_partenaires', partner, 'shared@example.com', 1)
+    assert.equal(routed.recipient, '1')
+    const scoped = (await dashboard(1, { leadKey: `request:${routed.id}` })).leads[0]
+    assert.equal(scoped.email, 'shared@example.com')
+    assert.equal(scoped.user_id, null, 'Do not join a contact lead to the student’s dossier')
+    assert.equal(scoped.detailedAllowed, false)
+    assert.equal(scoped.telephone, '')
+    assert.equal((await dashboard(2, { leadKey: `request:${routed.id}` })).total, 0)
+    const anonymous = await contact('formation_france', '123', 'guest-contact@example.com', 1, null)
+    assert.equal((await dashboard(1, { leadKey: `request:${anonymous.id}` })).total, 1)
+    await assert.rejects(contact('ecoles_partenaires', '88888888-8888-4888-8888-888888888888', 'archive@example.com'), /FORMATION_NOT_FOUND/)
+    await db.query('INSERT INTO school_sharing_blocks(user_id,company_id) VALUES($1,1)', [student])
+    assert.equal((await dashboard(1, { leadKey: `request:${routed.id}` })).total, 0)
+    await assert.rejects(contact('formation_france', '123', 'blocked@example.com', 1), /FORMATION_RECIPIENT_CHANGED/)
+    assert.ok((await db.query('SELECT sharing_withdrawn_at FROM formation_info_requests WHERE id=$1', [routed.id])).rows[0].sharing_withdrawn_at)
+    await db.exec('SET ROLE authenticated')
+    await assert.rejects(db.query('SELECT message FROM formation_info_requests'), /permission denied/)
+    await db.exec('RESET ROLE')
   } finally { await db.close() }
 })
 

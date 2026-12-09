@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ecolesAPI, orientationAPI, usersAPI } from '../lib/api'
 import { BEST_MATCH_MIN_SCORE, buildFormationRelevanceProfile } from '../lib/formationRelevance'
 import { buildExplorerProfile, filterExplorerCards, loadExplorerCatalog, mixExplorerCards, nationalExplorerCards, partnerExplorerCards, sortExplorerCards } from '../lib/formationExplorer'
-import { SCHOOL_SHARING_NOTICE } from '../lib/schoolSharing'
+import { getDepartmentCode, getStudyDepartmentCode } from '../lib/departments.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import { nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
 import './FormationsEcoles.css'
@@ -20,7 +20,7 @@ function requireList(value) {
 export default function FormationsEcoles() {
   const location = useLocation()
   const [resources, setResources] = useState({
-    context: EMPTY_RESOURCE, partners: EMPTY_RESOURCE, matched: EMPTY_RESOURCE, submissions: EMPTY_RESOURCE
+    context: EMPTY_RESOURCE, partners: EMPTY_RESOURCE, matched: EMPTY_RESOURCE
   })
   const [retry, setRetry] = useState(0)
   const [q, setQ] = useState('')
@@ -30,8 +30,6 @@ export default function FormationsEcoles() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [catalog, setCatalog] = useState({ key: '', rows: [], loading: true, ready: false, error: '', nextQueries: [] })
   const [catalogRequest, setCatalogRequest] = useState({ key: '', queries: null })
-  const [submitting, setSubmitting] = useState(new Set())
-  const [submissionError, setSubmissionError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -43,8 +41,7 @@ export default function FormationsEcoles() {
         return { analysis: analysis.data.results, profile: buildExplorerProfile(requireList(extra.data.entries), profile.data.profile || {}) }
       }, 'Impossible de charger ton bilan et tes préférences.'],
       ['partners', async () => requireList((await ecolesAPI.partenaires()).data.formations), 'Impossible de charger le catalogue des partenaires.'],
-      ['matched', async () => requireList((await ecolesAPI.matched()).data.matched), 'Impossible de calculer les correspondances des partenaires.'],
-      ['submissions', async () => requireList((await ecolesAPI.mySubmissions()).data.submissions), 'Impossible de vérifier tes demandes déjà envoyées.']
+      ['matched', async () => requireList((await ecolesAPI.matched()).data.matched), 'Impossible de calculer les correspondances des partenaires.']
     ]
     for (const [key, load, message] of requests) {
       setResources((prev) => ({ ...prev, [key]: { ...prev[key], loading: true, error: '' } }))
@@ -64,12 +61,12 @@ export default function FormationsEcoles() {
   }, [q])
 
   const context = resources.context.data
-  const profile = context?.profile
+  const savedProfile = context?.profile
+  const profile = useMemo(() => nationwide ? { ...savedProfile, study_location: 'both', study_department: '' } : savedProfile, [savedProfile, nationwide])
   const hasSignals = Boolean(context && buildFormationRelevanceProfile(context).groups.length)
-  const nearHome = profile?.study_location === 'near_home' && !nationwide
-  const department = nearHome
-    ? resolveNationalDepartment(profile.department)
-    : ''
+  const explicitDepartment = profile?.study_department || ''
+  const nearHome = profile?.study_location === 'near_home'
+  const department = resolveNationalDepartment(getStudyDepartmentCode(profile))
   const missingLocation = nearHome && !department
   const catalogKey = JSON.stringify([context, search, department, missingLocation, retry, location.key])
 
@@ -88,7 +85,7 @@ export default function FormationsEcoles() {
     const append = catalogRequest.key === catalogKey && catalogRequest.queries != null
     setCatalog((prev) => ({ ...prev, key: catalogKey, rows: append ? prev.rows : [], loading: true, ready: append && prev.ready, error: '', nextQueries: [] }))
     loadExplorerCatalog(orientationAPI.searchFormations, {
-      context: context ? { ...context, profile: nationwide ? { ...profile, study_location: 'both' } : profile } : {},
+      context: context ? { ...context, profile } : {},
       search, department, pageSize: PAGE_SIZE,
       queries: append ? catalogRequest.queries : undefined, signal: controller.signal, isCurrent: () => active
     }).then((result) => {
@@ -109,11 +106,12 @@ export default function FormationsEcoles() {
     return () => { active = false; controller.abort() }
   }, [context, resources.context.loading, search, department, missingLocation, catalogKey, catalogRequest])
 
-  const partners = useMemo(() => partnerExplorerCards(resources.partners.data || [], resources.matched.data || []), [resources.partners.data, resources.matched.data])
+  const partners = useMemo(() => partnerExplorerCards(
+    (resources.partners.data || []).filter((row) => !explicitDepartment || getDepartmentCode(row.department) === explicitDepartment),
+    resources.matched.data || []
+  ), [resources.partners.data, resources.matched.data, explicitDepartment])
   const nationals = useMemo(() => {
-    const cards = nationalExplorerCards(catalog.rows, {
-      ...context, profile: nationwide ? { ...profile, study_location: 'both' } : profile
-    })
+    const cards = nationalExplorerCards(catalog.rows, { ...context, profile })
     return search || !hasSignals ? cards : cards.filter((card) => card.score != null)
   }, [catalog.rows, context, profile, nationwide, search, hasSignals])
   const allCards = useMemo(() => sortExplorerCards([...nationals, ...partners]), [nationals, partners])
@@ -127,7 +125,6 @@ export default function FormationsEcoles() {
   const initialLoading = resources.context.loading || resources.partners.loading || resources.matched.loading
     || catalog.key !== catalogKey || !catalog.ready || search !== q.trim()
   const displayed = initialLoading ? [] : filtered.slice(0, Math.max(visibleCount, anchorIndex + 1))
-  const submitted = new Set((resources.submissions.data || []).map((entry) => String(entry.formation_id)))
   const relevantCount = allCards.filter((card) => card.score != null).length
   const bestKey = allCards[0]?.score >= BEST_MATCH_MIN_SCORE ? allCards[0].key : null
   const busy = initialLoading || catalog.loading
@@ -146,29 +143,6 @@ export default function FormationsEcoles() {
     document.getElementById(`formation-${anchorId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [anchorId, anchorIndex, initialLoading])
 
-  const submit = async (id) => {
-    const key = String(id)
-    if (submitting.has(key) || submitted.has(key) || resources.submissions.loading || resources.submissions.error) return
-    setSubmitting((prev) => new Set([...prev, key]))
-    setSubmissionError('')
-    trackSiteEvent('formation_info_requested', { formation_source: 'partner' })
-    try {
-      await ecolesAPI.submit(id)
-      trackSiteEvent('generate_lead', { formation_source: 'partner' })
-      setResources((prev) => ({ ...prev, submissions: { ...prev.submissions, data: [...(prev.submissions.data || []), { formation_id: id }] } }))
-    } catch (error) {
-      console.error('Partner information request failed', error)
-      if (error.response?.status === 409) {
-        setResources((prev) => ({ ...prev, submissions: { ...prev.submissions, data: [...(prev.submissions.data || []), { formation_id: id }] } }))
-      } else {
-        trackSiteEvent('formation_info_failed', { formation_source: 'partner', error_stage: 'request_info' })
-        setSubmissionError(error.response?.data?.message || 'Impossible d’envoyer ta demande. Réessaie dans un instant.')
-      }
-    } finally {
-      setSubmitting((prev) => { const next = new Set(prev); next.delete(key); return next })
-    }
-  }
-
   return <div className="formation-explorer">
     <header className="fe-intro">
       <h1>Les formations à explorer</h1>
@@ -183,17 +157,16 @@ export default function FormationsEcoles() {
     </header>
 
     {Object.entries(resources).filter(([, value]) => value.error).map(([key, value]) => <div className="fe-error" role="alert" key={key}>{value.error} <button onClick={() => setRetry((prev) => prev + 1)}>Réessayer</button></div>)}
-    {submissionError && <p className="fe-error" role="alert">{submissionError}</p>}
     {!resources.context.loading && !resources.context.error && !hasSignals && <div className="fe-notice">Fais ton test pour découvrir tes pourcentages de correspondance. Tu peux déjà explorer les formations et les écoles partenaires. <Link to="/orientation">Faire mon test</Link></div>}
 
     <section className="fe-filters" aria-label="Rechercher des formations et écoles">
       <label>Rechercher une formation ou une école<input type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Informatique, design, nom d’école…" /></label>
       <label>Ville<select aria-label="Ville" value={city} onChange={(event) => setCity(event.target.value)}><option value="">Toutes les villes</option>{cities.map((value) => <option key={value}>{value}</option>)}</select></label>
       <button className="fe-secondary" onClick={() => { setQ(''); setSearch(''); setCity(''); setNationwide(false); setVisibleCount(PAGE_SIZE) }}>Réinitialiser les filtres</button>
-      {profile?.study_location === 'near_home' && <label className="fe-location"><input type="checkbox" checked={nationwide} onChange={(event) => setNationwide(event.target.checked)} />Élargir la recherche nationale à toute la France</label>}
+      {(savedProfile?.study_department || savedProfile?.study_location === 'near_home') && <label className="fe-location"><input type="checkbox" checked={nationwide} onChange={(event) => { setNationwide(event.target.checked); setCity('') }} />{savedProfile.study_department ? 'Élargir la recherche à toute la France' : 'Élargir la recherche nationale à toute la France'}</label>}
     </section>
-    {nearHome && <p className="fe-explanation">{missingLocation ? 'Précise ta localisation dans ton profil ou élargis la recherche pour voir les formations nationales.' : `Formations nationales recherchées près de chez toi : ${department}. Toutes les écoles partenaires restent accessibles.`}</p>}
-    {nationwide && <p className="fe-explanation">Recherche nationale élargie : vérifie la localisation avant de poursuivre.</p>}
+    {explicitDepartment ? <p className="fe-explanation">Recherche dans le département choisi : {department}.</p> : nearHome && <p className="fe-explanation">{missingLocation ? 'Précise ta localisation dans ton profil ou élargis la recherche pour voir les formations nationales.' : `Formations nationales recherchées près de chez toi : ${department}. Toutes les écoles partenaires restent accessibles.`}</p>}
+    {nationwide && <p className="fe-explanation">Recherche élargie : vérifie la localisation avant de poursuivre.</p>}
 
     <div className="fe-summary" aria-live="polite">
       {!initialLoading && <p>{filtered.filter((card) => card.source === 'national').length} formations nationales · {filtered.filter((card) => card.source === 'partner').length} formations partenaires</p>}
@@ -202,15 +175,14 @@ export default function FormationsEcoles() {
     </div>
     {catalog.error && <div role="alert" className="fe-error">{catalog.error} <button onClick={() => setRetry((prev) => prev + 1)}>Réessayer les formations</button></div>}
     {!busy && !catalog.error && nationalSearchNotice(profile, catalog.rows) && <p className="fe-notice">{nationalSearchNotice(profile, catalog.rows)}</p>}
-    {!busy && !catalog.error && !catalog.nextQueries.length && !nationals.length && nearHome && !missingLocation && <p className="fe-notice">Aucune formation nationale trouvée près de chez toi. Coche « Élargir la recherche nationale à toute la France » pour explorer d’autres établissements.</p>}
+    {!busy && !catalog.error && !catalog.nextQueries.length && !nationals.length && department && <p className="fe-notice">Aucune formation nationale trouvée dans ce département. Tu peux élargir la recherche pour explorer d’autres établissements.</p>}
     {!busy && !catalog.error && !catalog.nextQueries.length && hasSignals && !relevantCount && !search && <p className="fe-notice">Aucune correspondance trouvée pour le moment. Explore les partenaires ci-dessous ou essaie une recherche plus large.</p>}
     {!busy && catalog.nextQueries.length > 0 && !nationals.length && <p className="fe-notice">La recherche nationale se fait par petits lots. Continue pour découvrir d’autres formations.</p>}
 
-    <p className="fe-sharing">{SCHOOL_SHARING_NOTICE} Explorer une fiche ne déclenche aucun partage.</p>
+    <p className="fe-sharing">Explorer une fiche ne déclenche aucun partage. Tu peux demander des informations sans partager ton bilan.</p>
     <div className="fe-grid" aria-label="Formations et écoles">
       {displayed.map((card) => {
         const partner = card.source === 'partner'
-        const sent = submitted.has(String(card.id))
         return <article key={card.key} id={partner ? `formation-${card.id}` : undefined} data-source={card.source} data-score={card.score ?? ''} className={`fe-card${partner ? ' fe-card-partner' : ''}${partner && card.raw.highlight_in_results !== false ? ' fe-card-highlight' : ''}${String(card.id) === anchorId ? ' fe-card-target' : ''}`}>
           <div className="fe-card-labels">
             <span className={partner ? 'fe-partner-label' : 'fe-source'}>{partner ? <><i className="ph ph-handshake" aria-hidden="true" /> Partenaire</> : 'Catalogue national'}</span>
@@ -224,7 +196,7 @@ export default function FormationsEcoles() {
           <div className="fe-card-actions">
             <Link className="fe-primary" to={card.href} onClick={() => trackSiteEvent('formation_selected', { formation_source: card.source })}>Explorer la formation <i className="ph ph-arrow-up-right" aria-hidden="true" /></Link>
             {card.externalHref && <a className="fe-site" href={withZeliaUtm(card.externalHref)} target="_blank" rel="noopener noreferrer" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: card.source, action: 'school_website' })}>Site de l’établissement</a>}
-            {partner && <button className="fe-secondary" disabled={sent || submitting.has(String(card.id)) || resources.submissions.loading || Boolean(resources.submissions.error)} onClick={() => submit(card.id)}>{sent ? 'Demande envoyée' : submitting.has(String(card.id)) ? 'Envoi en cours…' : 'Demander des informations'}</button>}
+            <Link className="fe-secondary" to={`${card.href}#demande-informations`}>Demander des informations</Link>
           </div>
         </article>
       })}

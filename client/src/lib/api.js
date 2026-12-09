@@ -85,7 +85,7 @@ export const authAPI = {
 
 export const orientationCallbackAPI = {
   get: (options) => apiClient.get('/orientation/callback', options),
-  book: (slotId) => apiClient.post('/orientation/callback', { slotId }),
+  book: (slotId, phone) => apiClient.post('/orientation/callback', { slotId, phone }),
   calendar: (id) => apiClient.get(`/orientation/callback/${id}/calendar.ics`, { responseType: 'blob' })
 }
 

@@ -1,5 +1,4 @@
 import React from 'react'
-import { PiShareNetwork } from 'react-icons/pi'
 import { readPersonalitySummary, splitPersonalityParagraphs } from '../lib/orientationPersonality.js'
 import './PersonaRevealCard.css'
 
@@ -7,9 +6,6 @@ export default function PersonaRevealCard({
   persona,
   avatarUrl,
   analysis,
-  onShare,
-  onShareLink,
-  sharing = false,
   headingId
 }) {
   const summary = readPersonalitySummary(analysis?.personalitySummary)
@@ -60,16 +56,6 @@ export default function PersonaRevealCard({
           <ul className="persona-profile-lines">
             {lines.map((line, index) => <li key={index}>{line}</li>)}
           </ul>
-        </div>
-      )}
-      {(onShare || onShareLink) && (
-        <div className="persona-actions">
-          {onShare && <button type="button" className="zelia-button zelia-button--secondary" onClick={onShare} disabled={sharing}>
-            <PiShareNetwork aria-hidden="true" /> Partager mon profil
-          </button>}
-          {onShareLink && <button type="button" className="bilan-text-action" onClick={onShareLink} disabled={sharing}>
-            Partager le test
-          </button>}
         </div>
       )}
     </div>

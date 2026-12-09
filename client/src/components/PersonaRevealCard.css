@@ -105,15 +105,6 @@
   line-height: 1.5;
 }
 .persona-profile-lines li::marker { color: var(--ui-success); }
-.bilan-text-action {
-  padding: 4px 10px;
-  border: 0;
-  background: transparent;
-  color: var(--ui-ink);
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .persona-portrait-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -134,7 +125,6 @@
 .persona-portrait-emoji { font-size: 34px; line-height: 1; }
 .persona-portrait-tile strong { font-size: 14px; line-height: 1.2; color: #000; }
 
-.persona-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .persona-icon-btn {
   width: 52px;
   height: 52px;

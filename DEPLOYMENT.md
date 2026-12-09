@@ -372,7 +372,11 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    Dans `/admin/rendez-vous`, publier des disponibilités réelles (heure de Paris) :
    l’absence de créneaux futurs ouverts rend la réservation indisponible pour les élèves.
    En préproduction, vérifier l’état vide puis publier un créneau et actualiser le bilan élève. Recetter l'option
-   « Non merci », la réservation, le conflit et l'import `.ics`. Sur une fiche
+   « Non merci », la réservation, le conflit et l'import `.ics`. Vérifier la
+   réservation sans partenaire avec un numéro dédié, sa non-transmission aux
+   écoles et la réutilisation du numéro si l’élève a déjà renseigné celui destiné
+   à ses partenaires. L’agenda utilise la migration rendez-vous existante, sans
+   migration supplémentaire. Sur une fiche
    canonique, tester une demande sans compte et une demande autorisée vers un
    partenaire de recette. Vérifier que les demandes « Zélia seule » ne remontent
    dans aucun portail et que le nouveau segment back-office reste privé.

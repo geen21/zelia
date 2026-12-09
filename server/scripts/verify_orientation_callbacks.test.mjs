@@ -83,7 +83,7 @@ test('only the booking owner can download an ICS with a reminder and no contact 
   assert.doesNotMatch(renderCallbackCalendar({ id: slot, starts_at: starts, phone: '0612345678' }), /0612345678/)
 })
 
-test('the agenda can reuse a partner phone without returning it to the browser', async (t) => {
+test('the advisor can use a private booking number or reuse the partner number without exposing it', async (t) => {
   const phone = '06 11 22 33 44'
   const slot = { id: '00000000-0000-4000-8000-000000000010', starts_at: '2099-06-10T08:30:00Z' }
   const saved = []
@@ -116,8 +116,20 @@ test('the agenda can reuse a partner phone without returning it to the browser',
   })
   const response = await request(first)
   assert.deepEqual(await response.json(), { slots: [slot], booking: null, canReusePhone: true })
-  assert.equal((await request(second, { slotId: slot.id })).status, 400)
-  assert.equal((await request(second, { slotId: slot.id, phone })).status, 400)
+  assert.deepEqual(await (await request(second)).json(), { slots: [slot], booking: null, canReusePhone: false })
+  const missing = await request(second, { slotId: slot.id })
+  assert.equal(missing.status, 400)
+  assert.equal((await missing.json()).code, 'CALLBACK_PHONE_REQUIRED')
+  for (const invalid of ['abc', '', null, 612345678]) {
+    assert.equal((await request(second, { slotId: slot.id, phone: invalid })).status, 400)
+  }
+  assert.deepEqual(saved, [], 'Invalid numbers do not reserve a slot.')
+  const privateNumber = await request(second, { slotId: slot.id, phone: ' 07 11  22 33 44 ' })
+  assert.equal(privateNumber.status, 201)
+  assert.deepEqual(await privateNumber.json(), { booking: slot })
   assert.equal((await request(first, { slotId: slot.id })).status, 201)
-  assert.deepEqual(saved, [{ p_user: first, p_slot: slot.id, p_phone: phone }])
+  assert.deepEqual(saved, [
+    { p_user: second, p_slot: slot.id, p_phone: '07 11 22 33 44' },
+    { p_user: first, p_slot: slot.id, p_phone: phone }
+  ], 'Only the booking RPC receives the number; no school selection or profile is written.')
 })

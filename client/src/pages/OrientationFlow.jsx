@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   PiArrowLeft,
   PiArrowClockwise,
   PiArrowRight,
   PiBriefcase,
+  PiCaretDoubleDown,
   PiCheckCircle,
   PiGraduationCap
 } from 'react-icons/pi'
@@ -13,7 +14,7 @@ import { AI_JOB_DECK_SIZE } from '../lib/orientationJobs.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import SEO from '../components/SEO.jsx'
 import OrientationLoading from '../components/OrientationLoading.jsx'
-import OrientationFormationResults, { FormationInterestButton, FormationInterestHint } from '../components/OrientationFormationResults.jsx'
+import OrientationFormationResults, { FormationInterestHint } from '../components/OrientationFormationResults.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import OrientationCallback from '../components/OrientationCallback.jsx'
 import OrientationPartnerContact from '../components/OrientationPartnerContact.jsx'
@@ -26,8 +27,7 @@ import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
 import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers, getPersonaBySlug } from '../lib/personas.js'
 import { getAnswerChoiceIndex, getAnswerChoices, isAgreementQuestion, isDilemmaQuestion } from '../lib/questionScale.js'
-import { generatePersonaShareCard } from '../lib/shareImage.js'
-import { trackOrientationEvent, trackSiteEvent } from '../lib/analytics.js'
+import { trackOrientationEvent } from '../lib/analytics.js'
 import { normalizeExtraInfoEntries } from '../lib/userContext.js'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import './OrientationFlow.css'
@@ -54,7 +54,6 @@ const MAX_FORMATION_QUERY_VARIANTS = 2
 const FINAL_FORMATION_SEARCH_PLAN_COUNT = 4
 const FINAL_FORMATION_PAGE_SIZE = 10
 const PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
-const ORIENTATION_SHARE_URL = 'https://zelia.io/orientation?utm_source=Appfinparcours&utm_medium=Appfinparcours&utm_campaign=SharedLink-Appfinparcours&utm_id=Tracker-Shared-Link'
 const ANALYSIS_ERROR_MESSAGES = new Map([
   ['ORIENTATION_PREFERENCES_UNAVAILABLE', 'Tes préférences n’ont pas pu être relues.'],
   ['ORIENTATION_ANALYSIS_INCOMPLETE', 'Ton bilan n’a pas pu être terminé.'],
@@ -1455,6 +1454,33 @@ function balanceCandidatesForIntent(primaryCandidates, fallbackCandidates, inten
   return (typed.length ? typed : primary).slice(0, maxCount)
 }
 
+function ResultsScrollHint({ active }) {
+  const hasScrolled = useRef(false)
+  const [showHint, setShowHint] = useState(false)
+
+  useEffect(() => {
+    if (!active || hasScrolled.current) return
+    if (window.scrollY > 48) {
+      hasScrolled.current = true
+      return
+    }
+    setShowHint(true)
+    const dismiss = () => {
+      if (window.scrollY <= 48) return
+      hasScrolled.current = true
+      setShowHint(false)
+      window.removeEventListener('scroll', dismiss)
+    }
+    window.addEventListener('scroll', dismiss, { passive: true })
+    return () => window.removeEventListener('scroll', dismiss)
+  }, [active])
+
+  if (!active || !showHint) return null
+  return <div className="results-scroll-hint">
+    <span>Fais défiler pour voir les formations <PiCaretDoubleDown aria-hidden="true" /></span>
+  </div>
+}
+
 function phaseIndex(phase) {
   return [
     'intro',
@@ -1472,8 +1498,6 @@ export default function OrientationFlow() {
   const completedMicroStep = useRef(null)
   const focusStepRef = useRef(false)
   const stageHeadingRef = useRef(null)
-  const exitButtonRef = useRef(null)
-  const focusExitRef = useRef(false)
   const focusAgendaRef = useRef(false)
   const agendaRef = useRef(null)
   const resultsReturnScroll = useRef(null)
@@ -1494,8 +1518,6 @@ export default function OrientationFlow() {
   const [savingSelection, setSavingSelection] = useState(false)
   const [selectionSaveError, setSelectionSaveError] = useState('')
   const [partnerContactOpen, setPartnerContactOpen] = useState(false)
-  const [openAgenda, setOpenAgenda] = useState(false)
-  const [agendaAvailable, setAgendaAvailable] = useState(false)
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
@@ -1504,7 +1526,6 @@ export default function OrientationFlow() {
   const [dragX, setDragX] = useState(0)
   const [avatarUrl, setAvatarUrl] = useState(() => localStorage.getItem('avatar_url') || buildLoreleiUrl({ seed: 'zelia' }))
   const [persona, setPersona] = useState(() => getPersonaBySlug(localStorage.getItem('orientation_persona') || ''))
-  const [sharingPersona, setSharingPersona] = useState(false)
   const [userDepartment, setUserDepartment] = useState(() => getStoredDepartment())
   const [analysisData, setAnalysisData] = useState(null)
   const [intent, setIntent] = useState('')
@@ -1568,11 +1589,12 @@ export default function OrientationFlow() {
     continueResultsRef.current?.focus({ preventScroll: true })
   }, [partnerContactOpen])
 
-  useEffect(() => {
-    if (!selectionConfirmed || !openAgenda || !focusAgendaRef.current) return
+  useLayoutEffect(() => {
+    if (!selectionConfirmed || !focusAgendaRef.current || !agendaRef.current) return
     focusAgendaRef.current = false
-    agendaRef.current?.focus()
-  }, [openAgenda, selectionConfirmed])
+    agendaRef.current?.focus({ preventScroll: true })
+    agendaRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [selectionConfirmed, confirmedSelectionKey])
 
   useEffect(() => {
     if (phase !== 'results' || !analysisData) return
@@ -1617,12 +1639,6 @@ export default function OrientationFlow() {
     focusStepRef.current = false
     stageHeadingRef.current?.focus({ preventScroll: true })
   }, [phase, questionIndex, infoIndex, error])
-
-  useEffect(() => {
-    if (!selectionConfirmed || !focusExitRef.current) return
-    focusExitRef.current = false
-    exitButtonRef.current?.focus({ preventScroll: true })
-  }, [selectionConfirmed])
 
   const hydrateProfileIdentity = useCallback((profile) => {
     const incomingIdentity = normalizeProfileIdentity(profile)
@@ -1848,8 +1864,6 @@ export default function OrientationFlow() {
       setLikedFormationIds(new Set())
       setConfirmedSelectionKey(null)
       setPartnerContactOpen(false)
-      setOpenAgenda(false)
-      setAgendaAvailable(false)
       setSelectionSaveError('')
       setDbFormationsResolved(false)
       setPartnerFormationsResolved(false)
@@ -2059,63 +2073,6 @@ export default function OrientationFlow() {
       setQuestionIndex(Math.max(0, questions.length - 1))
       setPhase('questions')
       window.scrollTo({ top: 0, behavior: 'auto' })
-    }
-  }
-
-  const sharePersonaProfile = async () => {
-    const sharePersona = persona || computePersonaFromAnswers(questions, answers).persona
-    if (!sharePersona || sharingPersona) return
-    setSharingPersona(true)
-    try {
-      const dataUrl = await generatePersonaShareCard({
-        persona: sharePersona,
-        avatarUrl,
-        firstName: profileIdentity.firstName
-      })
-      if (!dataUrl) return
-      const blob = await (await fetch(dataUrl)).blob()
-      const file = new File([blob], 'mon-portrait-zelia.png', { type: 'image/png' })
-      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Mon portrait Zélia' })
-        trackSiteEvent('share', { content_type: 'persona', method: 'native' })
-      } else {
-        const link = document.createElement('a')
-        link.href = dataUrl
-        link.download = 'mon-portrait-zelia.png'
-        link.click()
-        trackSiteEvent('share', { content_type: 'persona', method: 'download' })
-      }
-    } catch (shareError) {
-      if (shareError?.name !== 'AbortError') console.warn('Persona share failed', shareError)
-    } finally {
-      setSharingPersona(false)
-    }
-  }
-
-  const shareOrientationLink = async () => {
-    if (sharingPersona) return
-    setSharingPersona(true)
-    try {
-      const shareData = {
-        title: 'Découvre Zélia',
-        text: 'Découvre Zélia pour apprendre à mieux te connaître et y voir plus clair.',
-        url: ORIENTATION_SHARE_URL
-      }
-      if (typeof navigator.share === 'function') {
-        await navigator.share(shareData)
-        trackSiteEvent('share', { content_type: 'orientation', method: 'native' })
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(`${shareData.text}\n${ORIENTATION_SHARE_URL}`)
-        trackSiteEvent('share', { content_type: 'orientation', method: 'clipboard' })
-      } else {
-        window.prompt('Copie ce lien pour le partager :', ORIENTATION_SHARE_URL)
-      }
-    } catch (shareError) {
-      if (shareError?.name !== 'AbortError') {
-        console.warn('Orientation link share failed', shareError)
-      }
-    } finally {
-      setSharingPersona(false)
     }
   }
 
@@ -2431,15 +2388,8 @@ export default function OrientationFlow() {
     } catch (storageError) {
       console.warn('Orientation selection cache update failed', storageError)
     }
-    if (partnerPhone) {
-      resultsReturnScroll.current = null
-      focusAgendaRef.current = true
-      setOpenAgenda(true)
-    } else {
-      setOpenAgenda(false)
-      setAgendaAvailable(false)
-      focusExitRef.current = true
-    }
+    resultsReturnScroll.current = null
+    focusAgendaRef.current = true
     setPartnerContactOpen(false)
     setLikedFormationIds(ids)
     setConfirmedSelectionKey(selectionKey(ids))
@@ -2654,36 +2604,27 @@ export default function OrientationFlow() {
           <FormationInterestHint />
           {retainedFormations.length > 0 && (
             <section className="formation-retained" aria-labelledby="bilan-kept-formations-title">
-              <h3 id="bilan-kept-formations-title">Tes choix précédents</h3>
-              <ul>
-                {retainedFormations.map((candidate) => {
-                  const title = getCandidateFormationTitle(candidate)
-                  const school = getCandidateSchoolTitle(candidate)
-                  return (
-                    <li key={candidate.id}>
-                      <div><strong>{title}</strong><p>{school}{candidate.raw?.city || candidate.raw?.commune ? ` · ${candidate.raw.city || candidate.raw.commune}` : ''}</p></div>
-                      <FormationInterestButton
-                        id={candidate.id}
-                        name={[title, school, candidate.raw?.city || candidate.raw?.commune].filter(Boolean).join(', ')}
-                        liked={likedFormationIds.has(candidate.id)}
-                        disabled={savingSelection || refreshingFormations}
-                        onToggleLike={toggleFormationLike}
-                      />
-                    </li>
-                  )
-                })}
-              </ul>
+              <h3 className="bilan-subheading" id="bilan-kept-formations-title">Tes choix précédents</h3>
+              <OrientationFormationResults
+                retained={retainedFormations}
+                likedIds={likedFormationIds}
+                onToggleLike={toggleFormationLike}
+                disabled={savingSelection || refreshingFormations}
+                getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
+              />
             </section>
           )}
           {seenFormationKeys.current.size > 0 && <h3 className="bilan-subheading" ref={newFormationsHeadingRef} tabIndex={-1}>Autres formations à explorer</h3>}
-          <OrientationFormationResults
-            formations={dbFormations}
-            partners={partnerFormations}
-            likedIds={likedFormationIds}
-            onToggleLike={toggleFormationLike}
-            disabled={savingSelection || refreshingFormations}
-            getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
-          />
+          <div className="formation-current-offers">
+            <OrientationFormationResults
+              formations={dbFormations}
+              partners={partnerFormations}
+              likedIds={likedFormationIds}
+              onToggleLike={toggleFormationLike}
+              disabled={savingSelection || refreshingFormations}
+              getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
+            />
+          </div>
         </>
       )}
 
@@ -2742,7 +2683,6 @@ export default function OrientationFlow() {
         <div className="orientation-results-content" hidden={partnerContactOpen}>
           <header className="results-overview">
             <h1 ref={stageHeadingRef} tabIndex={-1}>Ton bilan Zélia</h1>
-            <p>Retrouve ton profil et les pistes que tu peux explorer.</p>
             <nav className="results-jump-links" aria-label="Dans ton bilan">
               <a href="#bilan-portrait">Profil</a>
               <a href="#bilan-formations">Formations</a>
@@ -2756,9 +2696,6 @@ export default function OrientationFlow() {
               persona={revealPersona}
               avatarUrl={avatarUrl}
               analysis={analysisBlock}
-              onShare={sharePersonaProfile}
-              onShareLink={shareOrientationLink}
-              sharing={sharingPersona}
               headingId="bilan-portrait-title"
             />
           </section>
@@ -2812,11 +2749,12 @@ export default function OrientationFlow() {
             )}
           </section>
 
-          {confirmedSelectionKey !== null && <OrientationCallback key={confirmedSelectionKey} id="bilan-rendez-vous"
-            sectionRef={agendaRef} showAgenda={openAgenda} onAvailability={setAgendaAvailable} />}
+          {selectionConfirmed && <OrientationCallback key={confirmedSelectionKey} id="bilan-rendez-vous"
+            sectionRef={agendaRef} />}
         </div>
 
         <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={partnerContactOpen}>
+          <ResultsScrollHint active={!partnerContactOpen && !selectionConfirmed} />
           <div className="orientation-results-actions-inner">
             <div className="orientation-results-actions-copy">
               <p className="orientation-selection-status" role="status">
@@ -2830,16 +2768,15 @@ export default function OrientationFlow() {
               </p>
               {!selectionConfirmed && selectedFormationCount > 0 && (
                 <p className="orientation-sharing-notice" id="orientation-sharing-notice">
-                  {selectedPartnerFormations.length > 0 ? 'Prochaine étape : ton numéro.' : 'En continuant, tu demandes des infos.'} {SCHOOL_SHARING_NOTICE}
+                  {selectedPartnerFormations.length > 0 ? 'Prochaine étape : ton numéro.' : 'Prochaine étape : rendez-vous facultatif avec Zélia.'} {SCHOOL_SHARING_NOTICE}
                 </p>
               )}
-              {selectionConfirmed && agendaAvailable && <a className="orientation-appointment-link" href="#bilan-rendez-vous">Rendez-vous avec Zélia</a>}
+              {selectionConfirmed && <a className="orientation-appointment-link" href="#bilan-rendez-vous">Rendez-vous avec Zélia</a>}
               {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
             </div>
             <div className="orientation-results-buttons">
               {selectionConfirmed ? (
                 <button
-                  ref={exitButtonRef}
                   type="button"
                   className="zelia-button zelia-button--lime"
                   onClick={() => {

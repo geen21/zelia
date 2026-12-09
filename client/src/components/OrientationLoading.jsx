@@ -10,7 +10,6 @@ const waitingTips = [
 
 export default function OrientationLoading({ label, illustrated = false }) {
   const [tipIndex, setTipIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
@@ -22,13 +21,13 @@ export default function OrientationLoading({ label, illustrated = false }) {
   }, [illustrated])
 
   useEffect(() => {
-    if (!illustrated || paused || reducedMotion) return
-    const interval = window.setInterval(() => setTipIndex((index) => (index + 1) % waitingTips.length), 4500)
-    return () => window.clearInterval(interval)
-  }, [illustrated, paused, reducedMotion])
+    if (!illustrated || reducedMotion) return
+    const timers = waitingTips.slice(1).map((_, index) => window.setTimeout(() => setTipIndex(index + 1), (index + 1) * 2200))
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [illustrated, reducedMotion])
 
   return (
-    <div className={`orientation-loading${illustrated ? ' orientation-loading--illustrated' : ''}${paused ? ' is-paused' : ''}`}>
+    <div className={`orientation-loading${illustrated ? ' orientation-loading--illustrated' : ''}`}>
       {illustrated && (
         <div className="loading-scene" aria-hidden="true">
           <span className="loading-sticker loading-sticker--compass"><PiCompass /></span>
@@ -40,14 +39,7 @@ export default function OrientationLoading({ label, illustrated = false }) {
       <div className="loading-track" role="progressbar" aria-label={label}>
         <span />
       </div>
-      {illustrated && (
-        <>
-          <p key={tipIndex} className="loading-message">{waitingTips[tipIndex]}</p>
-          {!reducedMotion && <button type="button" className="loading-motion-toggle" onClick={() => setPaused((value) => !value)}>
-            {paused ? 'Reprendre l’animation' : 'Mettre l’animation en pause'}
-          </button>}
-        </>
-      )}
+      {illustrated && <p key={tipIndex} className="loading-message">{waitingTips[tipIndex]}</p>}
     </div>
   )
 }

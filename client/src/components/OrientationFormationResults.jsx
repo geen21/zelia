@@ -12,22 +12,31 @@ export function FormationInterestHint() {
       if (!entry.isIntersecting) return
       setSeen(true)
       observer.disconnect()
-    }, { threshold: 0.6 })
+    }, { threshold: 0.75 })
     observer.observe(hintRef.current)
     return () => observer.disconnect()
   }, [])
   return (
-    <div className="formation-like-hint" ref={hintRef}>
-      <span className={`formation-like-demo${seen ? ' is-playing' : ''}`} aria-hidden="true">
-        <PiHeart className="formation-demo-heart" />
+    <div className={`formation-like-hint${seen ? ' is-playing' : ''}`} ref={hintRef}>
+      <div className="formation-tutorial-copy">
+        <p><strong>Une formation te plaît ?</strong></p>
+        <p>« Ça m’intéresse » l’ajoute à ta sélection. Appuie sur « Validé » pour la retirer.</p>
+      </div>
+      <span className="formation-like-demo" aria-hidden="true">
+        <span className="formation-demo-pill formation-demo-pill--interest"><InterestMark /> Ça m’intéresse</span>
+        <span className="formation-demo-pill formation-demo-pill--validated"><InterestMark liked /> Validé</span>
+        <span className="formation-demo-ripple" />
         <PiHandPointingFill className="formation-demo-hand" />
       </span>
-      <p>Appuie sur « Ça m’intéresse » pour valider une piste. Un deuxième appui retire ton choix.</p>
     </div>
   )
 }
 
-export function FormationInterestButton({ id, name, liked, disabled, onToggleLike }) {
+function InterestMark({ liked }) {
+  return <span className="formation-like-mark" aria-hidden="true">{liked ? <PiCheckCircleFill /> : <PiHeart />}</span>
+}
+
+function FormationInterestButton({ id, name, liked, disabled, onToggleLike }) {
   const label = liked ? 'Validé' : 'Ça m’intéresse'
   return (
     <button
@@ -38,15 +47,25 @@ export function FormationInterestButton({ id, name, liked, disabled, onToggleLik
       disabled={disabled}
       onClick={() => onToggleLike(id)}
     >
-      <span className="formation-like-mark" aria-hidden="true">{liked ? <PiCheckCircleFill /> : <PiHeart />}</span>
+      <InterestMark liked={liked} />
       {label}
     </button>
   )
 }
 
-export default function OrientationFormationResults({ formations, partners, likedIds, onToggleLike, disabled, getTitle = (formation) => formation.title || getFormationTitle(formation.raw) }) {
-  const results = mixFormationResults(formations, partners)
-  const bestResultKey = getBestFormationResultKey(results)
+export default function OrientationFormationResults({ formations, partners, retained, likedIds, onToggleLike, disabled, getTitle = (formation) => formation.title || getFormationTitle(formation.raw) }) {
+  const results = retained
+    ? retained.map((candidate) => {
+      const partner = candidate.sourceTable === 'ecoles_partenaires'
+      return {
+        key: candidate.id,
+        source: partner ? 'partner' : 'national',
+        formation: partner ? candidate.raw : candidate,
+        school: partner ? candidate.raw.school_name : undefined
+      }
+    })
+    : mixFormationResults(formations, partners)
+  const bestResultKey = retained ? null : getBestFormationResultKey(results)
   return <div className="formation-lead-grid">
     {results.map(({ key, source, formation, school, offers }) => {
       const partner = source === 'partner'
@@ -72,7 +91,7 @@ export default function OrientationFormationResults({ formations, partners, like
         {key === bestResultKey && <span className="formation-lead-best-match">Là où tu peux exceller</span>}
         {partner && school && <p className="formation-lead-subtitle"><strong>{school}</strong></p>}
         {renderOffer(formation)}
-        {partner && offers.length > 1 && <details className="formation-lead-other-offers">
+        {partner && offers?.length > 1 && <details className="formation-lead-other-offers">
           <summary>{offers.length - 1} autre{offers.length > 2 ? 's' : ''} offre{offers.length > 2 ? 's' : ''} de cette école</summary>
           {offers.slice(1).map((offer) => <div className="formation-lead-offer" key={offer.id}>{renderOffer(offer)}</div>)}
         </details>}

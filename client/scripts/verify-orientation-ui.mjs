@@ -326,7 +326,7 @@ async function verifyAnalysisWait() {
       width: reducedMotion === 'reduce' ? 320 : 390, height: reducedMotion === 'reduce' ? 568 : 844
     }, { authenticated: true, reducedMotion })
     try {
-      if (reducedMotion === 'no-preference') state.analysisFailure = {
+        if (reducedMotion === 'no-preference') state.analysisFailure = {
         code: 'ORIENTATION_ANALYSIS_TIMEOUT', error: 'Technical details must not appear in the student interface.'
       }
       await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded' })
@@ -342,20 +342,17 @@ async function verifyAnalysisWait() {
       await expect(mascot).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
       await expect.poll(() => mascot.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await expect(loading.getByRole('button')).toHaveCount(0)
       if (reducedMotion === 'reduce') {
         await expect(bar.locator('span')).toHaveCSS('animation-name', 'none')
         await expect(mascot).toHaveCSS('animation-name', 'none')
-        await expect(loading.getByRole('button')).toHaveCount(0)
       } else {
         await expect(mascot).toHaveCSS('animation-name', 'loadingMascotFloat')
+        await expect(mascot).toHaveCSS('animation-iteration-count', '2')
         await expect(bar.locator('span')).toHaveCSS('animation-name', 'loadingSweep')
         await expect(message).toHaveText('Pas besoin d’avoir tout décidé. Ton bilan te donne des pistes à essayer.')
-        await expect(message).toHaveText('Un même métier peut s’explorer par plusieurs chemins.', { timeout: 6500 })
-        await loading.getByRole('button', { name: 'Mettre l’animation en pause' }).click()
-        await expect(mascot).toHaveCSS('animation-play-state', 'paused')
-        await expect(bar.locator('span')).toHaveCSS('animation-play-state', 'paused')
-        await loading.getByRole('button', { name: 'Reprendre l’animation' }).click()
-        await expect(mascot).toHaveCSS('animation-play-state', 'running')
+        await expect(message).toHaveText('Un même métier peut s’explorer par plusieurs chemins.')
+        await expect(message).toHaveText('Tu pourras garder les formations qui t’intéressent, sans t’engager.')
         await page.screenshot({ path: join(output, 'loading-mobile.png'), animations: 'disabled' })
       }
       releaseAnalysis()
@@ -862,10 +859,11 @@ async function verifyQuestionnaire() {
 }
 
 try {
-  const resultName = process.argv.find((arg) => arg.startsWith('--result='))?.slice('--result='.length)
-  if (!resultName) await verifyQuestionnaire()
+  const resultNames = process.argv.filter((arg) => arg.startsWith('--result=')).map((arg) => arg.slice('--result='.length))
+  if (!resultNames.length) await verifyQuestionnaire()
   const scenarios = [
     { name: 'desktop', viewport: { width: 1440, height: 900 }, populated: true },
+    { name: 'wide', viewport: { width: 1920, height: 1080 }, populated: true },
     { name: 'mobile', viewport: { width: 390, height: 844 }, populated: true, selectionFailure: true },
     { name: 'small-mobile', viewport: { width: 320, height: 568 }, populated: true, reducedMotion: 'reduce' },
     { name: 'slow-partners', viewport: { width: 390, height: 844 }, populated: true, slowPartners: true },
@@ -875,7 +873,7 @@ try {
     { name: 'partner-retry', viewport: { width: 390, height: 844 }, populated: true, partnerFailure: true },
     { name: 'catalog-failure', viewport: { width: 390, height: 844 }, populated: false, catalogFailure: true },
     { name: 'recommendations-retry', viewport: { width: 390, height: 844 }, populated: true, snapshotFailure: true },
-    { name: 'no-partner-match', viewport: { width: 390, height: 844 }, populated: true, noPartners: true },
+    { name: 'no-partner-match', viewport: { width: 390, height: 844 }, populated: true, noPartners: true, advisorSlots: true },
     { name: 'unselected-partners', viewport: { width: 390, height: 844 }, populated: true, selectPartners: false },
     { name: 'fresh-formations', viewport: { width: 390, height: 844 }, populated: true, refresh: true },
     { name: 'partners-only', viewport: { width: 390, height: 844 }, populated: false, partnersOnly: true },
@@ -901,8 +899,8 @@ try {
     },
     { name: 'jobs-empty', viewport: { width: 390, height: 844 }, populated: false, jobRecommendations: [] },
     { name: 'jobs-empty-with-formations', viewport: { width: 390, height: 844 }, populated: false, partnersOnly: true, jobRecommendations: [] }
-  ].filter((scenario) => !resultName || scenario.name === resultName)
-  assert.ok(scenarios.length, `Unknown orientation result scenario: ${resultName}`)
+  ].filter((scenario) => !resultNames.length || resultNames.includes(scenario.name))
+  assert.ok(resultNames.every((name) => scenarios.some((scenario) => scenario.name === name)), `Unknown orientation result scenario: ${resultNames.join(', ')}`)
   for (const scenario of scenarios) {
     const jobFixtures = scenario.jobRecommendations || jobs.map((title) => ({ title, skills: ['Rigueur'] }))
     const expectedJobCards = scenario.expectedJobCards || jobFixtures
@@ -924,6 +922,8 @@ try {
     const errors = []
     const savedSelections = []
     const savedRecommendations = []
+    const advisorBookings = []
+    const advisorSlot = { id: 'b5efc9cc-ae7f-4e7d-9d9b-8eec00000001', starts_at: '2099-06-10T08:30:00Z' }
     let analysisRequests = 0
     let resultsReads = 0
     let selectionRequests = 0
@@ -983,7 +983,18 @@ try {
       }
       else if (path === '/users/me') data = { user }
       else if (path === '/users/profile') data = { profile: user }
-      else if (path === '/orientation/callback') data = { booking: null, slots: [], canReusePhone: Boolean(savedPartnerPhone) }
+      else if (path === '/orientation/callback') {
+        if (request.method() === 'POST') {
+          assert.ok(scenario.advisorSlots)
+          advisorBookings.push(request.postDataJSON())
+          return route.fulfill({ status: 201, json: { booking: advisorSlot } })
+        }
+        data = {
+          booking: advisorBookings.length ? advisorSlot : null,
+          slots: scenario.advisorSlots ? [advisorSlot] : [],
+          canReusePhone: Boolean(savedPartnerPhone)
+        }
+      }
       else if (path === '/users/orientation-selection') {
         selectionRequests += 1
         if (scenario.selectionFailure && selectionRequests === 1) {
@@ -1059,16 +1070,42 @@ try {
       const personality = page.locator('#bilan-analyse')
       const jobsSection = page.locator('#bilan-metiers')
       const formationsSection = page.locator('#bilan-formations')
+      const body = page.locator('.orientation-results-content')
       const barLocator = page.locator('.orientation-results-actions')
+      const advisor = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+      const scrollHint = page.locator('.results-scroll-hint')
       const continueCta = barLocator.getByRole('button', { name: 'Continuer', exact: true })
       const appCta = page.getByRole('button', { name: "Découvrir l'app", exact: true })
       await expect(board).toBeVisible()
       await expect(portrait).toBeVisible()
+      await expect(portrait.getByRole('button', { name: /Partager mon profil|Partager le test/ })).toHaveCount(0)
+      await expect(page.getByText('Retrouve ton profil et les pistes que tu peux explorer.', { exact: true })).toHaveCount(0)
+      await expect(advisor).toHaveCount(0)
       await expect(jobsSection).toBeVisible()
       await expect(formationsSection.getByRole('progressbar')).toBeVisible()
       await expect(continueCta).toBeInViewport({ ratio: 1 })
       await expect(continueCta).toBeDisabled()
       await expect(appCta).toHaveCount(0)
+      if (scenario.viewport.width >= 1024) {
+        await expect(scrollHint).toBeHidden()
+        const bounds = await body.evaluate((content) => ({
+          width: content.getBoundingClientRect().width,
+          left: content.getBoundingClientRect().left,
+          clientWidth: document.documentElement.clientWidth,
+          topbarLeft: document.querySelector('.orientation-topbar').getBoundingClientRect().left,
+          footerWidth: document.querySelector('.orientation-results-actions-inner').getBoundingClientRect().width
+        }))
+        assert.ok(Math.abs(bounds.width - bounds.clientWidth * .9) <= 1, 'The desktop results must use 90% of the screen.')
+        assert.ok(Math.abs(bounds.left - bounds.clientWidth * .05) <= 1, 'The desktop results must be centered.')
+        assert.ok(Math.abs(bounds.width - bounds.footerWidth) <= 1, 'Footer action alignment.')
+        assert.ok(Math.abs(bounds.left - bounds.topbarLeft) <= 1, 'Topbar alignment.')
+      } else if (scenario.name === 'mobile' || scenario.name === 'small-mobile') {
+        await expect(scrollHint).toBeInViewport()
+        await expect(scrollHint.locator('svg')).toHaveCSS('animation-name', scenario.reducedMotion ? 'none' : 'resultsScrollNudge')
+        if (scenario.name === 'mobile') await page.screenshot({ path: join(output, 'bilan-scroll-mobile.png'), animations: 'disabled' })
+        await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }))
+        await expect(scrollHint).toHaveCount(0)
+      }
       if (scenario.name === 'desktop' || scenario.slowPartners) {
         await board.getByRole('link', { name: 'Profil' }).click()
         await expect(page).toHaveURL(`${base}/orientation#bilan-portrait`)
@@ -1159,10 +1196,31 @@ try {
       if (hasPartners) assert.equal(cardSources.indexOf('partner'), scenario.populated ? 3 : 0, 'The first partner comes after the first three national results.')
       const likeButtons = formationsSection.locator('.formation-like')
       await expect(likeButtons).toHaveCount(nationalCount + partnerCount)
+      if (scenario.viewport.width >= 1440) {
+        const row = await formationsSection.locator('.formation-lead-card').evaluateAll((cards) => cards.slice(0, 4).map((card) => card.getBoundingClientRect().top))
+        assert.equal(new Set(row).size, 1, 'A wide screen must show four usable formation cards per row.')
+      }
       if (scenario.name === 'mobile') {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
         await page.screenshot({ path: join(output, 'bilan-overview-mobile.png') })
         await personality.screenshot({ path: join(output, 'bilan-analysis-mobile.png') })
+      }
+      if (scenario.name === 'mobile' || scenario.name === 'small-mobile') {
+        const tutorial = formationsSection.locator('.formation-like-hint')
+        await tutorial.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await expect(tutorial).toHaveClass(/is-playing/)
+        await expect(tutorial.getByRole('button')).toHaveCount(0)
+        const hand = tutorial.locator('.formation-demo-hand')
+        const validation = tutorial.locator('.formation-demo-pill--validated')
+        if (scenario.reducedMotion) {
+          await expect(hand).toHaveCSS('animation-name', 'none')
+          await expect(validation).toBeHidden()
+        } else {
+          await expect(hand).toHaveCSS('animation-name', 'formationDemoTap')
+          await expect(validation).toBeVisible()
+          await expect(validation).toHaveText('Validé')
+          await expect(validation).toBeHidden()
+        }
       }
       await expect(formationsSection.locator('.formation-like[aria-pressed="true"]')).toHaveCount(0)
       const recommendationCount = nationalCount + partnerCount
@@ -1178,7 +1236,8 @@ try {
         assert.equal(bestScore, Math.max(...allScores.map((score) => Number(score.replace('%', '')))))
         await expect(bestCard).toHaveAttribute('data-source', scenario.name === 'national-best' || !hasPartners ? 'national' : 'partner')
       }
-      const nationalLikes = page.locator('.formation-lead-card[data-source="national"] .formation-like')
+      const currentNational = formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="national"]')
+      const nationalLikes = currentNational.locator('.formation-like')
       if (scenario.populated) {
         await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
         await nationalLikes.last().click()
@@ -1186,12 +1245,6 @@ try {
         await expect(nationalLikes.last()).toHaveText('Validé')
         if (scenario.name === 'small-mobile') {
           await expect(nationalLikes.last().locator('svg')).toHaveCSS('animation-name', 'none')
-          await formationsSection.locator('.formation-like-hint').scrollIntoViewIfNeeded()
-          await expect(formationsSection.locator('.formation-like-demo')).toHaveClass(/is-playing/)
-          await expect(formationsSection.locator('.formation-demo-hand')).toHaveCSS('animation-name', 'none')
-        } else if (scenario.name === 'mobile') {
-          await formationsSection.locator('.formation-like-hint').scrollIntoViewIfNeeded()
-          await expect(formationsSection.locator('.formation-demo-hand')).toHaveCSS('animation-name', 'formationDemoTap')
         }
       }
       if (selectPartners) {
@@ -1218,9 +1271,8 @@ try {
       if (scenario.populated || hasPartners) {
         await page.locator('.formation-lead-card').filter({ has: bestBadge }).screenshot({ path: join(output, `${scenario.name}-best-match.png`) })
       }
-      const beforeConfirmation = await formationsSection.evaluate((section) => {
+      await formationsSection.evaluate((section) => {
         window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' })
-        return window.scrollY
       })
       const contact = page.getByRole('region', { name: 'On fait le lien avec les écoles' })
       const prepareSelection = async () => {
@@ -1253,14 +1305,27 @@ try {
       }
       await expect(barLocator.getByText('Choix enregistré')).toBeVisible()
       await expect(appCta).toBeInViewport({ ratio: 1 })
-      if (selectPartners) {
-        await expect(page.locator('#bilan-rendez-vous')).toBeFocused()
-        await expect(contact).toHaveCount(0)
-      } else {
-        await expect(appCta).toBeFocused()
-        await expect(page.locator('input[type=tel]')).toHaveCount(0)
-        await expect(page.getByRole('link', { name: 'Rendez-vous avec Zélia' })).toHaveCount(0)
-        assert.ok(Math.abs(await page.evaluate(() => window.scrollY) - beforeConfirmation) <= 1, 'Without partners, confirmation must not move the results page.')
+      await expect(advisor).toBeFocused()
+      await expect(advisor.getByRole('heading')).toBeInViewport()
+      await expect(contact).toHaveCount(0)
+      await expect(barLocator.getByRole('link', { name: 'Rendez-vous avec Zélia' })).toHaveAttribute('href', '#bilan-rendez-vous')
+      await expect(advisor.locator('input[type=tel]')).toHaveCount(0)
+      if (scenario.advisorSlots) {
+        await advisor.getByLabel('Jour', { exact: true }).selectOption({ index: 1 })
+        await advisor.getByLabel('Heure de Paris', { exact: true }).selectOption(advisorSlot.id)
+        const advisorPhone = advisor.getByLabel('Ton numéro pour l’appel avec Zélia')
+        await expect(advisorPhone).toBeVisible()
+        await expect(advisor.getByText('Il ne sera pas transmis aux écoles.', { exact: false })).toBeVisible()
+        await advisorPhone.fill('abc')
+        await advisor.getByRole('button', { name: 'Confirmer le rendez-vous' }).click()
+        await expect(advisor.getByRole('alert')).toContainText('numéro de téléphone valide')
+        assert.deepEqual(advisorBookings, [])
+        await advisorPhone.fill(' 07 11 22 33 44 ')
+        await advisor.getByRole('button', { name: 'Confirmer le rendez-vous' }).click()
+        await expect(advisor.getByRole('status')).toContainText('Un conseiller Zélia t’appellera')
+        assert.deepEqual(advisorBookings, [{ slotId: advisorSlot.id, phone: '07 11 22 33 44' }])
+        assert.equal(selectionRequests, 1)
+        assert.equal(savedPartnerPhone, undefined, 'An advisor-only number must not be submitted to schools.')
       }
       await expect(portrait).toBeVisible()
       await expect(jobsSection).toBeVisible()
@@ -1297,11 +1362,13 @@ try {
         }
         const gridWidth = await page.locator('.metier-reveal-list').evaluate((list) => list.clientWidth)
         const gridGap = scenario.viewport.width <= 520 ? 8 : 12
-        if (gridWidth >= 430 + gridGap && layout.length > 1) {
-          for (let index = 0; index + 1 < layout.length; index += 2) {
+        const columns = scenario.viewport.width >= 1024 ? 3 : scenario.viewport.width > 640 ? 2 : 1
+        if (columns > 1 && layout.length > 1) {
+          for (let index = 0; index + 1 < layout.length - (layout.length % columns === 1 ? 1 : 0); index++) {
+            if (index % columns === columns - 1) continue
             assert.ok(Math.abs(layout[index].y - layout[index + 1].y) <= 1 && Math.abs(layout[index].height - layout[index + 1].height) <= 1, 'Job cards must align in each row.')
           }
-          if (layout.length % 2) assert.ok(layout.at(-1).width > layout[0].width, 'An unpaired job must fill the last row.')
+          if (layout.length % columns === 1) assert.ok(Math.abs(layout.at(-1).width - gridWidth) <= gridGap, 'An unpaired job must fill the last row.')
         } else {
           assert.ok(layout.every((card) => Math.abs(card.x - layout[0].x) <= 1 && Math.abs(card.width - layout[0].width) <= 1), 'Mobile job cards must form one aligned column.')
         }
@@ -1360,21 +1427,29 @@ try {
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount - 1)
       }
       if (scenario.refresh) {
-        const originalNational = await page.locator('.formation-lead-card[data-source="national"] .formation-lead-head strong').allTextContents()
+        const originalNational = await currentNational.locator('.formation-lead-head strong').allTextContents()
         refreshCatalog = 'error'
         await refreshCta.click()
         await expect(formationsSection.getByRole('alert')).toContainText('Impossible de chercher de nouvelles formations')
-        assert.deepEqual(await page.locator('.formation-lead-card[data-source="national"] .formation-lead-head strong').allTextContents(), originalNational)
+        assert.deepEqual(await currentNational.locator('.formation-lead-head strong').allTextContents(), originalNational)
         refreshCatalog = 'more'
         await refreshCta.click()
         await expect(formationsSection.getByText('Voici de nouvelles pistes.')).toBeVisible()
-        const newNational = page.locator('.formation-lead-card[data-source="national"] .formation-lead-head strong')
+        const newNational = currentNational.locator('.formation-lead-head strong')
         await expect(newNational).toHaveText(['BTS Maintenance 9', 'BTS Maintenance 10'])
-        await expect(partnerCards).toHaveCount(1)
+        await expect(formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="partner"]')).toHaveCount(1)
         const retained = formationsSection.getByRole('region', { name: 'Tes choix précédents' })
         await expect(formationsSection.getByRole('heading', { name: 'Autres formations à explorer' })).toBeFocused()
+        await expect(retained.locator('.formation-lead-card')).toHaveCount(draftCount)
+        await expect(retained.locator('.formation-lead-card[data-source="partner"]')).toHaveCount(partnerCount)
         await expect(retained.locator('[aria-pressed="true"]')).toHaveCount(draftCount)
         await expect(retained.getByText(originalNational.at(-1), { exact: true })).toBeVisible()
+        const savedLike = retained.getByRole('button', { name: originalNational.at(-1) })
+        await savedLike.click()
+        await expect(savedLike).toHaveAttribute('aria-pressed', 'false')
+        await expect(savedLike).toHaveText('Ça m’intéresse')
+        await savedLike.click()
+        await expect(savedLike).toHaveAttribute('aria-pressed', 'true')
         assert.equal(analysisRequests, 1, 'Renewing catalogue offers must not regenerate the personality analysis.')
         assert.equal(selectionRequests, 1, 'Renewing suggestions must not submit school requests.')
         await nationalLikes.first().click()

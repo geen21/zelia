@@ -18,6 +18,7 @@
 .zelia-ui .orientation-personality.bilan-card {
   gap: clamp(18px, 3vw, 26px);
 }
+.orientation-personality-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 3vw, 26px); }
 .orientation-personality :is(.orientation-personality-section, .orientation-personality-strengths) {
   min-width: 0;
   max-width: 68ch;

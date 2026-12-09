@@ -19,31 +19,16 @@ const GENDER_OPTIONS = ['Femme', 'Homme', 'Non-binaire', 'Autre', 'Préfère ne 
 const ORIENTATION_PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
 const ORIENTATION_PROFILE_IDENTITY_COMPLETE_KEY = 'orientation_profile_identity_complete'
 
-function normalizePhoneNumber(value) {
-  return String(value ?? '')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function isValidPhoneNumber(value) {
-  const normalized = normalizePhoneNumber(value)
-  if (!normalized) return false
-  const digits = normalized.replace(/\D/g, '')
-  return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
-}
-
 function getStoredOrientationIdentity() {
   try {
     const stored = JSON.parse(localStorage.getItem(ORIENTATION_PROFILE_IDENTITY_KEY) || '{}')
     return {
       firstName: String(stored.firstName || stored.first_name || '').trim(),
       lastName: String(stored.lastName || stored.last_name || '').trim(),
-      gender: String(stored.gender || '').trim(),
-      phoneNumber: normalizePhoneNumber(stored.phoneNumber || stored.phone_number || '')
+      gender: String(stored.gender || '').trim()
     }
   } catch {
-    return { firstName: '', lastName: '', gender: '', phoneNumber: '' }
+    return { firstName: '', lastName: '', gender: '' }
   }
 }
 
@@ -91,8 +76,7 @@ export default function Register() {
     return {
       firstName: String(identity.firstName || '').trim(),
       lastName: String(identity.lastName || '').trim(),
-      gender: String(identity.gender || '').trim(),
-      phoneNumber: normalizePhoneNumber(identity.phoneNumber)
+      gender: String(identity.gender || '').trim()
     }
   }
 
@@ -100,10 +84,6 @@ export default function Register() {
     const completeIdentity = normalizedIdentity()
     if (!completeIdentity.firstName || !completeIdentity.lastName || !completeIdentity.gender) {
       setError('Indique ton prénom, ton nom et ton genre pour continuer.')
-      return null
-    }
-    if (!isValidPhoneNumber(completeIdentity.phoneNumber)) {
-      setError('Indique un numéro de téléphone valide pour continuer.')
       return null
     }
     if (!selectedDepartment.code) {
@@ -144,7 +124,6 @@ export default function Register() {
         first_name: completeIdentity.firstName,
         last_name: completeIdentity.lastName,
         gender: completeIdentity.gender,
-        phone_number: completeIdentity.phoneNumber,
         department: selectedDepartment.code,
         department_name: selectedDepartment.name,
         newsletter_opt_in: newsletterOptIn,
@@ -178,7 +157,6 @@ export default function Register() {
           first_name: completeIdentity.firstName,
           last_name: completeIdentity.lastName,
           gender: completeIdentity.gender,
-          phone_number: completeIdentity.phoneNumber || null,
           contact_preference: acceptDataTransfer,
           department: selectedDepartment.code,
           institution_data: {
@@ -278,19 +256,6 @@ export default function Register() {
                   <option key={code} value={code}>{code} - {name}</option>
                 ))}
               </select>
-            </label>
-            <label>
-              <span>Téléphone</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                value={identity.phoneNumber}
-                onChange={(event) => setIdentity((current) => ({ ...current, phoneNumber: event.target.value }))}
-                placeholder="06 12 34 56 78"
-                autoComplete="tel"
-                maxLength={30}
-                required
-              />
             </label>
             <label>
               <span>Email</span>

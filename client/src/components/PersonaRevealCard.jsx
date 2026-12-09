@@ -1,79 +1,75 @@
 import React from 'react'
-import { PiArrowRight } from 'react-icons/pi'
+import { PiShareNetwork } from 'react-icons/pi'
+import { readPersonalitySummary, splitPersonalityParagraphs } from '../lib/orientationPersonality.js'
 import './PersonaRevealCard.css'
 
 export default function PersonaRevealCard({
   persona,
   avatarUrl,
-  extraTraits = [],
+  analysis,
   onShare,
+  onShareLink,
   sharing = false,
-  onDownload,
-  onContinue,
-  continueLabel = 'On continue !',
-  headingTag: Heading = 'h1',
   headingId
 }) {
-  if (!persona) return null
-  const traits = [...(persona.traits || []), ...extraTraits].slice(0, 4)
-  const domaines = (persona.domaines || []).slice(0, 3)
-  const posterStyle = persona.avatar?.bg ? { '--persona-poster-bg': persona.avatar.bg } : undefined
+  const summary = readPersonalitySummary(analysis?.personalitySummary)
+  const name = persona?.name || analysis?.personalityType
+  const traits = persona?.traits || []
+  const domains = persona?.domaines || []
+  const avatar = avatarUrl || analysis?.avatarUrlBase
+  const lines = summary.length === 3 ? summary : [
+    !persona ? splitPersonalityParagraphs(analysis?.personalityAnalysis)[0] : null,
+    splitPersonalityParagraphs(analysis?.skillsAssessment)[0],
+    Array.isArray(analysis?.jobRecommendations) && analysis.jobRecommendations.length ? 'Tu peux retrouver tes pistes dans la partie métiers.' : null
+  ].filter(Boolean)
+  if (!persona && !name && !lines.length) return null
 
   return (
-    <div className="persona-card persona-card-poster" style={posterStyle}>
-      <span className="persona-kicker">Ton profil Zélia</span>
-      {avatarUrl && <img className="persona-avatar persona-avatar-poster" src={avatarUrl} alt={`Avatar ${persona.name}`} />}
-      <Heading className="persona-name" id={headingId}>{persona.name}</Heading>
-      <p className="persona-tagline">{persona.tagline}</p>
-
-      {traits.length > 0 && (
-        <div className="persona-section">
-          <p className="persona-section-title">Compétences clés</p>
-          <div className="persona-traits">
-            {traits.map((trait, index) => (
-              <span key={trait} className={`persona-trait tone-${index % 3}`}>{trait}</span>
-            ))}
+    <div className="zelia-card bilan-card persona-profile-summary">
+      <h2 className="bilan-section-title" id={headingId}>Ton profil Zélia</h2>
+      {persona ? (
+        <div className="persona-card-poster" style={persona.avatar?.bg ? { '--persona-poster-bg': persona.avatar.bg } : undefined}>
+          <div className="persona-profile-top">
+            {avatar && <img className="persona-profile-avatar" src={avatar} alt="" width="80" height="80" />}
+            <div>
+              <h3 className="persona-profile-name">{name}</h3>
+              {persona.tagline && <p className="persona-tagline">{persona.tagline}</p>}
+            </div>
           </div>
+          {traits.length > 0 && (
+            <div className="persona-poster-section">
+              <h4>Tes points forts</h4>
+              <ul className="persona-traits">
+                {traits.map((trait, index) => <li key={trait} className={`persona-trait tone-${index % 3}`}>{trait}</li>)}
+              </ul>
+            </div>
+          )}
+          {domains.length > 0 && (
+            <div className="persona-poster-section">
+              <h4>À explorer</h4>
+              <ul className="persona-domain-list">
+                {domains.map((domain) => <li key={domain}>{domain}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      ) : name && <p className="persona-profile-name">{name}</p>}
+      {lines.length > 0 && (
+        <div className="persona-profile-overview">
+          {persona && <h3>En bref</h3>}
+          <ul className="persona-profile-lines">
+            {lines.map((line, index) => <li key={index}>{line}</li>)}
+          </ul>
         </div>
       )}
-
-      {domaines.length > 0 && (
-        <div className="persona-section">
-          <p className="persona-section-title">Où tu peux exceller</p>
-          <div className="persona-domain-list">
-            {domaines.map((domaine) => (
-              <span key={domaine} className="persona-domain-chip">
-                <i className="ph ph-check-circle" aria-hidden="true" />
-                {domaine}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {(onShare || onContinue) && (
+      {(onShare || onShareLink) && (
         <div className="persona-actions">
-          {onShare && (
-            <button type="button" className="persona-icon-btn" onClick={onShare} disabled={sharing} aria-label="Partager sur Instagram" title="Partager">
-              <i className="ph ph-instagram-logo" aria-hidden="true" />
-            </button>
-          )}
-          {onShare && (
-            <button type="button" className="persona-icon-btn" onClick={onShare} disabled={sharing} aria-label="Partager sur TikTok" title="Partager">
-              <i className="ph ph-tiktok-logo" aria-hidden="true" />
-            </button>
-          )}
-          {(onDownload || onShare) && (
-            <button type="button" className="persona-icon-btn" onClick={onDownload || onShare} disabled={sharing} aria-label="Télécharger mon profil" title="Télécharger">
-              <i className="ph ph-download-simple" aria-hidden="true" />
-            </button>
-          )}
-          {onContinue && (
-            <button type="button" className="persona-continue" onClick={onContinue}>
-              {sharing ? 'Préparation...' : continueLabel}
-              <PiArrowRight size={20} aria-hidden="true" focusable="false" />
-            </button>
-          )}
+          {onShare && <button type="button" className="zelia-button zelia-button--secondary" onClick={onShare} disabled={sharing}>
+            <PiShareNetwork aria-hidden="true" /> Partager mon profil
+          </button>}
+          {onShareLink && <button type="button" className="bilan-text-action" onClick={onShareLink} disabled={sharing}>
+            Partager le test
+          </button>}
         </div>
       )}
     </div>

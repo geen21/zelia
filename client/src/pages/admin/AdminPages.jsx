@@ -41,7 +41,7 @@ export function PageTitle({ title, children }) {
   return <div className="bo-page-heading"><h1>{title}</h1><div className="bo-actions">{children}</div></div>
 }
 
-export function DataTable({ title, resource, columns, params = {}, filters, actions, onView, tableClassName = '', initialSearch = '' }) {
+export function DataTable({ title, resource, columns, params = {}, filters, actions, onView, tableClassName = '', initialSearch = '', emptyText = 'Aucun résultat' }) {
   const [search, setSearch] = useState(initialSearch)
   const [offset, setOffset] = useState(0)
   const deferredSearch = useDeferredValue(search)
@@ -54,7 +54,7 @@ export function DataTable({ title, resource, columns, params = {}, filters, acti
     {data.error && <p className="bo-error" role="alert">{data.error}</p>}
     <div className="bo-table-wrap" aria-busy={data.loading}><table className={`bo-table ${tableClassName}`}><thead><tr>{columns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}{onView && <th scope="col"><span className="bo-sr-only">Fiche</span></th>}</tr></thead><tbody>
       {data.items.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column.key}>{column.render ? column.render(row) : row[column.key] ?? '—'}</td>)}{onView && <td><button className="bo-icon" title="Ouvrir la fiche" aria-label={`Ouvrir la fiche ${row.email || row.name || row.title || row.formation_name || row.id}`} onClick={() => onView(row, data.reload)}><PiEye /></button></td>}</tr>)}
-      {!data.items.length && <tr><td className="bo-empty" colSpan={columns.length + Number(Boolean(onView))}>{data.loading ? 'Chargement…' : data.error ? 'Données indisponibles' : 'Aucun résultat'}</td></tr>}
+      {!data.items.length && <tr><td className="bo-empty" colSpan={columns.length + Number(Boolean(onView))}>{data.loading ? 'Chargement…' : data.error ? 'Données indisponibles' : emptyText}</td></tr>}
     </tbody></table></div>
     <footer className="bo-pagination"><span>{data.total.toLocaleString('fr-FR')} résultat{data.total !== 1 ? 's' : ''}{data.total > 0 && ` · ${offset + 1}–${Math.min(offset + 50,data.total)}`}</span><div className="bo-actions"><button className="bo-icon" title="Page précédente" aria-label="Page précédente" disabled={!offset || data.loading} onClick={() => setOffset(Math.max(0,offset-50))}><PiCaretLeft /></button><button className="bo-icon" title="Page suivante" aria-label="Page suivante" disabled={offset + 50 >= data.total || data.loading} onClick={() => setOffset(offset+50)}><PiCaretRight /></button></div></footer>
   </>
@@ -119,11 +119,12 @@ export function AdminOrientationCallbacks() {
   const [selected, setSelected] = useState(null)
   const [creating, setCreating] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [status, setStatus] = useState('booked')
+  const [status, setStatus] = useState('open')
   return <>
     <DataTable key={revision} title="Rendez-vous conseillers" resource={resource} params={{ status }}
+      emptyText={status === 'open' ? 'Aucun créneau à venir. Publiez vos disponibilités pour permettre aux élèves de réserver.' : undefined}
       actions={<button type="button" className="bo-button bo-primary" onClick={() => setCreating(true)}><PiPlus aria-hidden="true" /> Publier un créneau</button>}
-      filters={<label>Statut<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Tous</option>{Object.entries(callbackStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+      filters={<label>Statut<select aria-label="Statut" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Tous</option>{Object.entries(callbackStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
       columns={[
         { key: 'starts_at', label: 'Date et heure (Paris)', render: (row) => callbackDate.format(new Date(row.starts_at)) },
         { key: 'status', label: 'Statut', render: (row) => <Badge active={row.status === 'booked'}>{callbackStatus(row)}</Badge> },
@@ -233,7 +234,9 @@ export function AdminUsers() {
   const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['gender','Genre'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
   return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => row.account_type === 'school' ? '—' : <Badge active={Boolean(row.is_active_student)}>{row.is_active_student ? 'Actif' : 'Non actif'}</Badge> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
     {selected && <RecordPanel key={selected.row.id} title={nameLabel(selected.row)} path={`/users/${selected.row.id}`} onClose={() => setSelected(null)}>{(data,refresh) => <>
-      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : data.user.is_active_student ? 'Actif (≥ 1 formation validée)' : 'Non actif'}</dd><dt>Consentement de recontact</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd></dl>
+      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : data.user.is_active_student ? 'Actif (≥ 1 formation validée)' : 'Non actif'}</dd><dt>Autorisation générale de partage</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd>
+        {data.partnerRecontactPhone && <><dt>Rappel par les écoles partenaires</dt><dd><Badge active>Souhaite être recontacté</Badge><small className="bo-cell-detail">{data.partnerRecontactPhone}</small></dd></>}
+      </dl>
       <div className="bo-actions"><Link className="bo-button" to={`/admin/resultats?user_id=${data.user.id}`}>Formations sélectionnées</Link><ConfirmAction label={data.user.is_suspended ? 'Réactiver le compte' : 'Suspendre le compte'} danger={!data.user.is_suspended} disabled={data.protectedAdmin} description={data.protectedAdmin ? 'Compte administrateur protégé.' : data.user.email} action={(reason) => adminApi.post(`/users/${data.user.id}/${data.user.is_suspended ? 'reactivate' : 'suspend'}`,{ reason })} onDone={() => { selected.reload(); refresh() }} /></div>
       {data.user.sync_pending && <p className="bo-error">Synchronisation Auth en attente. Le compte reste bloqué.</p>}
       <OrientationReview responses={data.orientationResponses} analysis={data.orientationAnalysis} />

@@ -48,6 +48,10 @@ try {
           await context.route('**/*', (route) => {
             const url = new URL(route.request().url())
             if (url.origin === origin) {
+              // Nginx serves home.html for the root route in production.
+              if (url.pathname === '/' && route.request().isNavigationRequest()) {
+                return route.continue({ url: new URL('/home.html', base).href })
+              }
               if (url.pathname === '/api/formations/29958') return route.fulfill({ json: { formation } })
               if (url.pathname === '/api/formations') return route.fulfill({ json: { formations: [], total: 0 } })
               if (url.pathname.startsWith('/api/')) {
@@ -118,7 +122,7 @@ try {
             assert.equal(requests.filter((url) => url.startsWith('https://www.googletagmanager.com/gtm.js')).length, 1, 'Load GTM once')
             assert.equal(metrics.overflow, false, `Horizontal overflow on ${path}`)
             assert.notEqual(metrics.role, 'status', 'Measure page content, not the loading fallback')
-            if (path === '/blog/') assert.equal(metrics.prerenderPreserved, true, 'Hydration must preserve the prerendered heading')
+            if (path === '/' || path === '/blog/') assert.equal(metrics.prerenderPreserved, true, `Hydration must preserve the prerendered heading on ${path}`)
             assert.ok(metrics.cls <= 0.1, `CLS ${metrics.cls} exceeds 0.1 on ${path}`)
             assert.ok(jsGzip < 180 * 1024, `Initial JS ${jsGzip} exceeds 180 KiB on ${path}`)
           }

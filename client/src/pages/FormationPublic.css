@@ -3,14 +3,14 @@
    Class prefix: fp- (Formation Public)
    ============================================================ */
 
-.fp-page{ background:#fffbf7; min-height:100vh; color:#1f2937; }
+.fp-page{ background:var(--ui-cream); min-height:100vh; color:var(--ui-ink); }
 .fp-page .container{ max-width:1160px; margin:0 auto; padding:0 24px; }
 
 /* ---------- Shared hero ---------- */
 .fp-hero{
   position:relative;
   padding:104px 0 64px;
-  background:#fffbf7;
+  background:var(--ui-cream);
   border-bottom:1px solid #e5e7eb;
   color:#000;
 }
@@ -89,7 +89,7 @@
 
 /* ---------- Aside ---------- */
 .fp-aside{ display:flex; flex-direction:column; gap:20px; position:sticky; top:24px; }
-.fp-cta-card{ background:#c1ff72; border:1px solid rgba(0,0,0,.08); }
+.fp-cta-card{ background:var(--ui-lime); border:1px solid var(--ui-line); }
 .fp-cta-card h3{ font-size:18px; font-weight:700; margin:0 0 8px; color:#000; }
 .fp-cta-card p{ font-size:14px; color:rgba(0,0,0,.65); margin:0 0 16px; }
 .fp-cta-card .fp-btn{ width:100%; justify-content:center; }
@@ -134,7 +134,7 @@
    Directory / listing page
    ============================================================ */
 .fp-directory-hero{ padding:100px 0 40px; }
-.fp-directory-hero h1{ font-family:"GulfDisplay","Bricolage Grotesque",system-ui,sans-serif; font-size:clamp(32px,5vw,56px); font-weight:600; margin-bottom:16px; max-width:100%; color:#000; }
+.fp-directory-hero h1{ font-family:var(--ui-font); font-size:var(--ui-title); font-weight:800; margin-bottom:16px; max-width:100%; color:var(--ui-ink); }
 .fp-directory-hero p{ font-size:17px; color:#374151; max-width:640px; line-height:1.7; margin-bottom:32px; }
 
 .fp-search-bar{ display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:12px; background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:14px; box-shadow:0 10px 24px rgba(15,23,42,0.04); }

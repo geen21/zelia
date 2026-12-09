@@ -106,7 +106,7 @@ export default function Layout() {
   return (
     <>
     <style>{appShellStyles}</style>
-    <div className="zelia-app-shell h-screen min-h-screen bg-[#fffbf7] text-text-primary overflow-hidden">
+    <div className="zelia-app-shell h-screen min-h-screen overflow-hidden">
       <header className="zelia-app-topbar shrink-0 border-b border-line bg-white">
         <div className="zelia-topbar-inner">
           <Link to="/app" className="zelia-topbar-logo" title="Accueil Zélia" aria-label="Accueil Zélia">
@@ -209,7 +209,7 @@ const appShellStyles = `
   white-space: nowrap;
   transition: background-color .15s ease, color .15s ease;
 }
-.zelia-topnav-link:hover { background: #fffbf7; color: #000; }
+.zelia-topnav-link:hover { background: var(--ui-lilac); color: var(--ui-ink); }
 .zelia-topnav-link.is-active { background: #000; color: #fff; }
 .zelia-topnav-link span { display: none; }
 

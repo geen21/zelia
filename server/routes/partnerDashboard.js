@@ -128,7 +128,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
       const resolvedPhone = normalizePhoneNumber(lead.telephone || profile?.phone_number || await authMetadataPhoneNumber(db, lead.user_id))
       if (resolvedPhone) {
         lead = { ...lead, telephone: resolvedPhone }
-        if (profile && !profile.phone_number) profile.phone_number = resolvedPhone
+        if (profile) profile.phone_number = resolvedPhone
       }
       const seen = new Set()
       detail = { profile, answers, extraInfo: extraInfo.filter((entry) => !seen.has(entry.question_id) && seen.add(entry.question_id)), analysis }

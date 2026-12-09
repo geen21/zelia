@@ -1,8 +1,48 @@
-import React from 'react'
-import { PiHeart, PiHeartFill } from 'react-icons/pi'
+import React, { useEffect, useRef, useState } from 'react'
+import { PiCheckCircleFill, PiHandPointingFill, PiHeart } from 'react-icons/pi'
 import { getDiplomaFamily, getFormationTitle } from '../lib/formationDisplay.js'
 import { getBestFormationResultKey, mixFormationResults } from '../lib/orientationFormationResults.js'
 import { getNationalAcademicGrade } from '../lib/nationalFormationMatching.js'
+
+export function FormationInterestHint() {
+  const hintRef = useRef(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setSeen(true)
+      observer.disconnect()
+    }, { threshold: 0.6 })
+    observer.observe(hintRef.current)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="formation-like-hint" ref={hintRef}>
+      <span className={`formation-like-demo${seen ? ' is-playing' : ''}`} aria-hidden="true">
+        <PiHeart className="formation-demo-heart" />
+        <PiHandPointingFill className="formation-demo-hand" />
+      </span>
+      <p>Appuie sur « Ça m’intéresse » pour valider une piste. Un deuxième appui retire ton choix.</p>
+    </div>
+  )
+}
+
+export function FormationInterestButton({ id, name, liked, disabled, onToggleLike }) {
+  const label = liked ? 'Validé' : 'Ça m’intéresse'
+  return (
+    <button
+      type="button"
+      className={`zelia-button zelia-button--secondary formation-like${liked ? ' is-liked' : ''}`}
+      aria-label={`${label} : ${name}${liked ? ' (cliquer pour retirer)' : ''}`}
+      aria-pressed={liked}
+      disabled={disabled}
+      onClick={() => onToggleLike(id)}
+    >
+      <span className="formation-like-mark" aria-hidden="true">{liked ? <PiCheckCircleFill /> : <PiHeart />}</span>
+      {label}
+    </button>
+  )
+}
 
 export default function OrientationFormationResults({ formations, partners, likedIds, onToggleLike, disabled, getTitle = (formation) => formation.title || getFormationTitle(formation.raw) }) {
   const results = mixFormationResults(formations, partners)
@@ -24,17 +64,7 @@ export default function OrientationFormationResults({ formations, partners, like
           <div className="formation-lead-head"><strong>{title}</strong>{score != null && <span className="formation-lead-score">{score}%</span>}</div>
           {!partner && raw.etab_nom && <p className="formation-lead-subtitle">{raw.etab_nom}</p>}
           <div className="formation-lead-meta">{level && <span className="formation-lead-chip">{level}</span>}{city && <span className="formation-lead-chip"><i className="ph ph-map-pin" aria-hidden="true" />{city}</span>}</div>
-          <button
-            type="button"
-            className={`zelia-button zelia-button--secondary formation-like${liked ? ' is-liked' : ''}`}
-            aria-label={`Coup de cœur : ${name}`}
-            aria-pressed={liked}
-            disabled={disabled}
-            onClick={() => onToggleLike(id)}
-          >
-            <span className="formation-like-mark" aria-hidden="true">{liked ? <PiHeartFill /> : <PiHeart />}</span>
-            Coup de cœur
-          </button>
+          <FormationInterestButton id={id} name={name} liked={liked} disabled={disabled} onToggleLike={onToggleLike} />
         </>
       }
       return <div key={key} className={`formation-lead-card${partner && formation.highlight_in_results !== false ? ' formation-lead-card-partner' : ''}`} data-source={source}>

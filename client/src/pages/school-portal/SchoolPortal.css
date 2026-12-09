@@ -120,6 +120,9 @@
 .sp-shell .sp-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 4px 9px; border-radius: 6px; background: #f0f2ec; color: #596350; line-height: 1.4; }
 .sp-shell .sp-badge-natural, .sp-shell .sp-badge-status-converti { background: #eef8e5; color: #427032; }
 .sp-shell .sp-badge-sponsored { background: #fceafd; color: #8a458f; }
+.sp-shell .sp-badge-recontact { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 4px; white-space: normal; color: #345520; background: #edf9de; }
+.sp-shell .sp-badge-recontact svg { flex: none; }
+.sp-shell .sp-leads-table tbody tr.sp-lead-recontact > td:first-child { box-shadow: inset 3px 0 #638b46; padding-inline-start: 12px; }
 .sp-shell .sp-badge-mixed { background: #efedff; color: #685798; }
 .sp-shell .sp-badge-status-a_contacter { background: #fff5d9; color: #846719; }
 .sp-shell .sp-badge-status-contacte { background: #eaf2ff; color: #40678e; }

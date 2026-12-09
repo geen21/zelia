@@ -233,6 +233,8 @@ try {
           await expect(page.locator(selector)).toBeVisible()
           if (path === '/app/results') await expect(page.locator('.results-spinner')).toHaveCount(0)
           if (path === '/app/discuter') {
+            await expect(page.locator('.dz-header img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
+            await expect(page.locator('.dz-message.assistant img').first()).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
             const input = page.locator('.dz-input input')
             await input.fill('Comment préparer mon orientation ?')
             await input.press('Enter')

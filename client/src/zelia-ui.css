@@ -1,11 +1,20 @@
 .zelia-ui {
   --ui-font: "Bricolage Grotesque", system-ui, sans-serif;
-  --ui-ink: #15151b;
-  --ui-muted: #505663;
-  --ui-line: #25252c;
-  --ui-cream: #fffbf7;
-  --ui-lime: #c1ff72;
-  --ui-pink: #f68fff;
+  --ui-font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-ink: #141414;
+  --ui-muted: #6b6660;
+  --ui-line: var(--ui-ink);
+  --ui-rule: #e6e1d8;
+  --ui-cream: #fbf8f3;
+  --ui-soft: #f1ede6;
+  --ui-violet: #7c3aed;
+  --ui-lilac: #e9dcff;
+  --ui-lime: #d6fb8c;
+  --ui-lime-soft: color-mix(in srgb, var(--ui-lime) 28%, var(--ui-surface));
+  --ui-lime-hover: #c6ee79;
+  --ui-pink: #f7c6ee;
+  --ui-pink-hover: #f5b4e8;
+  --ui-dark-hover: #29262d;
   --ui-surface: #fff;
   --ui-control-line: #777580;
   --ui-focus: #6d28d9;
@@ -23,14 +32,14 @@
   min-height: 100vh;
   background: var(--ui-cream);
   color: var(--ui-ink);
-  font-family: var(--ui-font);
+  font-family: var(--ui-font-body);
   line-height: 1.6;
 }
 
 .zelia-ui *, .zelia-ui *::before, .zelia-ui *::after { box-sizing: border-box; }
 .zelia-ui .zelia-ui__public-content { min-height: 100vh; min-height: 100svh; }
-.zelia-ui :is(h1, h2, h3, h4, h5, h6, button, input, select, textarea) { font-family: var(--ui-font); }
-.zelia-ui :is(h1, h2, h3, h4, h5, h6) { text-transform: none; overflow-wrap: anywhere; }
+.zelia-ui :is(h1, h2, h3, h4, h5, h6) { font-family: var(--ui-font); text-transform: none; overflow-wrap: anywhere; }
+.zelia-ui :is(button, input, select, textarea) { font-family: var(--ui-font-body); }
 .zelia-ui :is(button, summary) { min-height: 44px; }
 .zelia-ui :is(button, input, select, textarea):disabled { opacity: .6; cursor: not-allowed; }
 .zelia-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--ui-focus) !important; outline-offset: 5px; }
@@ -38,7 +47,9 @@
 .zelia-ui :is(.zelia-home, .parents-landing, .school-landing, .equipe-page, .blog-page, .blog-article, .fp-page, .metiers-page, .login-page, .orientation-flow, .zelia-app-shell) {
   color: var(--ui-ink);
   background-color: var(--ui-cream);
-  font-family: var(--ui-font);
+  font-family: var(--ui-font-body);
+  --landing-accent: var(--ui-lime);
+  --landing-accent-2: var(--ui-pink);
 }
 .zelia-ui :is(.zelia-home-container, .public-header__nav, .fp-page .container, .blog-page .container, .blog-article > header > .container, .blog-article__body > .container) {
   width: min(calc(100% - var(--ui-gutter) * 2), var(--ui-wide));
@@ -87,10 +98,12 @@
 .zelia-ui .outils-tile.is-completed { border-color: var(--ui-success); }
 .zelia-ui .zelia-card { padding: clamp(20px, 3vw, 28px); background: var(--ui-surface); min-width: 0; }
 .zelia-ui .zelia-card--flush { padding: 0; }
+.zelia-ui .zelia-card.bilan-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: clamp(18px, 4vw, 36px); }
+.zelia-ui .bilan-section-title { margin: 0; color: var(--ui-ink); font-size: clamp(23px, 3.4vw, 32px); font-weight: 750; line-height: 1.16; letter-spacing: -.02em; }
 .zelia-ui :is(.dz-messages, .dz-expert-panel, .persona-card) { border: 2px solid var(--ui-line); border-radius: var(--ui-radius); }
 
 .zelia-ui :is(
-  .zelia-button, .zelia-home-button, .zelia-home-text-link, .public-header__cta,
+  .zelia-button, .public-header__cta,
   .primary-action, .secondary-action, .login-submit, .login-google, .fp-btn,
   .fp-search-bar button, .fp-load-more button, .metier-button, .zp-button,
   .tool-primary, .tool-secondary, .lettre-generate, .lettre-action-btn,
@@ -110,7 +123,7 @@
   background: var(--ui-button-bg, var(--ui-ink));
   color: var(--ui-button-text, #fff);
   box-shadow: var(--ui-button-shadow);
-  font-family: var(--ui-font);
+  font-family: var(--ui-font-body);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.4;
@@ -120,7 +133,7 @@
   transition: background .18s ease, transform .18s ease;
 }
 .zelia-ui :is(
-  .zelia-button, .zelia-home-button, .zelia-home-text-link, .public-header__cta,
+  .zelia-button, .public-header__cta,
   .primary-action, .secondary-action, .login-submit, .login-google, .fp-btn,
   .fp-search-bar button, .fp-load-more button, .metier-button, .zp-button,
   .tool-primary, .tool-secondary, .lettre-generate, .lettre-action-btn,
@@ -129,23 +142,22 @@
   .niv5-submit-btn, .n17-generate-btn, .n17-add-btn
 ):hover:not(:disabled) {
   transform: translate(-2px, -2px);
-  background: var(--ui-button-hover, #2b3547);
+  background: var(--ui-button-hover, var(--ui-dark-hover));
   color: var(--ui-button-text, #fff);
 }
 .zelia-ui :is(
-  .zelia-button--lime, .zelia-home-button--primary, .login-submit, .metier-button,
+  .zelia-button--lime, .login-submit, .metier-button,
   .tool-primary, .lettre-generate, .zp-button--lime, .persona-continue, .n17-generate-btn
-) { --ui-button-bg: var(--ui-lime); --ui-button-text: var(--ui-ink); --ui-button-hover: #afea61; }
+) { --ui-button-bg: var(--ui-lime); --ui-button-text: var(--ui-ink); --ui-button-hover: var(--ui-lime-hover); }
 .zelia-ui :is(
-  .zelia-button--secondary, .zelia-home-text-link, .secondary-action, .login-google,
+  .zelia-button--secondary, .secondary-action, .login-google,
   .fp-btn--ghost, .tool-secondary, .lettre-action-btn, .formation-lead-check,
   .zp-button, .ss-school-action, .n17-add-btn, .fp-load-more button
 ) { --ui-button-bg: #fff; --ui-button-text: var(--ui-ink); --ui-button-hover: var(--ui-cream); }
-.zelia-ui :is(.zelia-home-button--share, .zelia-home-text-link) { --ui-button-bg: var(--ui-cream); --ui-button-text: var(--ui-ink); --ui-button-hover: #fff; }
-.zelia-ui .zp-button--lime { --ui-button-bg: var(--ui-lime); --ui-button-hover: #afea61; }
-.zelia-ui .zp-button--ink { --ui-button-bg: var(--ui-ink); --ui-button-text: #fff; --ui-button-hover: #2b3547; }
-.zelia-ui .zp-button--pink { --ui-button-bg: var(--ui-pink); --ui-button-hover: #ed7af7; }
-.zelia-ui .formation-lead-check.is-checked { --ui-button-bg: var(--ui-lime); --ui-button-hover: #afea61; }
+.zelia-ui .zp-button--lime { --ui-button-bg: var(--ui-lime); --ui-button-hover: var(--ui-lime-hover); }
+.zelia-ui .zp-button--ink { --ui-button-bg: var(--ui-ink); --ui-button-text: #fff; --ui-button-hover: var(--ui-dark-hover); }
+.zelia-ui .zp-button--pink { --ui-button-bg: var(--ui-pink); --ui-button-hover: var(--ui-pink-hover); }
+.zelia-ui .formation-lead-check.is-checked { --ui-button-bg: var(--ui-lime); --ui-button-hover: var(--ui-lime-hover); }
 .zelia-ui :is(.formation-lead-cta.is-submitted, .zelia-button.is-success) { --ui-button-bg: #ecfdf3; --ui-button-text: var(--ui-success); --ui-button-hover: #ecfdf3; border-color: var(--ui-success); }
 .zelia-ui :is(.zelia-button, .fp-btn, .tool-primary, .tool-secondary) > svg { flex-shrink: 0; width: 18px; height: 18px; }
 
@@ -163,7 +175,7 @@
   border-radius: 14px;
   background-color: var(--ui-surface);
   color: var(--ui-ink);
-  font-family: var(--ui-font);
+  font-family: var(--ui-font-body);
   font-size: 16px;
   font-weight: 500;
   line-height: 1.5;
@@ -179,7 +191,7 @@
   padding: 0 !important;
   margin: 0;
   border: 1px solid var(--ui-control-line) !important;
-  accent-color: #4d6739;
+  accent-color: var(--ui-violet);
 }
 .zelia-ui .zelia-search-field { display: flex; align-items: center; gap: 8px; min-height: 52px; border: 1px solid var(--ui-control-line); border-radius: 14px; padding: 0 16px; }
 .zelia-ui .zelia-search-field input { min-height: 0; height: 48px; border: 0 !important; padding: 0 !important; background: transparent; }
@@ -187,6 +199,7 @@
 .zelia-ui :is(.login-description, .zp-intro > p, .fe-explanation, .fe-sharing, .tool-description, .fp-card p, .metier-card p) { color: var(--ui-muted); }
 
 .zelia-ui .zelia-app-topbar { border-bottom: 2px solid var(--ui-line); background: var(--ui-cream); }
+.zelia-ui :is(.zelia-topbar-logo, .orientation-topbar, .login-logo) img { filter: brightness(0); }
 .zelia-ui .zelia-app-content { padding-inline: 16px; }
 .zelia-ui .zelia-topbar-inner { max-width: calc(var(--ui-wide) + 64px); height: 76px; }
 .zelia-ui :is(.zelia-topnav-link, .zelia-topbar-profile, .zelia-topbar-logout) { min-height: 44px; height: auto; }
@@ -206,7 +219,7 @@
 .zelia-ui .public-footer { margin-top: 64px; padding-block: 54px 24px; border-top: 1px solid var(--ui-line); color: var(--ui-ink); background: var(--ui-cream); }
 .zelia-ui .public-footer__container { width: min(calc(100% - var(--ui-gutter) * 2), var(--ui-wide)); margin-inline: auto; }
 .zelia-ui .public-footer__grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.2fr; gap: 40px; }
-.zelia-ui .public-footer__brand img { display: block; width: 100px; height: auto; }
+.zelia-ui .public-footer__brand img { display: block; width: 100px; height: auto; filter: brightness(0); }
 .zelia-ui .public-footer__brand p { max-width: 290px; margin: 20px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.65; }
 .zelia-ui .public-footer__column { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .zelia-ui .public-footer__column h2 { margin: 0 0 12px; color: var(--ui-ink); font-size: 14px; font-weight: 750; line-height: 1.3; letter-spacing: -.025em; }
@@ -222,6 +235,7 @@
   .zelia-ui :is(.dash-home, .dz-page, .results-page, .formation-explorer, .tool-experience, .outils-page, .n4-page, .n17-page) { width: 100%; max-width: none; }
   .zelia-ui .blog-article__main :is(p, ul, ol), .zelia-ui .fp-card p { max-width: 78ch; }
 }
+.zelia-ui--home { --ui-wide: 1200px; }
 @media (max-width: 1050px) {
   .zelia-ui .public-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 }
@@ -236,6 +250,7 @@
   .zelia-ui { --ui-gutter: 16px; }
   .zelia-ui .public-footer__grid { grid-template-columns: 1fr; }
 }
+.zelia-ui--home .public-footer { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   .zelia-ui *, .zelia-ui *::before, .zelia-ui *::after {
     animation-duration: .01ms !important;

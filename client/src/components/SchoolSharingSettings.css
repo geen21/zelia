@@ -15,7 +15,7 @@
 /* The legacy theme applies important padding and borders to every input. */
 .school-sharing input.ss-toggle[type="checkbox"] { appearance: none; -webkit-appearance: none; display: block; position: relative; flex: 0 0 46px; width: 46px; height: 28px; min-height: 0; padding: 0 !important; margin: 0; border: 1px solid #7e8872 !important; border-radius: 999px; background: #dce1d4; cursor: pointer; box-shadow: none; transition: background .15s; }
 .school-sharing input.ss-toggle::after { content: ""; display: block; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0002; transition: transform .15s; }
-.school-sharing input.ss-toggle:checked { background: #c1ff72; border-color: #6e9244 !important; }
+.school-sharing input.ss-toggle:checked { background: var(--ui-lime); border-color: var(--ui-success) !important; }
 .school-sharing input.ss-toggle:checked::after { transform: translateX(18px); background: #25351b; }
 .school-sharing input.ss-toggle:disabled { opacity: .6; cursor: wait; }
 .school-sharing .ss-consent > p { font-size: 11px; color: #626b58; margin-top: 12px; }

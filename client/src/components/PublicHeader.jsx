@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { FiArrowUpRight, FiMenu, FiX } from 'react-icons/fi'
+import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import './PublicHeader.css'
 
-export default function PublicHeader() {
+export default function PublicHeader({ compact = false }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const menuToggle = useRef(null)
   const location = useLocation()
@@ -14,7 +15,7 @@ export default function PublicHeader() {
   }, [location.pathname, location.search, location.hash])
 
   return (
-    <header className="public-header">
+    <header className={`public-header${compact ? ' public-header--compact' : ''}`}>
       <nav
         className="public-header__nav"
         aria-label="Navigation principale"
@@ -26,8 +27,9 @@ export default function PublicHeader() {
         }}
       >
         <Link to="/" className="public-header__logo" aria-label="Accueil Zélia" onClick={closeMenu}>
-          <img src="/static/images/logo-dark.png" alt="Zélia" width="100" height="40" />
+          <img src={ZELIA_LOGO_SRC} alt="Zélia" width="581" height="188" />
         </Link>
+        {compact && <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>Commencer</Link>}
         <button
           ref={menuToggle}
           type="button"
@@ -47,9 +49,9 @@ export default function PublicHeader() {
           <Link to="/formations" className="public-header__link" onClick={closeMenu}>Formations</Link>
           <Link to="/equipe" className="public-header__link" onClick={closeMenu}>L'équipe</Link>
           <Link to="/login" className="public-header__link" onClick={closeMenu}>Me connecter</Link>
-          <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>
+          {!compact && <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>
             Me découvrir <FiArrowUpRight aria-hidden="true" />
-          </Link>
+          </Link>}
         </div>
       </nav>
     </header>

@@ -80,6 +80,8 @@ try {
     try {
       await page.goto(`${base}/app`, { waitUntil: 'domcontentloaded' })
       await expect(page.locator('.dash-greeting-text h1')).toHaveText('Salut Camille !')
+      await expect(page.getByRole('img', { name: 'Ton avatar' })).toHaveAttribute('src', profile.avatar_url)
+      await expect(page.locator('.dash-chat-cta img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
       await page.evaluate(() => document.fonts.ready)
       const nav = page.getByRole('navigation', { name: 'Navigation rapide', exact: true })
       assert.deepEqual(await nav.locator('a').evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.getAttribute('href')])), [

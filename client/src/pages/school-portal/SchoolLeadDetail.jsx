@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { PiLockKey } from 'react-icons/pi'
+import { PiLockKey, PiPhone } from 'react-icons/pi'
 import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
 const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
@@ -66,6 +66,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
         </select></label>
       </div>
       <div className="sp-detail-section"><h3>Coordonnées</h3>
+        {data.lead.wantsPartnerRecontact && <p className="sp-badge sp-badge-recontact"><PiPhone aria-hidden="true" /> Souhaite être recontacté</p>}
         <dl className="sp-facts">
           <div><dt>Email</dt><dd>{data.lead.email}</dd></div>
           {phoneNumber && <div><dt>Téléphone</dt><dd>{isUnmaskedPhone ? <a href={`tel:${phoneNumber.replace(/[^\d+]/g, '')}`}>{phoneNumber}</a> : phoneNumber}</dd></div>}

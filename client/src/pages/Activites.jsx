@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import api, { usersAPI, ecolesAPI } from '../lib/api';
 import { selectPartnerSchoolResults } from '../lib/orientationFormationResults';
 import { ALL_QUEST_IDS, MAX_LEVEL, XP_PER_LEVEL, completeQuest, questLabel } from '../lib/progression';
+import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js';
 
 // Zélia Game Engine - French Career Orientation Game
 class ZeliaGameEngine {
@@ -502,14 +503,14 @@ const Activites = () => {
             <div className="flex items-center justify-center h-screen bg-white">
                 <div className="text-center">
                     <div className="mx-auto mb-4 h-12 w-12 rounded-full border-4 border-gray-200 relative">
-                        <div className="absolute inset-1 rounded-full border-4" style={{ borderColor: '#c1ff72' }} />
-                        <div className="absolute right-0 bottom-0 h-3 w-3 rounded-full" style={{ background: '#f68fff' }} />
+                        <div className="absolute inset-1 rounded-full border-4 border-[var(--ui-lime)]" />
+                        <div className="absolute right-0 bottom-0 h-3 w-3 rounded-full bg-[var(--ui-pink)]" />
                     </div>
                     <div className="text-lg font-semibold text-gray-800">
-                        Chargement de ton aventure <span className="text-[#f68fff]">Zélia</span>…
+                        Chargement de ton aventure <span className="text-[var(--ui-violet)]">Zélia</span>…
                     </div>
                     <div className="mt-3 h-2 w-48 bg-gray-200 rounded-full mx-auto overflow-hidden">
-                        <div className="h-2 bg-[#c1ff72]" style={{ width: '60%' }} />
+                        <div className="h-2 bg-[var(--ui-lime)]" style={{ width: '60%' }} />
                     </div>
                 </div>
             </div>
@@ -536,9 +537,9 @@ const Activites = () => {
                         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-6">
                             <div className="relative">
                                 <img
-                                    src={avatar.dicebear}
+                                    src={ZELIA_MASCOT_SRC}
                                     alt="Avatar Zélia"
-                                    className="w-28 h-28 md:w-32 md:h-32 rounded-full border-4 border-white shadow-lg"
+                                    className="w-28 h-28 md:w-32 md:h-32 object-contain rounded-full border-4 border-white shadow-lg"
                                     loading="eager"
                                     fetchpriority="high"
                                     decoding="sync"
@@ -556,7 +557,7 @@ const Activites = () => {
                                             <button
                                                 onClick={handleShare}
                                                 type="button"
-                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-[#f68fff]/10 hover:text-[#f68fff]"
+                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-[var(--ui-lilac)] hover:text-[var(--ui-focus)]"
                                                 title="Partager Zélia"
                                             >
                                                 <i className="ph ph-share-network text-lg" aria-hidden="true"></i>
@@ -565,7 +566,7 @@ const Activites = () => {
                                             <button
                                                 onClick={() => setShowVideoOverlay(true)}
                                                 type="button"
-                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-[#f68fff]/10 hover:text-[#f68fff]"
+                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-[var(--ui-lilac)] hover:text-[var(--ui-focus)]"
                                                 title="Voir la vidéo de présentation"
                                             >
                                                 <i className="ph ph-play-circle text-lg" aria-hidden="true"></i>
@@ -576,7 +577,7 @@ const Activites = () => {
                                     <button
                                         onClick={() => navigate('/app/outils')}
                                         type="button"
-                                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:border-[#c1ff72] hover:text-black transition"
+                                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:border-[var(--ui-violet)] hover:text-black transition"
                                         title="Ouvrir la Boîte à outils"
                                     >
                                         <span role="img" aria-label="boîte à outils">🧰</span>
@@ -584,7 +585,7 @@ const Activites = () => {
                                     </button>
                                 </div>
                                 {shareFeedback && (
-                                    <div className="text-sm text-[#f68fff] font-medium mt-2">
+                                    <div className="text-sm text-[var(--ui-violet)] font-medium mt-2">
                                         {shareFeedback}
                                     </div>
                                 )}
@@ -607,7 +608,7 @@ const Activites = () => {
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-4">
                             <div
-                                className="h-4 rounded-full bg-[#c1ff72]"
+                                className="h-4 rounded-full bg-[var(--ui-lime)]"
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
@@ -624,7 +625,7 @@ const Activites = () => {
                         </div>
                         <button
                             onClick={() => navigate('/app/ecoles-partenaires')}
-                            className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#c1ff72] text-black font-semibold text-xs hover:bg-[#b0f060] transition-colors shrink-0"
+                            className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--ui-lime)] text-black font-semibold text-xs hover:bg-[var(--ui-lime-hover)] transition-colors shrink-0"
                         >
                             Tout voir
                         </button>
@@ -641,10 +642,10 @@ const Activites = () => {
                                     key={key}
                                     type="button"
                                     onClick={() => navigate(`/app/ecoles-partenaires/${f.id}`)}
-                                    className="relative text-left border border-gray-200 rounded-xl p-3 hover:border-[#c1ff72] hover:shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
+                                    className="relative text-left border border-gray-200 rounded-xl p-3 hover:border-[var(--ui-violet)] hover:shadow-sm transition-all cursor-pointer"
                                 >
                                     {f.match_score != null && (
-                                        <span className="absolute top-2 right-2 text-[10px] font-bold bg-[#c1ff72] text-black px-1.5 py-0.5 rounded-full border border-black/10">
+                                        <span className="absolute top-2 right-2 text-[10px] font-bold bg-[var(--ui-lime)] text-black px-1.5 py-0.5 rounded-full border border-black/10">
                                             {f.match_score}%
                                         </span>
                                     )}
@@ -661,7 +662,7 @@ const Activites = () => {
                     <div className="text-center mt-3 sm:hidden">
                         <button
                             onClick={() => navigate('/app/ecoles-partenaires')}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#c1ff72] text-black font-semibold text-xs hover:bg-[#b0f060] transition-colors"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--ui-lime)] text-black font-semibold text-xs hover:bg-[var(--ui-lime-hover)] transition-colors"
                         >
                             Voir toutes les formations
                         </button>
@@ -669,7 +670,7 @@ const Activites = () => {
                 </div>
 
                 {/* Revoir mes résultats */}
-                <div className={`bg-white rounded-3xl p-6 border border-gray-200 shadow-card ${isBlockedBeforeResults ? 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-md z-[100] ring-4 ring-[#c1ff72] shadow-2xl' : ''}`}>
+                <div className={`bg-white rounded-3xl p-6 border border-gray-200 shadow-card ${isBlockedBeforeResults ? 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-md z-[100] ring-4 ring-[var(--ui-lilac)] shadow-2xl' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <h3 className="text-lg font-semibold">Revoir mes résultats</h3>
                         <button
@@ -708,7 +709,7 @@ const Activites = () => {
 
                 {/* New Perks Notification */}
                 {perks && perks.length > 0 && (
-                    <div className="bg-[#fffbf7] border border-gray-200 p-4 rounded-lg">
+                    <div className="bg-[var(--ui-cream)] border border-gray-200 p-4 rounded-lg">
                         <div className="flex">
                             <div className="flex-shrink-0">
                                 <span className="text-2xl">🎉</span>
@@ -760,7 +761,7 @@ const Activites = () => {
                                                     <li key={qid} className="flex items-center justify-between" style={style}>
                                                         <span className="text-sm text-gray-800">{questLabel(qid)}</span>
                                                         {isDone ? (
-                                                            <span className="text-xs px-2 py-0.5 rounded-full bg-[#c1ff72] text-black border border-gray-200">OK</span>
+                                                            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--ui-lime)] text-black border border-gray-200">OK</span>
                                                         ) : (
                                                             <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">À faire</span>
                                                         )}

@@ -1,11 +1,11 @@
 .zelia-profile {
-  --zp-ink: var(--ui-ink, #15151b);
-  --zp-muted: var(--ui-muted, #505663);
-  --zp-line: var(--ui-line, #25252c);
-  --zp-lime: var(--ui-lime, #c1ff72);
-  --zp-pink: var(--ui-pink, #f68fff);
+  --zp-ink: var(--ui-ink);
+  --zp-muted: var(--ui-muted);
+  --zp-line: var(--ui-line);
+  --zp-lime: var(--ui-lime);
+  --zp-pink: var(--ui-pink);
   color: var(--zp-ink);
-  font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ui-font-body);
   font-size: 14px;
   line-height: 1.5;
   padding: 8px 0 24px;
@@ -13,12 +13,11 @@
 }
 .zelia-profile * { box-sizing: border-box; }
 .zelia-profile :is(h1, h2, h3, p) { margin: 0; }
-.zelia-profile :is(button, input, a, summary):focus-visible { outline: 3px solid #536e32; outline-offset: 4px; }
 .zelia-profile :is(button, input) { font-family: inherit; }
 .zp-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
-.zelia-profile .zp-eyebrow { color: var(--zp-muted); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
-.zp-intro h1 { font-family: inherit; color: var(--zp-ink); font-size: clamp(32px, 3.8vw, 48px); line-height: 1.08; letter-spacing: -.045em; font-weight: 800; }
-.zp-intro h1 span { position: relative; white-space: nowrap; background: linear-gradient(transparent 65%, #efcbf1 65%, #efcbf1 92%, transparent 92%); }
+.zelia-profile .zp-eyebrow { color: var(--zp-muted); font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+.zp-intro h1 { color: var(--zp-ink); font-size: clamp(32px, 3.8vw, 48px); line-height: 1.08; letter-spacing: -.045em; font-weight: 800; }
+.zp-intro h1 span { position: relative; white-space: nowrap; background: linear-gradient(transparent 65%, var(--zp-pink) 65% 92%, transparent 92%); }
 .zp-intro h1 + p { color: var(--zp-muted); margin-top: 14px; font-size: 15px; }
 .zp-intro-sticker { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; margin-right: 8px; border-radius: 999px; background: var(--zp-lime); font-weight: 750; transform: rotate(5deg); flex-shrink: 0; }
 .zp-intro-sticker i { font-size: 26px; }
@@ -78,7 +77,7 @@
 .zp-field-value.is-empty { color: #7c8175; font-weight: 400; }
 .zp-field small { display: block; font-size: 11px; line-height: 1.5; color: var(--zp-muted); margin-top: 6px; }
 .zelia-profile .zp-field input { display: block; width: 100%; height: 46px; min-width: 0; border: 1px solid #cdd3c4 !important; border-radius: 12px; padding: 10px 12px !important; background: #fff; color: var(--zp-ink); font-size: 16px; line-height: 1.5; margin: 0; box-shadow: none; }
-.zelia-profile .zp-field input:focus { border-color: #71864e !important; outline: 2px solid #c1ff72; outline-offset: 2px; }
+.zelia-profile .zp-field input:focus { border-color: var(--ui-focus) !important; outline: 2px solid var(--ui-violet); outline-offset: 2px; }
 .zp-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--zp-line); }
 .zp-account-details { margin-top: 8px; border-top: 1px solid var(--zp-line); font-size: 11px; color: var(--zp-muted); }
 .zp-account-details summary { padding: 16px 0 0; cursor: pointer; width: fit-content; }

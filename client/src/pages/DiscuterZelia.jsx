@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { analysisAPI, chatAPI, usersAPI } from '../lib/api'
-import { resolveAvatarUrl } from '../lib/avatar'
+import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import { buildContextualAdvisorMessage, buildUserContextSummary, normalizeExtraInfoEntries } from '../lib/userContext'
 import { trackSiteEvent } from '../lib/analytics.js'
 
@@ -10,25 +10,6 @@ const DEFAULT_EXPERT_BUBBLES = [
   { id: 'default-psychologue', title: 'Psychologue', skills: ['écoute', 'analyse', 'humain'] },
   { id: 'default-infirmier', title: 'Infirmier', skills: ['soin', 'rythme', 'relationnel'] }
 ]
-
-function buildAdvisorAvatarUrl() {
-  const params = new URLSearchParams({
-    seed: 'zelia-home-advisor',
-    size: '180',
-    radius: '18',
-    backgroundType: 'solid',
-    backgroundColor: 'fffbf7'
-  })
-  return `https://api.dicebear.com/9.x/lorelei/svg?${params.toString()}`
-}
-
-function getStoredAvatarUrl() {
-  try {
-    return localStorage.getItem('avatar_url') || ''
-  } catch {
-    return ''
-  }
-}
 
 function cleanBubbleText(value, maxLength = 90) {
   const text = String(value || '').replace(/\s+/g, ' ').trim()
@@ -145,7 +126,6 @@ function extractOrientationJobBubbles(extraInfoEntries) {
 }
 
 export default function DiscuterZelia() {
-  const [avatarUrl, setAvatarUrl] = useState(() => getStoredAvatarUrl() || buildAdvisorAvatarUrl())
   const [userContextSummary, setUserContextSummary] = useState('')
   const [recommendedJobs, setRecommendedJobs] = useState([])
   const [selectionJobs, setSelectionJobs] = useState([])
@@ -168,24 +148,20 @@ export default function DiscuterZelia() {
     let active = true
     ;(async () => {
       try {
-        const [profileRes, userRes, extraRes, resultsRes] = await Promise.all([
+        const [profileRes, extraRes, resultsRes] = await Promise.all([
           usersAPI.getProfile().catch(() => null),
-          usersAPI.getCurrentUser().catch(() => null),
           usersAPI.getExtraInfo().catch(() => null),
           analysisAPI.getMyResults().catch(() => null)
         ])
         if (!active) return
         const profile = profileRes?.data?.profile || profileRes?.data || null
-        const userId = userRes?.data?.user?.id || profile?.id || 'zelia'
         const results = resultsRes?.data?.results || null
         const entries = normalizeExtraInfoEntries(extraRes)
-        const resolvedAvatar = resolveAvatarUrl({ profile, analysis: results, seed: userId })
         setRecommendedJobs(extractJobBubblesFromResults(results))
         setSelectionJobs(extractOrientationJobBubbles(entries))
         setUserContextSummary(buildUserContextSummary({ profile, results, extraInfos: entries }))
-        if (resolvedAvatar) setAvatarUrl(resolvedAvatar)
-      } catch {
-        if (active && !avatarUrl) setAvatarUrl(buildAdvisorAvatarUrl())
+      } catch (error) {
+        console.warn('Could not load the orientation chat context', error)
       }
     })()
     return () => { active = false }
@@ -279,7 +255,7 @@ export default function DiscuterZelia() {
       <style>{styles}</style>
 
       <header className="dz-header">
-        <img src={avatarUrl} alt="" aria-hidden="true" />
+        <img src={ZELIA_MASCOT_SRC} alt="" aria-hidden="true" />
         <div>
           <p>Discuter avec Zélia</p>
           <h1>Une question ? Demande-moi directement.</h1>
@@ -289,7 +265,7 @@ export default function DiscuterZelia() {
       <div className="dz-messages" aria-live="polite">
         {messages.map((message, index) => (
           <div key={`${message.role}-${index}`} className={`dz-message ${message.role}`}>
-            {message.role === 'assistant' && <img src={avatarUrl} alt="" aria-hidden="true" />}
+            {message.role === 'assistant' && <img src={ZELIA_MASCOT_SRC} alt="" aria-hidden="true" />}
             <div className="dz-message-stack">
               {message.role === 'assistant' && message.expertTitle && <span>{message.expertTitle}</span>}
               <p>{message.content}</p>
@@ -298,7 +274,7 @@ export default function DiscuterZelia() {
         ))}
         {loading && (
           <div className="dz-message assistant">
-            <img src={avatarUrl} alt="" aria-hidden="true" />
+            <img src={ZELIA_MASCOT_SRC} alt="" aria-hidden="true" />
             <div className="dz-message-stack">
               {selectedExpert && <span>{selectedExpert.title}</span>}
               <p>Zélia réfléchit...</p>
@@ -345,10 +321,10 @@ export default function DiscuterZelia() {
 
 const styles = `
 .dz-page {
-  --dz-lime: #c1ff72;
-  --dz-pink: var(--ui-pink, #f68fff);
-  --dz-ink: var(--ui-ink, #15151b);
-  --dz-cream: var(--ui-cream, #fffbf7);
+  --dz-lime: var(--ui-lime);
+  --dz-pink: var(--ui-pink);
+  --dz-ink: var(--ui-ink);
+  --dz-cream: var(--ui-cream);
   width: 100%;
   height: 100%;
   max-width: 900px;
@@ -357,13 +333,13 @@ const styles = `
   flex-direction: column;
   gap: 14px;
   min-height: 0;
-  font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--ui-font-body);
   color: #000;
 }
 
 .dz-header { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
 .dz-header img { width: 48px; height: 48px; border-radius: 14px; object-fit: contain; background: var(--dz-cream); border: 1px solid rgba(0,0,0,.08); }
-.dz-header p { margin: 0; color: #6b7280; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
+.dz-header p { margin: 0; color: var(--ui-muted); font-size: 13px; font-weight: 700; }
 .dz-header h1 { margin: 2px 0 0; font-size: 20px; font-weight: 800; }
 
 .dz-messages {
@@ -382,7 +358,7 @@ const styles = `
 .dz-message:first-child { margin-top: 12px; }
 .dz-message:last-child { margin-bottom: 12px; }
 .dz-message.user { justify-content: flex-end; }
-.dz-message img { width: 30px; height: 30px; border-radius: 10px; background: var(--dz-cream); border: 1px solid rgba(0,0,0,.08); flex: 0 0 auto; }
+.dz-message img { width: 30px; height: 30px; border-radius: 10px; object-fit: contain; background: var(--dz-cream); border: 1px solid rgba(0,0,0,.08); flex: 0 0 auto; }
 .dz-message-stack { max-width: min(560px, 82%); display: grid; gap: 3px; }
 .dz-message.user .dz-message-stack { justify-items: end; }
 .dz-message-stack span {
@@ -391,10 +367,10 @@ const styles = `
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border: 1px solid rgba(246,143,255,.4);
+  border: 1px solid var(--ui-rule);
   border-radius: 999px;
-  background: #fdeeff;
-  color: #a83fae;
+  background: var(--ui-lilac);
+  color: var(--ui-focus);
   padding: 2px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -432,7 +408,7 @@ const styles = `
 }
 .dz-expert-chip:hover { border-color: #000; }
 .dz-expert-chip.is-active { border-color: #000; background: #000; color: #fff; }
-.dz-expert-chip.is-general { border-color: rgba(193,255,114,.7); background: #f8fff0; }
+.dz-expert-chip.is-general { border-color: var(--ui-rule); background: var(--ui-lime-soft); }
 .dz-expert-chip.is-general.is-active { border-color: #000; background: #000; color: #fff; }
 .dz-expert-chip i { width: 30px; height: 30px; border-radius: 999px; background: rgba(0,0,0,.05); display: grid; place-items: center; font-size: 16px; flex: 0 0 auto; }
 .dz-expert-chip.is-active i { background: rgba(255,255,255,.15); }

@@ -3,6 +3,7 @@ import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken } from '../middleware/auth.js'
 import { notifyPortalLeads, SHARING_VERSION } from '../utils/schoolDashboard.js'
 import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
+import { isValidPhoneNumber, normalizePhoneNumber } from '../utils/userRegistration.js'
 
 const router = express.Router()
 
@@ -41,6 +42,7 @@ function compactFinalSelectionCandidate(candidate) {
     sourceTable: firstTextValue(candidate?.sourceTable, raw.source_table, raw.sourceTable),
     schoolName: firstTextValue(candidate?.schoolName, candidate?.school, raw.etab_nom, raw.school_name),
     city: firstTextValue(candidate?.city, raw.commune, raw.city),
+    department: getDepartmentCode(candidate?.department || raw.department),
     region: firstTextValue(candidate?.region, raw.region),
     matchScore: firstTextValue(candidate?.matchScore, candidate?.match_score, raw.match_score),
     link: firstTextValue(detail.link, candidate?.link, raw.etab_url, raw.fiche, raw.contact_urlpostulation, raw.link, candidate?.fiche, candidate?.etab_url),
@@ -222,6 +224,42 @@ router.get('/profile/extra-info', authenticateToken, async (req, res) => {
   }
 })
 
+router.post('/orientation-selection', authenticateToken, async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const { candidates, partnerPhone } = req.body || {}
+  if (!Array.isArray(candidates) || candidates.some((item) => !item || typeof item !== 'object' || Array.isArray(item))
+    || (partnerPhone != null && typeof partnerPhone !== 'string')) {
+    return res.status(400).json({ error: 'Sélection de formations invalide.' })
+  }
+  const selection = candidates.map(compactFinalSelectionCandidate)
+  const needsPhone = selection.some((item) => item.type === 'formation' && item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)
+  const phone = partnerPhone == null ? '' : normalizePhoneNumber(partnerPhone)
+  if (needsPhone && !isValidPhoneNumber(phone)) {
+    return res.status(400).json({ code: 'PARTNER_RECONTACT_PHONE_REQUIRED', error: 'Indique un numéro de téléphone valide.' })
+  }
+  if (!needsPhone && partnerPhone != null) {
+    return res.status(400).json({ error: 'Le numéro est réservé aux demandes adressées aux écoles partenaires.' })
+  }
+  const db = supabaseAdmin || supabase
+  try {
+    const { error } = await db.rpc('school_save_orientation_selection', {
+      p_user: req.user.id, p_text: JSON.stringify(selection), p_question: 'Sélection finale orientation', p_phone: phone || null
+    })
+    if (error) throw error
+    notifyPortalLeads(db, { userId: req.user.id }).catch((failure) => console.error('School lead notification failed:', failure.code || failure.name))
+    res.json({ message: 'Saved' })
+  } catch (error) {
+    if (error.message === 'PARTNER_RECONTACT_OFFER_UNAVAILABLE') {
+      return res.status(409).json({ error: 'Une formation partenaire sélectionnée n’est plus disponible. Reviens à tes choix pour la retirer.' })
+    }
+    if (error.message === 'PARTNER_RECONTACT_PHONE_REQUIRED') {
+      return res.status(400).json({ code: error.message, error: 'Indique un numéro de téléphone valide.' })
+    }
+    console.error('Orientation selection save failed:', error.code || error.name)
+    res.status(503).json({ error: 'Impossible d’enregistrer tes choix pour le moment. Réessaie.' })
+  }
+})
+
 export default router
 
 // Extra info saving endpoint
@@ -258,6 +296,9 @@ router.post('/profile/extra-info', authenticateToken, async (req, res) => {
         return res.status(400).json({ error: 'La sélection doit être un tableau JSON valide.' })
       }
       if (!Array.isArray(selection)) return res.status(400).json({ error: 'La sélection doit être un tableau JSON valide.' })
+      if (selection.some((item) => item?.type === 'formation' && item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)) {
+        return res.status(400).json({ code: 'PARTNER_RECONTACT_PHONE_REQUIRED', error: 'Confirme ton numéro pour les écoles partenaires sélectionnées.' })
+      }
     }
     if (rows.filter((row) => row.question_id === FINAL_SELECTION_QUESTION_ID).length > 1) return res.status(400).json({ error: 'Une seule sélection finale est autorisée.' })
     if (finalSelectionRow) {

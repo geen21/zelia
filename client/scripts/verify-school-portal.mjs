@@ -153,16 +153,18 @@ async function openFilters(page) {
 
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-    const { context, page, state } = await prepare(viewport)
+    const { context, page, state } = await prepare(viewport, { leadOverrides: { wantsPartnerRecontact: true } })
     await page.goto(`${base}/espace-ecoles/leads`)
     await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
     await expect(page.getByText('***@***', { exact: true })).toBeVisible()
+    await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
     await expect(page.getByText('1ère · Budget non renseigné', { exact: true })).toBeVisible()
     await expect(page.getByText(/Niveau non renseigné/)).toHaveCount(0)
     await capture(page, `leads-${viewport.width}`)
     await page.getByRole('button', { name: 'Ouvrir le dossier' }).click()
     const panel = page.getByRole('dialog', { name: 'Dossier de Camille', exact: true })
     await expect(panel).toBeVisible()
+    await expect(panel.getByText('Souhaite être recontacté')).toBeVisible()
     await page.keyboard.press('Shift+Tab')
     assert.equal(await panel.evaluate((dialog) => dialog.contains(document.activeElement)), true, 'focus stays in the modal')
     await expect(page.getByText(/Dossier détaillé non autorisé/)).toBeVisible()
@@ -266,6 +268,7 @@ try {
     await page.goto(`${base}/admin/partenaires`)
     await page.getByRole('link', { name: `Voir le dashboard de ${company.name}`, exact: true }).click()
     await expect(page.getByText('Aperçu administrateur — lecture seule', { exact: true })).toBeVisible()
+    await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
     await expect(page.getByLabel('Statut de Camille')).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Ouvrir le dossier' }).click()

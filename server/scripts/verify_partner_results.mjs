@@ -41,6 +41,7 @@ let profile = { id: student.id, department: '75' }
 let analysis = { id: '1', user_id: student.id, questionnaire_type: 'inscription', job_recommendations: [{ title: 'Developpeur Web' }] }
 let partnerErrorOffset = null
 let companyLookups = 0
+let partnerRecontactPhone
 const partnerRanges = []
 
 function rowsFor(table) {
@@ -115,12 +116,14 @@ const db = {
     }
   },
   async rpc(name, args) {
-    if (name === 'school_save_selection') {
+    if (name === 'school_save_selection' || name === 'school_save_orientation_selection') {
+      if (name === 'school_save_orientation_selection') partnerRecontactPhone = args.p_phone
       entries = entries.filter((row) => row.user_id !== args.p_user || row.question_id !== 'orientation_final_selection')
       entries.push({ user_id:args.p_user,question_id:'orientation_final_selection',question_text:args.p_question,answer_text:args.p_text })
       return { data:null,error:null }
     }
     if (name === 'backoffice_users') return { data: { items: [student], total: 1 }, error: null }
+    if (name === 'school_orientation_recontact_phone') return { data: partnerRecontactPhone || null, error: null }
     if (name === 'backoffice_create_partner_campuses_with_departments') {
       const items = args.p_campuses.map((campus,index) => ({
         ...args.p_patch,...campus,id:`ecv-campus-${index}`,is_active:true
@@ -353,14 +356,19 @@ try {
     ...recommendedPartners
   ]
   recommendations.at(-1).requestMoreInformation = false
-  const recommendationsSave = await request('/users/profile/extra-info', 'POST', { entries: [{
-    question_id: 'orientation_final_selection', question_text: 'Selection finale orientation',
-    answer_text: JSON.stringify(recommendations)
-  }] })
+  const existingSelection = entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text
+  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: recommendations })).status, 400)
+  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: dismissedPartners, partnerPhone: '06 11 22 33 44' })).status, 400)
+  assert.equal(entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text, existingSelection)
+  const recommendationsSave = await request('/users/orientation-selection', 'POST', {
+    candidates: recommendations, partnerPhone: ' 06 11 22 33 44 '
+  })
   assert.equal(recommendationsSave.status, 200)
+  assert.equal(partnerRecontactPhone, '06 11 22 33 44')
   const recommendationRead = await request('/users/profile/extra-info')
   assert.equal(recommendationRead.status, 200)
   const savedRecommendations = JSON.parse((await recommendationRead.json()).entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text)
+  assert.doesNotMatch(JSON.stringify(savedRecommendations), /06 11 22 33 44/)
   assert.equal(savedRecommendations.length, 11, 'Store all 8 national and 3 displayed partner recommendations')
   const savedPartners = savedRecommendations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
   assert.deepEqual(savedPartners.map((candidate) => candidate.schoolName), ['Ecole Partenaire 0', 'Ecole Partenaire 1', 'Ecole Partenaire 2'])
@@ -376,10 +384,7 @@ try {
     sourceTable: index < 8 ? 'formation_france' : index < 32 ? 'ecoles_partenaires' : 'metiers',
     detail: { title: `Choix ${index}`, link: `https://example.com/formation-${index}`, description: 'Details '.repeat(300) }
   }))
-  const saved = await request('/users/profile/extra-info', 'POST', { entries: [{
-    question_id: 'orientation_final_selection', question_text: 'Selection finale orientation',
-    answer_text: JSON.stringify(choices)
-  }] })
+  const saved = await request('/users/orientation-selection', 'POST', { candidates: choices, partnerPhone: '06 11 22 33 44' })
   assert.equal(saved.status, 200)
   const stored = JSON.parse(entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text)
   assert.deepEqual(stored.map((candidate) => candidate.id), choices.map((candidate) => candidate.id))
@@ -391,6 +396,9 @@ try {
   const adminResult = await request('/admin/results/1', 'GET', undefined, 'admin')
   assert.equal(adminResult.status, 200)
   assert.equal((await adminResult.json()).selections.length, 38)
+  const withoutPartner = await request('/users/orientation-selection', 'POST', { candidates: dismissedPartners })
+  assert.equal(withoutPartner.status, 200)
+  assert.equal(partnerRecontactPhone, null)
   const legacyLinks = [
     { id:'raw-link',type:'formation',requestMoreInformation:true,raw:{ link:'https://example.com/raw-link' } },
     { id:'catalogue-fiche',type:'formation',requestMoreInformation:true,fiche:'https://example.com/fiche' },

@@ -1,18 +1,8 @@
+import { isValidPhoneNumber, normalizePhoneNumber } from '../../client/src/lib/phoneNumber.js'
+
+export { isValidPhoneNumber, normalizePhoneNumber }
+
 const INVALID_PHONE_MESSAGE = 'Indique un numéro de téléphone valide.'
-
-export function normalizePhoneNumber(value) {
-  return String(value ?? '')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-export function isValidPhoneNumber(value) {
-  const normalized = normalizePhoneNumber(value)
-  if (!normalized) return false
-  const digits = normalized.replace(/\D/g, '')
-  return /^[+\d\s().-]+$/.test(normalized) && digits.length >= 6 && digits.length <= 20
-}
 
 export function isValidOptionalPhoneNumber(value) {
   const normalized = normalizePhoneNumber(value)
@@ -31,7 +21,7 @@ export function createRegisterHandler({ supabase, supabaseAdmin }) {
 
       const rawPhoneNumber = userData?.numeroTelephone ?? userData?.numero_telephone ?? userData?.phone_number ?? ''
       const phoneNumber = normalizePhoneNumber(rawPhoneNumber)
-      if (!isValidPhoneNumber(phoneNumber)) {
+      if (phoneNumber && !isValidPhoneNumber(phoneNumber)) {
         return res.status(400).json({ error: INVALID_PHONE_MESSAGE })
       }
 
@@ -47,7 +37,7 @@ export function createRegisterHandler({ supabase, supabaseAdmin }) {
         department: userData?.departement || userData?.department || '',
         department_name: userData?.department_name || userData?.nom_departement || '',
         school: userData?.ecole || userData?.school || '',
-        phone_number: phoneNumber,
+        ...(phoneNumber ? { phone_number: phoneNumber } : {}),
         newsletter_opt_in: userData?.newsletter_opt_in || false,
         accept_data_transfer: userData?.accept_data_transfer || false,
         // Include avatar and questionnaire data in metadata for trigger function
@@ -123,7 +113,6 @@ export function createRegisterHandler({ supabase, supabaseAdmin }) {
                   gender: userMetadata.gender,
                   department: userMetadata.department,
                   school: userMetadata.school,
-                  phone_number: userMetadata.phone_number,
                   ...profileFallbackUpdates,
                   updated_at: updatedAt
                 })

@@ -4,6 +4,7 @@ import supabase from '../../lib/supabase'
 import { analysisAPI, usersAPI } from '../../lib/api'
 import { XP_PER_LEVEL, levelUp } from '../../lib/progression'
 import { FaClipboardList, FaTrophy, FaStar, FaRocket, FaDownload } from 'react-icons/fa6'
+import { ZELIA_MASCOT_SRC } from '../../lib/brandAssets.js'
 
 function buildAvatarFromProfile(profile, seed = 'zelia') {
   try {
@@ -1312,8 +1313,8 @@ function Niveau10Legacy_DISABLED() {
               <FaStar className="w-6 h-6 text-yellow-500" />
             </div>
             <img
-              src={avatarUrl || '/assets/images/logo-dark.png'}
-              alt="Avatar Zélia"
+              src={ZELIA_MASCOT_SRC}
+              alt="La mascotte Zélia"
               className="mx-auto mt-6 h-32 w-32 rounded-2xl border border-gray-100 bg-white object-contain shadow-md"
             />
             <h3 className="mt-6 text-2xl font-extrabold text-gray-900">Merci pour le paiement !</h3>

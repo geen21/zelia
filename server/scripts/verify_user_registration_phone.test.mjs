@@ -211,7 +211,7 @@ test('phone normalization and required validation handle empty, French, internat
   assert.equal(isValidPhoneNumber('12345'), false)
 })
 
-test('user registration requires phone_number, persists it in profiles via DB trigger, and grants authenticated updates', async () => {
+test('user registration no longer requires a phone; existing clients can still submit a valid one', async () => {
   const fixture = await createPgFixture({ runTrigger: true })
   try {
     // 1. Register WITH phone number
@@ -247,7 +247,7 @@ test('user registration requires phone_number, persists it in profiles via DB tr
       phone_number: '+33 6 12 34 56 78'
     })
 
-    // 2. Reject missing phone number without creating an account
+    // 2. Create an account without a phone number.
     const withoutPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -262,8 +262,11 @@ test('user registration requires phone_number, persists it in profiles via DB tr
         }
       })
     })
-    assert.equal(withoutPhoneRes.status, 400)
-    assert.equal(fixture.createdUsers.length, 1)
+    assert.equal(withoutPhoneRes.status, 201)
+    const userWithoutPhone = (await withoutPhoneRes.json()).user
+    assert.equal(fixture.createdUsers.length, 2)
+    assert.equal(Object.hasOwn(fixture.createdUsers[1].user_metadata, 'phone_number'), false)
+    assert.equal((await fixture.pg.query('SELECT phone_number FROM profiles WHERE id=$1', [userWithoutPhone.id])).rows[0].phone_number, '')
 
     // Verify authenticated RLS & column-level GRANTs allow updating phone_number
     await fixture.pg.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userWithPhoneId])
@@ -292,7 +295,7 @@ test('user registration requires phone_number, persists it in profiles via DB tr
       })
     })
     assert.equal(invalidPhoneRes.status, 400)
-    assert.equal(fixture.createdUsers.length, 1)
+    assert.equal(fixture.createdUsers.length, 2)
   } finally {
     await fixture.close()
   }

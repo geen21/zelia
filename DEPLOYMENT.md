@@ -366,8 +366,12 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    après le portail école et les rattachements partenaires. Utiliser les
    migrations de cette version : la migration de dashboard conserve alors le
    déclencheur privé installé par celle des formulaires.
-2. Déployer ensemble l'API, le SSR et le client via `npm run build` depuis `client`.
-   Publier un créneau de test depuis `/admin/rendez-vous`. Recetter l'option
+2. Appliquer ou rejouer [la migration des dashboards partenaires](server/database/migration_partner_dashboards.sql)
+   avant le déploiement de l’API et du client. Elle ajoute l’enregistrement privé du numéro de rappel des offres partenaires.
+   Déployer ensemble l'API, le SSR et le client via `npm run build` depuis `client`.
+   Dans `/admin/rendez-vous`, publier des disponibilités réelles (heure de Paris) :
+   l’absence de créneaux futurs ouverts rend la réservation indisponible pour les élèves.
+   En préproduction, vérifier l’état vide puis publier un créneau et actualiser le bilan élève. Recetter l'option
    « Non merci », la réservation, le conflit et l'import `.ics`. Sur une fiche
    canonique, tester une demande sans compte et une demande autorisée vers un
    partenaire de recette. Vérifier que les demandes « Zélia seule » ne remontent

@@ -1,6 +1,6 @@
 import express from 'express'
 import { identifier } from '../utils/adminInput.js'
-import { isValidPhoneNumber, normalizePhoneNumber } from '../utils/userRegistration.js'
+import { isValidPhoneNumber } from '../utils/userRegistration.js'
 
 export const CALLBACK_DURATION_MINUTES = 20
 const UPCOMING_FIELDS = 'id,starts_at'
@@ -46,18 +46,20 @@ export function createOrientationCallbacksRouter({ db, authenticateToken, now = 
   const userBooking = (req) => upcoming().eq('user_id', req.user.id).eq('status', 'booked')
 
   router.get('/', handle(async (req, res) => {
-    const [available, booked] = await Promise.all([
+    const [available, booked, recontact] = await Promise.all([
       upcoming().eq('status', 'open').order('starts_at').limit(100),
-      userBooking(req).order('starts_at').limit(1).maybeSingle()
+      userBooking(req).order('starts_at').limit(1).maybeSingle(),
+      db.rpc('school_orientation_recontact_phone', { p_user: req.user.id })
     ])
-    if (available.error || booked.error) throw available.error || booked.error
-    res.json({ slots: available.data, booking: booked.data })
+    if (available.error || booked.error || recontact.error) throw available.error || booked.error || recontact.error
+    res.json({ slots: available.data, booking: booked.data, canReusePhone: Boolean(recontact.data) })
   }))
 
   router.post('/', handle(async (req, res) => {
     const slotId = identifier(req.body?.slotId, true)
-    const phone = typeof req.body?.phone === 'string' ? normalizePhoneNumber(req.body.phone) : ''
-    if (phone.length > 32 || !isValidPhoneNumber(phone)) return res.status(400).json({ message: 'Indique un numéro de téléphone valide.' })
+    const { data: phone, error: recontactError } = await db.rpc('school_orientation_recontact_phone', { p_user: req.user.id })
+    if (recontactError) throw recontactError
+    if (!isValidPhoneNumber(phone)) return res.status(400).json({ message: 'Aucun numéro de rappel partenaire n’est enregistré.' })
     const { data, error } = await db.rpc('orientation_book_callback', { p_user: req.user.id, p_slot: slotId, p_phone: phone })
     if (error) throw error
     res.status(201).json({ booking: data })

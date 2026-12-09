@@ -323,7 +323,7 @@
   border-radius: 12px;
   background: var(--ui-lime);
 }
-.equipe-more-card:nth-child(2) .equipe-more-icon { background: #fce8fa; }
+.equipe-more-card:nth-child(2) .equipe-more-icon { background: var(--ui-lilac); }
 .equipe-more-card h3 { font-size: 18px; font-weight: 800; }
 .equipe-more-card p { color: var(--ui-muted); font-size: 14px; margin-top: 4px; }
 .equipe-more-card .secondary-action { margin-top: auto; }

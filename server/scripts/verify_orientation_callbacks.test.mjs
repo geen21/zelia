@@ -82,3 +82,42 @@ test('only the booking owner can download an ICS with a reminder and no contact 
   assert.match(await response.text(), /DTSTART:20990610T083000Z\r\nDTEND:20990610T085000Z[\s\S]*BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M/)
   assert.doesNotMatch(renderCallbackCalendar({ id: slot, starts_at: starts, phone: '0612345678' }), /0612345678/)
 })
+
+test('the agenda can reuse a partner phone without returning it to the browser', async (t) => {
+  const phone = '06 11 22 33 44'
+  const slot = { id: '00000000-0000-4000-8000-000000000010', starts_at: '2099-06-10T08:30:00Z' }
+  const saved = []
+  const app = express()
+  app.use(express.json())
+  app.use(createOrientationCallbacksRouter({
+    db: {
+      from() {
+        return {
+          select() { return this }, gt() { return this }, eq() { return this }, order() { return this },
+          limit() { return this }, maybeSingle: async () => ({ data: null }),
+          then(resolve) { return Promise.resolve({ data: [slot] }).then(resolve) }
+        }
+      },
+      async rpc(name, args) {
+        if (name === 'school_orientation_recontact_phone') return { data: args.p_user === first ? phone : null }
+        assert.equal(name, 'orientation_book_callback')
+        saved.push(args)
+        return { data: slot }
+      }
+    },
+    authenticateToken(req, res, next) { req.user = { id: req.get('x-fixture-user') }; next() }
+  }))
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() }))
+  const request = (user, body) => fetch(`http://127.0.0.1:${server.address().port}`, {
+    method: body ? 'POST' : 'GET', headers: { 'x-fixture-user': user, 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  })
+  const response = await request(first)
+  assert.deepEqual(await response.json(), { slots: [slot], booking: null, canReusePhone: true })
+  assert.equal((await request(second, { slotId: slot.id })).status, 400)
+  assert.equal((await request(second, { slotId: slot.id, phone })).status, 400)
+  assert.equal((await request(first, { slotId: slot.id })).status, 201)
+  assert.deepEqual(saved, [{ p_user: first, p_slot: slot.id, p_phone: phone }])
+})

@@ -85,7 +85,7 @@ export const authAPI = {
 
 export const orientationCallbackAPI = {
   get: (options) => apiClient.get('/orientation/callback', options),
-  book: (payload) => apiClient.post('/orientation/callback', payload),
+  book: (slotId) => apiClient.post('/orientation/callback', { slotId }),
   calendar: (id) => apiClient.get(`/orientation/callback/${id}/calendar.ics`, { responseType: 'blob' })
 }
 
@@ -102,6 +102,9 @@ export const usersAPI = {
   // back via getExtraInfo() to know which tools are completed, so silently
   // no-op'ing this on tool routes made the progress bar never move.
   saveExtraInfo: (entries) => apiClient.post('/users/profile/extra-info', { entries }),
+  saveOrientationSelection: (candidates, partnerPhone) => apiClient.post('/users/orientation-selection', {
+    candidates, ...(partnerPhone == null ? {} : { partnerPhone })
+  }),
   getExtraInfo: () => apiClient.get('/users/profile/extra-info'),
   saveNotes: (notes) => isStandaloneToolRoute()
     ? buildToolModeResponse({ notes: Array.isArray(notes) ? notes : [] })

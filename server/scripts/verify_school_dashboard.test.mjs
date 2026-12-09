@@ -45,6 +45,7 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
       { type: 'formation', sourceTable: 'formation_france', rawId: '9007199254740993', requestMoreInformation: request, sharingVersion: version }
     ])
     const save = (text) => db.query('SELECT school_save_selection($1,$2,$3)', [student, text, 'Selection'])
+    const confirm = (candidates, phone) => db.query('SELECT school_save_orientation_selection($1,$2,$3,$4)', [student, JSON.stringify(candidates), 'Selection', phone])
     const dashboard = async (company = 1, filters = {}, limit = 50, offset = 0) =>
       (await db.query('SELECT school_dashboard($1,$2,$3,$4) result', [company, JSON.stringify(filters), limit, offset])).rows[0].result
     await save(selection(false))
@@ -61,6 +62,31 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.equal(result.leads[0].telephone, '06 12 34 56 78')
     assert.equal(result.leads[0].detailedAllowed, false, 'historical request does not allow detailed responses')
     assert.equal((await dashboard(2)).total, 0, 'homonym has no access')
+    const partnerChoice = { type: 'formation', sourceTable: 'ecoles_partenaires', rawId: partner, requestMoreInformation: true, sharingVersion: 'orientation-dossier-v1' }
+    const nationalChoice = JSON.parse(selection(true))[0]
+    await db.query("INSERT INTO school_catalog_links(company_id,source,formation_ref,validated_by) VALUES(2,'formation_france','1234',$1)", [owner])
+    await db.exec("INSERT INTO formation_france(id,etab_nom,nmc) VALUES(1234,'Autre école','Licence')")
+    await assert.rejects(confirm([partnerChoice], null), /PARTNER_RECONTACT_PHONE_REQUIRED/)
+    await assert.rejects(confirm([nationalChoice], '06 11 22 33 44'), /PARTNER_RECONTACT_NO_OFFER/)
+    await assert.rejects(confirm([{ ...partnerChoice, rawId: 'absent' }], '06 11 22 33 44'), /PARTNER_RECONTACT_OFFER_UNAVAILABLE/)
+    assert.equal((await dashboard()).leads[0].wantsPartnerRecontact, false)
+    await confirm([partnerChoice, { ...nationalChoice, rawId: '1234' }], '06 11 22 33 44')
+    const recontactLead = (await dashboard()).leads[0]
+    assert.equal(recontactLead.wantsPartnerRecontact, true)
+    assert.equal(recontactLead.telephone, '06 11 22 33 44')
+    assert.equal(redactLead(recontactLead).telephone, '•• •• •• •• ••')
+    const otherLead = (await dashboard(2)).leads[0]
+    assert.equal(otherLead.wantsPartnerRecontact, false)
+    assert.notEqual(otherLead.telephone, recontactLead.telephone)
+    const savedPhone = async () => (await db.query('SELECT school_orientation_recontact_phone($1) phone', [student])).rows[0].phone
+    assert.equal(await savedPhone(), recontactLead.telephone)
+    await db.query('INSERT INTO school_sharing_blocks(user_id,company_id) VALUES($1,1)', [student])
+    assert.equal((await dashboard()).total, 0)
+    assert.equal(await savedPhone(), null)
+    await db.exec('DELETE FROM school_sharing_blocks')
+    await confirm([nationalChoice], null)
+    assert.equal(await savedPhone(), null)
+    assert.equal((await dashboard()).leads[0].wantsPartnerRecontact, false)
     await db.query('INSERT INTO contact_submitted(user_id,formation_id) VALUES($1,$2)', [student, partner])
     result = await dashboard()
     assert.equal(result.total, 1)
@@ -102,6 +128,8 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     await db.exec(`SET ROLE authenticated`)
     await assert.rejects(db.query('SELECT * FROM school_portal_events'), /permission denied/)
     await assert.rejects(db.query('SELECT school_dashboard(1)'), /permission denied/)
+    await assert.rejects(db.query('SELECT school_orientation_recontact_phone($1)', [student]), /permission denied/)
+    await assert.rejects(confirm([partnerChoice], '06 11 22 33 44'), /permission denied/)
     await db.exec('RESET ROLE')
     await db.query('SELECT school_attach_account(1,$1,$2)', [owner, 'owner'])
     await assert.rejects(db.query('SELECT school_attach_account(2,$1,$2)', [owner, 'member']), /SCHOOL_ACCOUNT_ALREADY_ATTACHED/)

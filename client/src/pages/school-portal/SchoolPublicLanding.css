@@ -37,7 +37,7 @@
   padding: clamp(24px, 3.4vw, 48px);
   border: 2px solid var(--ui-line);
   border-radius: 32px;
-  background: #e9fbd6;
+  background: var(--ui-lime-soft);
   box-shadow: 6px 6px 0 var(--ui-ink);
 }
 
@@ -94,7 +94,7 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.school-inline-link:hover { color: #2b3547; }
+.school-inline-link:hover { color: var(--ui-focus); }
 
 .school-hero-panel {
   display: flex;
@@ -152,7 +152,7 @@
   font-size: 12px;
   font-weight: 800;
 }
-.school-hero-steps li:nth-child(2) .school-hero-step-num { background: #fce8fa; }
+.school-hero-steps li:nth-child(2) .school-hero-step-num { background: var(--ui-pink); }
 .school-hero-steps strong {
   display: block;
   font-size: 15px;
@@ -215,13 +215,13 @@
   background: var(--ui-lime);
   color: var(--ui-ink);
 }
-.school-benefit-card:nth-child(even) .school-benefit-icon { background: #fce8fa; }
+.school-benefit-card:nth-child(even) .school-benefit-icon { background: var(--ui-lilac); }
 .school-benefit-card h3 { font-size: 20px; font-weight: 800; }
 .school-benefit-card p { font-size: 14px; }
 
 .school-cta-band {
-  background: #f5f2ed;
-  border-block: 1px solid #ded9d3;
+  background: var(--ui-soft);
+  border-block: 1px solid var(--ui-rule);
 }
 .school-cta-inner {
   display: grid;

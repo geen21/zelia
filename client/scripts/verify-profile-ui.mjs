@@ -91,7 +91,7 @@ async function checkLayout(page) {
   await expect(page.locator('.ss-toggle')).toHaveCSS('height', '28px')
   await expect(page.locator('.ss-intro')).toHaveCSS('font-size', '13px')
   await expect(page.locator('.ss-details p')).toHaveCSS('font-size', '11px')
-  await expect(page.locator('.zp-identity-art')).toHaveCSS('background-color', 'rgb(193, 255, 114)')
+  await expect(page.locator('.zp-identity-art')).toHaveCSS('background-color', 'rgb(214, 251, 140)')
 }
 
 try {

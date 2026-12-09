@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import apiClient, { usersAPI } from '../lib/api.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
+import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
+import { readPersonalitySections } from '../lib/orientationPersonality.js'
 import { getPersonaBySlug } from '../lib/personas.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 
@@ -118,6 +120,7 @@ export default function Results() {
 		const type = firstText(candidate.type, raw.type).toLowerCase()
 		const isMetier = type === 'metier' || sourceTable.includes('metiers')
 		const isFormation = !isMetier
+		if (isFormation && candidate.requestMoreInformation === false) return null
 		const rawNm = Array.isArray(raw.nm) ? raw.nm.find(Boolean) : raw.nm
 		const compactFormationTitle = isFormation && !detail.title && !rawNm && candidate.subtitle
 			? String(candidate.subtitle).split(' - ')[0]
@@ -183,7 +186,6 @@ export default function Results() {
 		return candidates
 			.map(normalizeOrientationSelection)
 			.filter((candidate) => candidate && candidate.title)
-			.slice(0, 16)
 	}
 
 	const fetchOrientationSelections = async () => {
@@ -441,7 +443,7 @@ export default function Results() {
 
 		if (isMbti) {
 			// clone.skillsAssessment = null // Keep skillsAssessment for "Tes qualités"
-			if (clone.personalityAnalysis) {
+			if (clone.personalityAnalysis && !readPersonalitySections(clone.personalityAnalysis).length) {
 				clone.personalityAnalysis = ensureJobMentions(clone.personalityAnalysis, clone.jobRecommendations)
 			}
 		}
@@ -453,7 +455,8 @@ export default function Results() {
 				...clone.inscriptionResults,
 				jobRecommendations: inscriptionJobs
 			}
-			if (Array.isArray(inscriptionJobs) && clone.inscriptionResults.personalityAnalysis) {
+			if (Array.isArray(inscriptionJobs) && clone.inscriptionResults.personalityAnalysis
+				&& !readPersonalitySections(clone.inscriptionResults.personalityAnalysis).length) {
 				clone.inscriptionResults.personalityAnalysis = ensureJobMentions(clone.inscriptionResults.personalityAnalysis, inscriptionJobs)
 			}
 		}
@@ -467,28 +470,6 @@ export default function Results() {
 			}
 		}
 		return clone
-	}
-
-	const splitIntoParagraphs = (text) => {
-		if (!text || typeof text !== 'string') return []
-		const trimmed = text.trim()
-		if (!trimmed) return []
-		let blocks = trimmed.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
-		if (blocks.length > 1) return blocks
-		const sentences = trimmed.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean)
-		if (sentences.length <= 2) return [trimmed]
-		const grouped = []
-		for (let i = 0; i < sentences.length; i += 2) {
-			grouped.push(sentences.slice(i, i + 2).join(' '))
-		}
-		return grouped
-	}
-
-	const renderParagraphs = (text) => {
-		const paragraphs = splitIntoParagraphs(text)
-		return paragraphs.map((paragraph, index) => (
-			<p key={index} className="whitespace-pre-wrap text-text-primary leading-relaxed">{paragraph}</p>
-		))
 	}
 
 	function ensureJobMentions(text, jobs) {
@@ -580,118 +561,63 @@ export default function Results() {
 	}
 
 	const data = buildOrientationDisplayData(analysisData?.inscriptionResults || analysisData)
-	const persistedMetiers = orientationSelections.filter((selection) => selection.type === 'metier')
-	const restoredMetiers = orientationSelections.length > 0 && persistedMetiers.length === 0
-		? (Array.isArray(data?.jobRecommendations) ? data.jobRecommendations : [])
-			.map(normalizeJobRecommendation)
-			.filter(Boolean)
-			.map((job, index) => ({
-				id: `analysis-metier-${index}`,
-				type: 'metier',
-				typeLabel: 'Métier suggéré',
-				title: job.title,
-				subtitle: '',
-				description: '',
-				tags: job.skills,
-				link: '',
-				linkLabel: ''
-			}))
-		: []
-	const displayedSelections = [...orientationSelections, ...restoredMetiers]
-	const hasSelections = displayedSelections.length > 0
-	const formations = displayedSelections.filter((selection) => selection.type === 'formation')
-	const metiers = displayedSelections.filter((selection) => selection.type === 'metier')
-	const hasAnalysisDetail = Boolean(data?.personalityAnalysis || data?.skillsAssessment)
-	const showFallbackJobs = !hasSelections && Array.isArray(data?.jobRecommendations) && data.jobRecommendations.length > 0
-	const showFallbackStudies = !hasSelections && Array.isArray(data?.studyRecommendations) && data.studyRecommendations.length > 0
+	const resultPersona = getPersonaBySlug(data?.shareCardData?.orientationProfile?.personaSlug || '')
+	const formations = orientationSelections.filter((selection) => selection.type !== 'metier')
+	const metiers = orientationSelections.filter((selection) => selection.type === 'metier')
+	const fallbackJobs = metiers.length ? [] : data?.jobRecommendations || []
+	const fallbackStudies = formations.length ? [] : data?.studyRecommendations || []
+
+	const renderSelections = (selections) => (
+		<div className="results-selection-grid">
+			{selections.map((selection) => (
+				<div key={selection.id} className={`results-selection-card ${selection.type === 'metier' ? 'is-metier' : 'is-formation'}`}>
+					<div className="results-selection-top">
+						<span className="results-selection-type">{selection.typeLabel}</span>
+						{selection.link && (
+							<a href={withZeliaUtm(selection.link)} target="_blank" rel="noreferrer" className="results-selection-link">{selection.linkLabel}</a>
+						)}
+					</div>
+					<h3>{selection.title}</h3>
+					{selection.subtitle && <p className="results-selection-subtitle">{selection.subtitle}</p>}
+					{selection.description && <p className="results-selection-description">{selection.description}</p>}
+					{selection.tags.length > 0 && (
+						<div className="results-selection-tags">
+							{selection.tags.map((tag) => <span key={tag} className="results-selection-tag">{tag}</span>)}
+						</div>
+					)}
+				</div>
+			))}
+		</div>
+	)
 
 	return (
 		<div className="results-page">
 			<style>{resultsStyles}</style>
 			<ResultsHeader />
 
-			{personaInfo?.persona && (
-				<PersonaRevealCard persona={personaInfo.persona} avatarUrl={personaInfo.avatarUrl} />
-			)}
+			<PersonaRevealCard persona={resultPersona || personaInfo?.persona}
+				avatarUrl={analysisData?.avatarUrlBase || personaInfo?.avatarUrl} analysis={data} />
 
-			{hasSelections && (
-				<section className="results-card">
+			{formations.length > 0 && (
+				<section className="zelia-card bilan-card" aria-labelledby="app-results-formations">
 					<div className="results-section-head">
 						<div>
-							<h2>Formations & métiers gardés</h2>
+							<h2 className="bilan-section-title" id="app-results-formations">Tes formations validées</h2>
 							<p>Ta sélection validée dans le parcours d'orientation.</p>
 						</div>
 						<div className="results-count-chips">
-							<span className="results-chip results-chip-teal">{formations.length} formations</span>
-							<span className="results-chip results-chip-orange">{metiers.length} métiers</span>
+							<span className="results-chip results-chip-teal">{formations.length} formation{formations.length === 1 ? '' : 's'}</span>
 						</div>
 					</div>
-					<div className="results-selection-grid">
-						{displayedSelections.map((selection) => (
-							<div key={selection.id} className={`results-selection-card ${selection.type === 'metier' ? 'is-metier' : 'is-formation'}`}>
-								<div className="results-selection-top">
-									<span className="results-selection-type">{selection.typeLabel}</span>
-									{selection.link && (
-										<a href={withZeliaUtm(selection.link)} target="_blank" rel="noreferrer" className="results-selection-link">{selection.linkLabel}</a>
-									)}
-								</div>
-								<h3>{selection.title}</h3>
-								{selection.subtitle && <p className="results-selection-subtitle">{selection.subtitle}</p>}
-								{selection.description && <p className="results-selection-description">{selection.description}</p>}
-								{selection.tags.length > 0 && (
-									<div className="results-selection-tags">
-										{selection.tags.map((tag) => (
-											<span key={tag} className="results-selection-tag">{tag}</span>
-										))}
-									</div>
-								)}
-							</div>
-						))}
-					</div>
+					{renderSelections(formations)}
 				</section>
 			)}
 
-			{hasAnalysisDetail && (
-				<details className="results-card results-details">
-					<summary>Voir le détail de mon analyse</summary>
-					<div className="results-details-body">
-						{data.personalityAnalysis && (
-							<div>
-								<h3>Ce que ton profil raconte</h3>
-								<div className="results-paragraphs">{renderParagraphs(data.personalityAnalysis)}</div>
-							</div>
-						)}
-						{data.skillsAssessment && (
-							<div>
-								<h3>Tes forces</h3>
-								<div className="results-paragraphs">{renderParagraphs(data.skillsAssessment)}</div>
-							</div>
-						)}
-					</div>
-				</details>
-			)}
-
-			{showFallbackJobs && (
-				<section className="results-card">
-					<h2>Idées de métiers</h2>
+			{fallbackStudies.length > 0 && (
+				<section className="zelia-card bilan-card">
+					<h2 className="bilan-section-title">Pistes d’études</h2>
 					<div className="results-basic-grid">
-						{data.jobRecommendations.map((job, index) => (
-							<div key={index} className="results-basic-card is-orange">
-								<h3>{job.title}</h3>
-								{(job.skills || []).length > 0 && (
-									<ul>{job.skills.map((s, i) => <li key={i}>{s}</li>)}</ul>
-								)}
-							</div>
-						))}
-					</div>
-				</section>
-			)}
-
-			{showFallbackStudies && (
-				<section className="results-card">
-					<h2>Pistes d'études</h2>
-					<div className="results-basic-grid">
-						{data.studyRecommendations.map((study, index) => (
+						{fallbackStudies.map((study, index) => (
 							<div key={index} className="results-basic-card is-teal">
 								<h3>{study.degree}</h3>
 								<p>{study.type}</p>
@@ -700,15 +626,33 @@ export default function Results() {
 					</div>
 				</section>
 			)}
+
+			<OrientationPersonalityAnalysis headingId="app-results-personality" analysis={data?.personalityAnalysis} skills={data?.skillsAssessment} />
+
+			{(metiers.length > 0 || fallbackJobs.length > 0) && (
+				<section className="zelia-card bilan-card">
+					<h2 className="bilan-section-title">Des métiers qui pourraient te plaire</h2>
+					{metiers.length > 0 ? renderSelections(metiers) : <div className="results-basic-grid">
+						{fallbackJobs.map((job, index) => (
+							<div key={index} className="results-basic-card is-orange">
+								<h3>{job.title}</h3>
+								{(job.skills || []).length > 0 && (
+									<ul>{job.skills.map((s, i) => <li key={i}>{s}</li>)}</ul>
+								)}
+							</div>
+						))}
+					</div>}
+				</section>
+			)}
 		</div>
 	)
 }
 
 const resultsStyles = `
 .results-page {
-	--results-lime: var(--ui-lime, #c1ff72);
-	--results-pink: var(--ui-pink, #f68fff);
-	--results-ink: var(--ui-ink, #15151b);
+	--results-lime: var(--ui-lime);
+	--results-pink: var(--ui-pink);
+	--results-ink: var(--ui-ink);
 	width: 100%;
 	max-width: 900px;
 	margin: 0 auto;
@@ -716,7 +660,7 @@ const resultsStyles = `
 	flex-direction: column;
 	gap: 18px;
 	padding-bottom: 24px;
-	font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+	font-family: var(--ui-font-body);
 	color: #000;
 }
 .results-card {
@@ -778,7 +722,6 @@ const resultsStyles = `
 }
 
 .results-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.results-section-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
 .results-section-head p { margin: 4px 0 0; color: #6b7280; font-size: 14px; }
 .results-count-chips { display: flex; gap: 8px; font-size: 12px; color: #4b5563; }
 .results-chip { padding: 5px 12px; border-radius: 999px; font-weight: 700; }
@@ -798,13 +741,6 @@ const resultsStyles = `
 .results-selection-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .results-selection-tag { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.9); font-size: 11px; color: #374151; }
 
-.results-details summary { cursor: pointer; font-size: 17px; font-weight: 800; list-style: none; }
-.results-details summary::-webkit-details-marker { display: none; }
-.results-details summary::before { content: '+'; display: inline-block; width: 18px; font-weight: 800; }
-.results-details[open] summary::before { content: '−'; }
-.results-details-body { margin-top: 16px; display: flex; flex-direction: column; gap: 20px; }
-.results-details-body h3 { margin: 0 0 8px; font-size: 15px; font-weight: 750; }
-.results-paragraphs { display: flex; flex-direction: column; gap: 10px; color: #374151; font-size: 14px; line-height: 1.6; }
 
 .results-basic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
 .results-basic-card { border-radius: 16px; padding: 14px 16px; }

@@ -5,6 +5,7 @@ import { resolveAvatarUrl } from '../lib/avatar'
 import { normalizeExtraInfoEntries } from '../lib/userContext'
 import { ORIENTATION_VIDEO_COMPLETION_ID, ORIENTATION_VIDEO_ITEMS, ORIENTATION_VIDEO_TOOL_PATH } from '../lib/videoToolSequence'
 import { trackSiteEvent } from '../lib/analytics.js'
+import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 
 const ORIENTATION_VIDEO_DONE_IDS = ORIENTATION_VIDEO_ITEMS.map((video) => video.questionId)
 
@@ -37,17 +38,6 @@ const DASHBOARD_STEPS = [
   { actionId: 'interview', title: 'Simule un entretien', timeMin: 10, points: 45 }
 ]
 
-function buildAdvisorAvatarUrl() {
-  const params = new URLSearchParams({
-    seed: 'zelia-home-advisor',
-    size: '180',
-    radius: '18',
-    backgroundType: 'solid',
-    backgroundColor: 'fffbf7'
-  })
-  return `https://api.dicebear.com/9.x/lorelei/svg?${params.toString()}`
-}
-
 function getStoredAvatarUrl() {
   try {
     return localStorage.getItem('avatar_url') || ''
@@ -66,7 +56,7 @@ function isActionDone(action, extraInfoEntries, hasResults) {
 
 export default function ConversationalHome() {
   const navigate = useNavigate()
-  const [avatarUrl, setAvatarUrl] = useState(() => getStoredAvatarUrl() || buildAdvisorAvatarUrl())
+  const [avatarUrl, setAvatarUrl] = useState(getStoredAvatarUrl)
   const [firstName, setFirstName] = useState('')
   const [extraInfoEntries, setExtraInfoEntries] = useState([])
   const [hasResults, setHasResults] = useState(false)
@@ -91,8 +81,8 @@ export default function ConversationalHome() {
         setFirstName(profile?.first_name || profile?.prenom || '')
         setHasResults(Boolean(results))
         if (resolvedAvatar) setAvatarUrl(resolvedAvatar)
-      } catch {
-        if (active && !avatarUrl) setAvatarUrl(buildAdvisorAvatarUrl())
+      } catch (error) {
+        console.warn('Could not load the student dashboard', error)
       }
     })()
     return () => { active = false }
@@ -136,7 +126,7 @@ export default function ConversationalHome() {
 
       <section className="dash-card dash-greeting">
         <div className="dash-greeting-row">
-          <img className="dash-avatar" src={avatarUrl} alt="Avatar" />
+          <img className="dash-avatar" src={avatarUrl || ZELIA_MASCOT_SRC} alt={avatarUrl ? 'Ton avatar' : ''} />
           <div className="dash-greeting-text">
             <h1>Salut {firstName || 'toi'} !</h1>
             <p>Ton parcours sur-mesure t'attend</p>
@@ -171,7 +161,7 @@ export default function ConversationalHome() {
       </section>
 
       <Link to="/app/discuter" className="dash-card dash-chat-cta">
-        <img src={avatarUrl} alt="" aria-hidden="true" />
+        <img src={ZELIA_MASCOT_SRC} alt="" aria-hidden="true" />
         <div className="dash-chat-cta-text">
           <p>Discuter avec Zélia</p>
           <h2>Une question ? Pose-la directement à ta conseillère.</h2>
@@ -223,10 +213,10 @@ export default function ConversationalHome() {
 
 const styles = `
 .dash-home {
-  --dash-lime: var(--ui-lime, #c1ff72);
-  --dash-pink: var(--ui-pink, #f68fff);
-  --dash-ink: var(--ui-ink, #15151b);
-  --dash-cream: var(--ui-cream, #fffbf7);
+  --dash-lime: var(--ui-lime);
+  --dash-pink: var(--ui-pink);
+  --dash-ink: var(--ui-ink);
+  --dash-cream: var(--ui-cream);
   width: 100%;
   min-width: 0;
   max-width: 900px;
@@ -235,7 +225,7 @@ const styles = `
   flex-direction: column;
   gap: 18px;
   padding-bottom: 24px;
-  font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--ui-font-body);
   color: #000;
 }
 
@@ -346,8 +336,8 @@ const styles = `
   transition: transform .15s ease;
 }
 .dash-step-marker:hover { transform: scale(1.06); }
-.dash-step.is-done .dash-step-marker { background: var(--dash-lime); border-color: #a7ec4e; color: var(--dash-ink); }
-.dash-step.is-next .dash-step-marker { background: var(--dash-pink); border-color: #e859d9; color: #000; width: 48px; height: 48px; font-size: 19px; }
+.dash-step.is-done .dash-step-marker { background: var(--dash-lime); border-color: var(--ui-success); color: var(--dash-ink); }
+.dash-step.is-next .dash-step-marker { background: var(--dash-pink); border-color: var(--ui-violet); color: var(--ui-ink); width: 48px; height: 48px; font-size: 19px; }
 .dash-step-body { display: grid; gap: 6px; align-content: center; min-width: 0; }
 .dash-step strong { font-size: 15px; font-weight: 700; color: var(--dash-ink); overflow-wrap: anywhere; }
 .dash-step.is-upcoming strong { color: #9ca3af; font-weight: 600; }
@@ -366,7 +356,7 @@ const styles = `
   font-weight: 800;
 }
 .dash-step-meta span i { font-size: 13px; }
-.dash-step.is-next .dash-step-meta span { background: #fdeeff; color: #a83fae; }
+.dash-step.is-next .dash-step-meta span { background: var(--ui-lilac); color: var(--ui-focus); }
 .dash-step-cta {
   justify-self: start;
   display: inline-flex;
@@ -395,7 +385,7 @@ const styles = `
 .dash-chat-cta:hover { transform: translateY(-2px); }
 .dash-chat-cta img { width: 48px; height: 48px; border-radius: 14px; object-fit: contain; background: var(--dash-cream); border: 1px solid rgba(0,0,0,.08); }
 .dash-chat-cta-text { min-width: 0; }
-.dash-chat-cta-text p { margin: 0; color: #6b7280; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
+.dash-chat-cta-text p { margin: 0; color: var(--ui-muted); font-size: 13px; font-weight: 700; }
 .dash-chat-cta-text h2 { margin: 2px 0 0; font-size: 17px; font-weight: 800; line-height: 1.4; letter-spacing: -.01em; }
 .dash-chat-cta-btn {
   display: inline-flex;

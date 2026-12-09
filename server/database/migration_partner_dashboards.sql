@@ -45,6 +45,7 @@ ALTER TABLE public.school_portal_migration_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.school_portal_migration_state FROM PUBLIC,anon,authenticated;
 ALTER TABLE public.formation_info_requests ADD COLUMN IF NOT EXISTS sharing_version text;
 ALTER TABLE public.contact_submitted ADD COLUMN IF NOT EXISTS sharing_version text;
+ALTER TABLE public.school_portal_events ADD COLUMN IF NOT EXISTS partner_recontact_phone text;
 ALTER TABLE public.school_lead_status ADD COLUMN IF NOT EXISTS notification_error text;
 ALTER TABLE public.school_lead_status ADD COLUMN IF NOT EXISTS notification_locked_at timestamptz;
 ALTER TABLE public.school_registration_requests ADD COLUMN IF NOT EXISTS company_id bigint REFERENCES public.companies(id) ON DELETE SET NULL;
@@ -224,6 +225,7 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
       coalesce(bool_or(e.sharing_version='orientation-dossier-v1'),false) detailed_request,
       bool_or(e.source='formation_france') natural, bool_or(e.source='ecoles_partenaires') sponsored,
       array_agg(DISTINCT e.channel) channels,
+      max(e.partner_recontact_phone) FILTER (WHERE e.channel='questionnaire' AND e.source='ecoles_partenaires') partner_recontact_phone,
       jsonb_agg(jsonb_build_object('source',e.source,'reference',e.formation_ref,'channel',e.channel,'campus',l.campus,
         'date',e.occurred_at,'title',coalesce(f.nmc,p.formation_name,'Formation indisponible'),
         'link',coalesce(f.etab_url,f.fiche,p.link))) actions,
@@ -250,7 +252,8 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
   SELECT jsonb_build_object(
     'leadKey',g.lead_key,'user_id',g.user_id,'prenom',coalesce(nullif(p.first_name,''),u.raw_user_meta_data->>'first_name',g.guest_first,''),
     'nom',coalesce(nullif(p.last_name,''),u.raw_user_meta_data->>'last_name',g.guest_last,''),'email',coalesce(u.email,g.guest_email,''),
-    'telephone',coalesce(nullif(to_jsonb(p)->>'phone_number',''),nullif(u.raw_user_meta_data->>'phone_number',''),''),
+    'telephone',coalesce(g.partner_recontact_phone,nullif(to_jsonb(p)->>'phone_number',''),nullif(u.raw_user_meta_data->>'phone_number',''),''),
+    'wantsPartnerRecontact',g.partner_recontact_phone IS NOT NULL,
     'source',CASE WHEN cardinality(g.channels)=1 THEN g.channels[1] ELSE 'multiple' END,
     'channels',to_jsonb(g.channels),'origin',CASE WHEN g.natural AND g.sponsored THEN 'mixed' WHEN g.natural THEN 'natural' ELSE 'sponsored' END,
     'actions',g.actions,'inscrit_le',g.created_at,'status',coalesce(s.status,'nouveau'),'note',coalesce(s.note,''),
@@ -339,6 +342,53 @@ BEGIN
   INSERT INTO public.informations_complementaires(user_id,question_id,question_text,answer_text)
   VALUES(p_user,'orientation_final_selection',p_question,p_text);
 END $$;
+
+CREATE OR REPLACE FUNCTION public.school_save_orientation_selection(p_user uuid,p_text text,p_question text,p_phone text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE partner_refs text[];
+BEGIN
+  SELECT array_agg(DISTINCT coalesce(nullif(item->>'rawId',''),split_part(item->>'id',':',2)))
+  INTO partner_refs FROM jsonb_array_elements(public.school_selection_array(p_text)) item
+  WHERE item->>'type'='formation' AND item->>'sourceTable'='ecoles_partenaires'
+    AND item->'requestMoreInformation'='true'::jsonb;
+  IF cardinality(coalesce(partner_refs,ARRAY[]::text[])) > 0 THEN
+    IF p_phone IS NULL OR length(p_phone) > 32 OR p_phone !~ '^[+0-9 ().-]+$'
+      OR length(regexp_replace(p_phone,'[^0-9]','','g')) NOT BETWEEN 6 AND 20 THEN
+      RAISE EXCEPTION 'PARTNER_RECONTACT_PHONE_REQUIRED' USING ERRCODE='22023';
+    END IF;
+    IF EXISTS(SELECT 1 FROM unnest(partner_refs) AS selected(ref) WHERE NOT EXISTS(
+      SELECT 1 FROM public.ecoles_partenaires p WHERE p.id::text=selected.ref AND p.is_active IS TRUE AND p.show_in_results IS TRUE
+    )) THEN
+      RAISE EXCEPTION 'PARTNER_RECONTACT_OFFER_UNAVAILABLE' USING ERRCODE='P0002';
+    END IF;
+  ELSIF p_phone IS NOT NULL THEN
+    RAISE EXCEPTION 'PARTNER_RECONTACT_NO_OFFER' USING ERRCODE='22023';
+  END IF;
+
+  PERFORM public.school_save_selection(p_user,p_text,p_question);
+  UPDATE public.school_portal_events
+    SET partner_recontact_phone=p_phone
+    WHERE user_id=p_user AND channel='questionnaire' AND source='ecoles_partenaires'
+      AND formation_ref=ANY(partner_refs)
+      AND NOT EXISTS(SELECT 1 FROM public.school_sharing_blocks b
+        WHERE b.user_id=p_user AND b.company_id=school_portal_events.recipient_company_id);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.school_orientation_recontact_phone(p_user uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT e.partner_recontact_phone
+  FROM public.school_portal_events e
+  WHERE e.user_id=p_user AND e.channel='questionnaire' AND e.source='ecoles_partenaires'
+    AND e.partner_recontact_phone IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM public.school_sharing_blocks b
+      WHERE b.user_id=p_user AND b.company_id=e.recipient_company_id)
+  ORDER BY e.occurred_at DESC,e.event_key LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.school_save_orientation_selection(uuid,text,text,text),
+  public.school_orientation_recontact_phone(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.school_save_orientation_selection(uuid,text,text,text),
+  public.school_orientation_recontact_phone(uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.school_attach_account(p_company bigint,p_user uuid,p_role text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$

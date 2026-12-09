@@ -214,16 +214,17 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     const id = identifier(req.params.id, true)
     const users = await rpc('backoffice_users', { p_user_id: id })
     if (!users.items.length) return res.status(404).json({ message: 'Compte introuvable.' })
-    const [profile, extraInfo, schools, memberships, orientationResponses, orientationAnalysis, recommendations] = await Promise.all([
+    const [profile, extraInfo, schools, memberships, orientationResponses, orientationAnalysis, recommendations, partnerRecontactPhone] = await Promise.all([
       query(db.from('profiles').select('id,first_name,last_name,age,gender,department,school,phone_number,contact_preference,created_at').eq('id', id).maybeSingle()),
       query(db.from('informations_complementaires').select('question_id,answer_text').eq('user_id', id).like('question_id', 'orientation_%').neq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false })),
       query(db.from('companies').select('id,name,approved_at').eq('owner_id', id)),
       query(db.from('school_portal_members').select('id,company_id,role').eq('user_id', id)),
       query(db.from('user_responses').select('id,question_id,response,created_at,questions(content)').eq('user_id', id).eq('questionnaire_type', 'inscription').order('question_id').order('id')),
       query(db.from('user_results').select('id,job_recommendations,updated_at').eq('user_id', id).eq('questionnaire_type', 'inscription').order('updated_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()),
-      query(db.from('informations_complementaires').select('question_id,answer_text').eq('user_id',id).eq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false }).limit(1))
+      query(db.from('informations_complementaires').select('question_id,answer_text').eq('user_id',id).eq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false }).limit(1)),
+      rpc('school_orientation_recontact_phone', { p_user: id })
     ])
-    res.json({ user: users.items[0], profile: profile.data, extraInfo: [...(recommendations.data || []),...(extraInfo.data || [])], schools: schools.data || [], memberships: memberships.data || [], orientationResponses: orientationResponses.data || [], orientationAnalysis: orientationAnalysis.data, protectedAdmin: isProtectedAdmin(id) })
+    res.json({ user: users.items[0], profile: profile.data, partnerRecontactPhone, extraInfo: [...(recommendations.data || []),...(extraInfo.data || [])], schools: schools.data || [], memberships: memberships.data || [], orientationResponses: orientationResponses.data || [], orientationAnalysis: orientationAnalysis.data, protectedAdmin: isProtectedAdmin(id) })
   }))
   router.patch('/users/:id', run(async (req, res) => {
     const id = identifier(req.params.id, true)

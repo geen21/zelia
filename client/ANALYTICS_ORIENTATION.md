@@ -48,7 +48,7 @@ Use these dimensions to distinguish this funnel from historical v1/v3/v4 data.
 | `orientation_analysis_started` | Authenticated analysis starts | `orientation_step` |
 | `orientation_analysis_completed` | A new analysis has been generated and its response is ready | `orientation_step` |
 | `orientation_analysis_failed` | Authentication, answer submission, generation, or results fail | `orientation_error_stage`: `auth`, `submit_answers`, `generate`, `results` |
-| `orientation_formation_selection_changed` | A draft heart is toggled; no request is confirmed | `orientation_action`: `select` or `deselect` |
+| `orientation_formation_selection_changed` | « Ça m’intéresse » / « Validé » is toggled; no request is sent | `orientation_action`: `select` or `deselect` |
 | `orientation_step_completed` | The last questionnaire answer is accepted, or a formation decision is saved | `orientation_step`, `orientation_action`: `answer`, `confirm_formations` or `skip_formations`; formation decisions include `orientation_item_count` and `orientation_selected_count` |
 | `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
 
@@ -67,8 +67,9 @@ other phases use their position in the five-phase flow.
 On the results page, `persona` is counted as soon as the portrait and careers
 are ready; `formations` is counted after both formation sources settle. For a
 formation decision, `orientation_item_count` counts displayed national and
-partner offers, and `orientation_selected_count` counts confirmed requests
-for information. A heart toggle is **not** a `generate_lead`.
+partner offers, and `orientation_selected_count` counts requests recorded
+when the user clicks « Continuer ». With zero selections, that action records
+a decision without sharing. A toggle is **not** a `generate_lead`.
 
 ## Other site events
 

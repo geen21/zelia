@@ -1,22 +1,20 @@
 .tool-experience,
 .outils-page {
-  --tool-ink: var(--ui-ink, #15151b);
-  --tool-lime: var(--ui-lime, #c1ff72);
-  --tool-muted: var(--ui-muted, #505663);
-  --tool-line: var(--ui-line, #25252c);
+  --tool-ink: var(--ui-ink);
+  --tool-lime: var(--ui-lime);
+  --tool-muted: var(--ui-muted);
+  --tool-line: var(--ui-line);
   width: min(960px, 100%);
   margin: 0 auto;
   color: var(--tool-ink);
-  font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ui-font-body);
 }
 .tool-experience *, .outils-page * { box-sizing: border-box; }
 .tool-experience :where(button, input, textarea, select) { font: inherit; }
-.tool-experience :where(button, a, input, textarea, select):focus-visible,
-.outils-page :where(button, a):focus-visible { outline: 3px solid #547434; outline-offset: 4px; }
 .tool-experience :where(button) { cursor: pointer; }
 .tool-experience :where(button):disabled { cursor: default; }
 .tool-experience :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) { min-width: 0; max-width: 100%; font-size: 16px; }
-.tool-experience :where(input, textarea, select) { accent-color: #547434; }
+.tool-experience :where(input, textarea, select) { accent-color: var(--ui-violet); }
 .tool-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 12px; color: var(--tool-muted); font-size: 14px; font-weight: 700; text-decoration: none; }
 .tool-back:hover { color: #000; }
 .tool-header {
@@ -28,8 +26,8 @@
   background: #fff;
 }
 .tool-header > div { min-width: 0; }
-.tool-header-icon { display: grid; place-items: center; flex: 0 0 58px; width: 58px; height: 58px; border-radius: 18px; background: #eff8e5; color: #354d23; }
-.tool-header .tool-eyebrow, .outils-header .tool-eyebrow { margin: 0 0 7px; color: #547434; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.tool-header-icon { display: grid; place-items: center; flex: 0 0 58px; width: 58px; height: 58px; border-radius: 18px; background: var(--ui-lilac); color: var(--ui-focus); }
+.tool-header .tool-eyebrow, .outils-header .tool-eyebrow { margin: 0 0 7px; color: var(--ui-violet); font-size: 13px; font-weight: 700; }
 .tool-header h1, .outils-header h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); font-weight: 800; letter-spacing: -.025em; line-height: 1.12; overflow-wrap: anywhere; }
 .tool-header .tool-description { margin: 10px 0 0; color: var(--tool-muted); font-size: 15px; line-height: 1.55; }
 .tool-body { min-width: 0; }
@@ -68,8 +66,8 @@
 .tool-actions > .tool-primary:only-child { width: 100%; }
 .tool-progress { margin-bottom: 24px; }
 .tool-progress-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; color: var(--tool-muted); font-size: 13px; font-weight: 700; }
-.tool-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: #edf0e7; }
-.tool-progress-track > span { display: block; height: 100%; border-radius: inherit; background: #79b541; }
+.tool-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--ui-soft); }
+.tool-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--ui-violet); }
 .tool-question { margin: 0 0 20px; font-size: clamp(20px, 3vw, 25px); font-weight: 800; line-height: 1.35; }
 .tool-context { margin: 0 0 24px; padding: 18px; border-radius: 18px; background: #f7f9f2; color: #46513e; font-size: 15px; line-height: 1.6; }
 .tool-context strong { display: block; margin-bottom: 6px; color: #334127; }
@@ -93,7 +91,7 @@
   overflow-wrap: anywhere;
 }
 .tool-experience .tool-choice:hover:not(:disabled) { border-color: #79a94b; background: #f8fcf2; }
-.tool-experience .tool-choice.is-selected { border-color: #111827; background: #eff8e5; box-shadow: inset 0 0 0 1px #111827; }
+.tool-experience .tool-choice.is-selected { border-color: var(--ui-ink); background: var(--ui-lilac); box-shadow: inset 0 0 0 1px var(--ui-ink); }
 .tool-experience .tool-choice.is-correct { border-color: #769c4f; background: #eff8e5; }
 .tool-experience .tool-choice.is-incorrect { border-color: #ca7967; background: #fff2ec; }
 .tool-choice-key { display: grid; place-items: center; flex: 0 0 28px; min-height: 28px; border-radius: 9px; background: #edf0e7; color: #4a5b3b; font-size: 12px; font-weight: 800; }

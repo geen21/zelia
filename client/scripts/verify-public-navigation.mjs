@@ -92,7 +92,11 @@ try {
     try {
       let reference
       for (const path of paths) {
+        const compact = path === '/'
         await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' })
+        if (path === '/formations/123-navigation-test') {
+          await expect(page.getByRole('heading', { name: 'Formation introuvable' })).toBeVisible()
+        }
         const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
         await expect(nav).toHaveCount(1)
         const expectedLinks = [
@@ -101,15 +105,23 @@ try {
         const hasMetiers = await nav.locator('a[href="/metiers/"]').count() > 0
         if (process.env.VITE_METIER_PAGES_ENABLED !== undefined) assert.equal(hasMetiers, process.env.VITE_METIER_PAGES_ENABLED === 'true')
         if (hasMetiers) expectedLinks.push(['Métiers', '/metiers/'])
-        expectedLinks.push(['Formations', '/formations'], ["L'équipe", '/equipe'], ['Me connecter', '/login'], ['Me découvrir', '/orientation'])
+        expectedLinks.push(['Formations', '/formations'], ["L'équipe", '/equipe'], ['Me connecter', '/login'])
+        if (!compact) expectedLinks.push(['Me découvrir', '/orientation'])
         const links = nav.locator('.public-header__links > a')
         assert.deepEqual(await links.evaluateAll((elements) => elements.map((link) => [link.textContent.trim(), link.getAttribute('href')])), expectedLinks)
         await expect(nav.getByRole('link', { name: 'Accueil Zélia', exact: true })).toHaveAttribute('href', '/')
         const current = await signature(page)
-        if (!reference) reference = current
-        else assert.deepEqual(current, reference, `The menu must look identical on ${path} at ${width}px.`)
+        if (compact) {
+          const cta = nav.getByRole('link', { name: 'Commencer', exact: true })
+          await expect(cta).toBeVisible()
+          await expect(cta).toHaveAttribute('href', '/orientation')
+        } else if (!reference) {
+          reference = current
+        } else {
+          assert.deepEqual(current, reference, `The non-home menu must look identical on ${path} at ${width}px.`)
+        }
         const toggle = nav.getByRole('button')
-        if (width <= 900) {
+        if (compact || width <= 980) {
           await expect(toggle).toHaveAttribute('aria-controls', 'public-header-menu')
           await expect(toggle).toHaveAttribute('aria-expanded', 'false')
           await expect(nav.getByRole('link', { name: 'Parents', exact: true })).toBeHidden()
@@ -138,11 +150,12 @@ try {
       }
       for (const [name, path] of [['Écoles', '/espace-ecoles'], ['Parents', '/parents'], ["L'équipe", '/equipe'], ['Le blog', '/blog'], ['Formations', '/formations'], ['Accueil Zélia', '/']]) {
         const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
-        if (width <= 900 && path !== '/') await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
+        if (width <= 980 && path !== '/') await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
         await nav.getByRole('link', { name, exact: true }).click()
         await expect(page).toHaveURL(`${base}${path}`)
-        if (width <= 900) await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false')
-        assert.deepEqual(await signature(page), reference, 'Client-side navigation must preserve the shared menu.')
+        if (path === '/' || width <= 980) await expect(nav.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false')
+        if (path === '/') await expect(nav.getByRole('link', { name: 'Commencer', exact: true })).toBeVisible()
+        else assert.deepEqual(await signature(page), reference, 'Client-side navigation must preserve the shared menu.')
       }
       assert.deepEqual(errors, [])
       await page.goto(`${base}/espace-ecoles/connexion`, { waitUntil: 'domcontentloaded' })
@@ -152,7 +165,7 @@ try {
       await context.close()
     }
   }
-  console.log('Public navigation verified: identical links, appearance, responsive menu and keyboard behavior.')
+  console.log('Public navigation verified: compact home menu, shared navigation elsewhere, responsive bounds and keyboard behavior.')
 } finally {
   await browser.close()
 }

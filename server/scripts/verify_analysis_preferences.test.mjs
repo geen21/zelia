@@ -7,6 +7,14 @@ import { createClient } from '@supabase/supabase-js'
 import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '../utils/orientationSearchContext.js'
 import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
 import { zeliaGeminiText } from '../utils/zeliaGemini.js'
+import { PERSONALITY_SECTION_TITLES, readPersonalitySections } from '../../client/src/lib/orientationPersonality.js'
+
+const personalitySummary = [
+  'Tu prends goût aux activités où tu peux vérifier tes idées.',
+  'Tu avances mieux quand tu peux essayer une méthode.',
+  'Observe ce que les projets de groupe changent pour toi.'
+]
+const profileBody = PERSONALITY_SECTION_TITLES.map((title) => `## ${title}\n${'Tu observes la situation puis tu compares plusieurs façons de travailler ensemble. '.repeat(10).trim()}`).join('\n\n')
 
 const saved = [
   { id: 1, question_id: 'orientation_formation_preferences', answer_text: '["bts"]', created_at: '2026-01-01' },
@@ -60,7 +68,7 @@ test('study prioritisation uses the diploma title, never promises in a descripti
 })
 
 let fixtureIndex = 0
-async function routeFixture(t, { preferencesError = false, generationTimeout = false, model = 'gemini-2.5-flash' } = {}) {
+async function routeFixture(t, { preferencesError = false, generationTimeout = false, model = 'gemini-2.5-flash', shortAnalysis = false } = {}) {
   const userId = 'orientation-analysis-fixture'
   const state = { prompts: [], writes: [], requests: [] }
   const db = createClient('http://analysis.fixture', 'fixture-key', {
@@ -91,7 +99,8 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
         if (options.method === 'POST') {
           state.writes.push(JSON.parse(options.body))
           data = []
-        } else data = { share_image_url: null }
+        } else if (url.searchParams.has('questionnaire_type')) data = { share_image_url: null }
+        else data = state.writes
       } else assert.fail(`Unexpected analysis table ${table}`)
       return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
     } }
@@ -120,7 +129,7 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
     assert.deepEqual(payload.generationConfig.thinkingConfig, model === 'gemini-4-hydrogen' ? { thinkingLevel: 'low' } : { thinkingBudget: 512 })
     state.prompts.push(payload.contents[0].parts[0].text)
     if (generationTimeout) throw new DOMException('Fixture generation timeout', 'TimeoutError')
-    const text = `###Type de personalité###\nLe Bâtisseur\n###Analyse de personnalité###\nProfil de test.\n###Évaluation des compétences###\nRigueur.\n###Recommandations d'emploi###\n${['Chercheur', 'Biologiste', 'Physicien', 'Mathématicien', 'Ingénieur', 'Statisticien'].map((title, index) => `${index + 1}. ${title}\n - Compétences requises: Analyse, Rigueur`).join('\n')}\n###Recommandations d'études###\n1. Licence informatique\n Description: Poursuite en doctorat après master.\n2. Doctorat informatique\n Description: Recherche après un master.\n3. Master informatique\n Description: Diplôme national.`
+    const text = `###Type de personalité###\nLe Bâtisseur\n###Résumé de personnalité###\n${personalitySummary.join('\n')}\n###Analyse de personnalité###\n${shortAnalysis ? 'Profil de test.' : profileBody}\n###Évaluation des compétences###\nRigueur.\n###Recommandations d'emploi###\n${['Chercheur', 'Biologiste', 'Physicien', 'Mathématicien', 'Ingénieur', 'Statisticien'].map((title, index) => `${index + 1}. ${title}\n - Compétences requises: Analyse, Rigueur`).join('\n')}\n###Recommandations d'études###\n1. Licence informatique\n Description: Poursuite en doctorat après master.\n2. Doctorat informatique\n Description: Recherche après un master.\n3. Master informatique\n Description: Diplôme national.`
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ thought: true, text: 'Not an answer' }, { text }] } }] }), {
       headers: { 'Content-Type': 'application/json' }
     })
@@ -140,6 +149,7 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
     `import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '${new URL('../utils/orientationQuestionnaireContext.js', import.meta.url).href}';`,
     `import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '${new URL('../utils/orientationSearchContext.js', import.meta.url).href}';`,
     `import { requestZeliaGemini, zeliaGeminiText } from '${new URL('../utils/zeliaGemini.js', import.meta.url).href}';`,
+    `import { PERSONALITY_SECTION_TITLES, readPersonalitySections, readPersonalitySummary } from '${new URL('../../client/src/lib/orientationPersonality.js', import.meta.url).href}';`,
     source.slice(offset)
   ].join('\n')
   let router
@@ -153,14 +163,15 @@ async function routeFixture(t, { preferencesError = false, generationTimeout = f
   t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() }))
   return {
     state,
+    results: () => fetch(`http://127.0.0.1:${server.address().port}/analysis/my-results`),
     request: (payload = {}) => fetch(`http://127.0.0.1:${server.address().port}/analysis/generate-analysis`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     })
   }
 }
 
-test('real analysis route transmits stored degree/location choices and persists them, without paid model calls', async (t) => {
-  const { state, request } = await routeFixture(t)
+test('real analysis route persists structured personality and degree/location choices, without paid model calls', async (t) => {
+  const { state, request, results } = await routeFixture(t)
   const response = await request()
   assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
   assert.equal(state.prompts.length, 1)
@@ -170,9 +181,31 @@ test('real analysis route transmits stored degree/location choices and persists 
   assert.ok(state.prompts[0].includes(FORMATION_RECOMMENDATION_GUIDELINES))
   assert.equal(state.writes.length, 1)
   const written = state.writes[0]
+  assert.deepEqual(written.skills_data.personalitySummary, personalitySummary)
+  const sections = readPersonalitySections(written.personality_analysis)
+  assert.deepEqual(sections.map(({ title }) => title), PERSONALITY_SECTION_TITLES)
+  assert.equal(sections.flatMap(({ paragraphs }) => paragraphs).join(' ').split(/\s+/).length, 480)
+  const { analysis } = await response.json()
+  assert.deepEqual(analysis.personalitySummary, personalitySummary)
+  assert.equal(analysis.personalityAnalysis, written.personality_analysis)
+  const stored = await results()
+  assert.equal(stored.status, 200)
+  const { results: display } = await stored.json()
+  assert.deepEqual(display.inscriptionResults.personalitySummary, personalitySummary)
+  assert.equal(display.inscriptionResults.personalityAnalysis, analysis.personalityAnalysis)
   assert.deepEqual(written.skills_data.orientationProfile.searchProfile.formationPreferences, ['Master', 'Doctorat'])
   assert.equal(written.skills_data.orientationProfile.searchProfile.department, '06')
   assert.deepEqual(written.study_recommendations.slice(0, 2).map((study) => study.degree), ['Master informatique', 'Doctorat informatique'])
+})
+
+test('a short personality analysis is retried and never persisted as a complete result', async (t) => {
+  const { state, request } = await routeFixture(t, { shortAnalysis: true })
+  const response = await request()
+  assert.equal(response.status, 503)
+  assert.match((await response.json()).error, /incomplète/)
+  assert.equal(state.prompts.length, 3)
+  assert.match(state.prompts[1], /dernier essai/)
+  assert.equal(state.writes.length, 0)
 })
 
 test('failure to load saved preferences stops analysis rather than generating an unrelated profile', async (t) => {

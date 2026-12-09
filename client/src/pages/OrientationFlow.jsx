@@ -2,25 +2,26 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   PiArrowLeft,
+  PiArrowClockwise,
   PiArrowRight,
   PiBriefcase,
   PiCheckCircle,
-  PiGraduationCap,
-  PiHeart,
-  PiShareNetwork
+  PiGraduationCap
 } from 'react-icons/pi'
 import { orientationAPI, usersAPI, ecolesAPI } from '../lib/api.js'
 import { AI_JOB_DECK_SIZE } from '../lib/orientationJobs.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import SEO from '../components/SEO.jsx'
 import OrientationLoading from '../components/OrientationLoading.jsx'
-import OrientationFormationResults from '../components/OrientationFormationResults.jsx'
+import OrientationFormationResults, { FormationInterestButton, FormationInterestHint } from '../components/OrientationFormationResults.jsx'
+import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import OrientationCallback from '../components/OrientationCallback.jsx'
+import OrientationPartnerContact from '../components/OrientationPartnerContact.jsx'
 import { SCHOOL_SHARING_NOTICE, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
 import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
 import { buildNationalRelevanceProfile, getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
-import { getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
+import { DEPARTMENTS, getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
 import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
 import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers, getPersonaBySlug } from '../lib/personas.js'
@@ -28,6 +29,7 @@ import { getAnswerChoiceIndex, getAnswerChoices, isAgreementQuestion, isDilemmaQ
 import { generatePersonaShareCard } from '../lib/shareImage.js'
 import { trackOrientationEvent, trackSiteEvent } from '../lib/analytics.js'
 import { normalizeExtraInfoEntries } from '../lib/userContext.js'
+import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import './OrientationFlow.css'
 
 const QUESTION_LIMIT = 20
@@ -449,6 +451,67 @@ function hasAnalysisContent(results) {
 
 function selectionKey(ids) {
   return JSON.stringify([...ids].sort())
+}
+
+function selectedPartnerSchoolLabels(candidates) {
+  const schools = new Map()
+  candidates.forEach((candidate) => {
+    const school = getCandidateSchoolTitle(candidate)
+    const departmentCode = getDepartmentCode(candidate.raw?.department)
+    const department = DEPARTMENTS.find(([code]) => code === departmentCode)?.[1]
+    const location = department || candidate.raw?.city
+    const key = normalizeDiversityText(school)
+    if (!schools.has(key)) schools.set(key, { school, locations: new Set() })
+    if (location) schools.get(key).locations.add(location)
+  })
+  const formatter = new Intl.ListFormat('fr', { type: 'conjunction' })
+  return [...schools.values()].map(({ school, locations }) =>
+    locations.size ? `${school} (${formatter.format(locations)})` : school)
+}
+
+function formationSuggestionKeys(candidate) {
+  const raw = candidate.raw || {}
+  const school = raw.etab_uai || getCandidateSchoolTitle(candidate)
+  const place = raw.commune || raw.city
+  const title = getCandidateFormationTitle(candidate)
+  return [
+    candidate.id,
+    raw.canonical_slug && `canonical:${raw.canonical_slug}`,
+    raw.gta && raw.etab_uai && `source:${[raw.etab_uai, raw.gta, place].map(normalizeDiversityText).join('|')}`,
+    title && getCandidateSchoolTitle(candidate) && `label:${[title, getCandidateSchoolTitle(candidate), place].map(normalizeDiversityText).join('|')}`,
+    raw.nmc && school && `catalogue:${[raw.nmc, school, place].map(normalizeDiversityText).join('|')}`
+  ].filter(Boolean)
+}
+
+function withoutSeenFormations(candidates, seen) {
+  const keys = new Set(seen)
+  return candidates.filter((candidate) => {
+    const offerKeys = formationSuggestionKeys(candidate)
+    if (offerKeys.some((key) => keys.has(key))) return false
+    offerKeys.forEach((key) => keys.add(key))
+    return true
+  })
+}
+
+function restoreSelectedFormation(candidate) {
+  const raw = candidate.raw || {}
+  const title = candidate.detail?.title || candidate.title
+  if (candidate.sourceTable === 'ecoles_partenaires') {
+    return normalizePartnerFormation({
+      ...raw, id: candidate.rawId || raw.id, formation_name: raw.formation_name || title,
+      school_name: raw.school_name || candidate.schoolName, city: raw.city || candidate.city,
+      department: raw.department || candidate.department,
+      link: raw.link || candidate.link, match_score: candidate.matchScore
+    })
+  }
+  return {
+    ...normalizeFormation({
+      ...raw, id: candidate.rawId || raw.id, nm: raw.nm || [title],
+      etab_nom: raw.etab_nom || candidate.schoolName, commune: raw.commune || candidate.city,
+      etab_url: raw.etab_url || candidate.link, match_score: candidate.matchScore
+    }),
+    id: candidate.id
+  }
 }
 
 function pickStudyTitle(study) {
@@ -1045,7 +1108,8 @@ function pickCandidateRawSummary(candidate) {
       school_name: raw.school_name || '',
       formation_name: raw.formation_name || '',
       diploma_level: raw.diploma_level || '',
-      city: raw.city || ''
+      city: raw.city || '',
+      department: raw.department || ''
     }
   }
 
@@ -1129,26 +1193,6 @@ function getCandidateDisplay(candidate) {
     title: cleanDetailText(school, 140),
     subtitle: cleanDetailText([formation, location].filter(Boolean).join(' - '), 180)
   }
-}
-
-function formatPersonalityAnalysisText(value) {
-  const raw = String(value || '').trim()
-  if (!raw) return ''
-  if (/\n\s*\n/.test(raw)) return raw.replace(/\n{3,}/g, '\n\n')
-
-  const text = raw.replace(/\s+/g, ' ')
-  const sentences = text
-    .split(/(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ])/u)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean)
-
-  if (sentences.length <= 2) return text
-
-  const paragraphs = []
-  for (let index = 0; index < sentences.length; index += 2) {
-    paragraphs.push(sentences.slice(index, index + 2).join(' '))
-  }
-  return paragraphs.join('\n\n')
 }
 
 function candidateKey(candidate) {
@@ -1424,15 +1468,27 @@ export default function OrientationFlow() {
   const stageHeadingRef = useRef(null)
   const exitButtonRef = useRef(null)
   const focusExitRef = useRef(false)
+  const focusAgendaRef = useRef(false)
+  const agendaRef = useRef(null)
+  const resultsReturnScroll = useRef(null)
+  const continueResultsRef = useRef(null)
+  const newFormationsHeadingRef = useRef(null)
   const selectionInFlight = useRef(false)
   const analysisInFlight = useRef(false)
   const orientationStepTrackingRef = useRef('')
   const formationsViewedRef = useRef(false)
+  const catalogInventory = useRef({ candidates: [], queries: [] })
+  const partnerInventory = useRef([])
+  const seenFormationKeys = useRef(new Set())
+  const refreshController = useRef(null)
   const [initialProfileIdentity] = useState(() => normalizeProfileIdentity(getStoredJson(PROFILE_IDENTITY_KEY, DEFAULT_PROFILE_IDENTITY)))
   const [phase, setPhase] = useState(() => (Object.keys(getStoredAnswersProgress()).length > 0 ? 'questions' : 'intro'))
   const [confirmedSelectionKey, setConfirmedSelectionKey] = useState(null)
   const [savingSelection, setSavingSelection] = useState(false)
   const [selectionSaveError, setSelectionSaveError] = useState('')
+  const [partnerContactOpen, setPartnerContactOpen] = useState(false)
+  const [openAgenda, setOpenAgenda] = useState(false)
+  const [agendaAvailable, setAgendaAvailable] = useState(false)
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
@@ -1466,6 +1522,9 @@ export default function OrientationFlow() {
   const [dbFormationsError, setDbFormationsError] = useState('')
   const [dbFormationsNotice, setDbFormationsNotice] = useState('')
   const [nationalRetryCount, setNationalRetryCount] = useState(0)
+  const [earlierFormations, setEarlierFormations] = useState([])
+  const [refreshingFormations, setRefreshingFormations] = useState(false)
+  const [formationRefreshStatus, setFormationRefreshStatus] = useState(null)
   const [recommendationsSaveError, setRecommendationsSaveError] = useState('')
   const [recommendationsRetryCount, setRecommendationsRetryCount] = useState(0)
   const savedRecommendationsPayload = useRef(null)
@@ -1476,25 +1535,37 @@ export default function OrientationFlow() {
   const currentQuestion = questions[questionIndex]
   const analysisBlock = useMemo(() => getAnalysisBlock(analysisData), [analysisData])
   const activeMicroSteps = useMemo(() => getMicroStepsForIntent(intent), [intent])
-  const visiblePersonality = useMemo(() => {
-    if (!analysisBlock) return []
-    return [
-      analysisBlock.personalityAnalysis ? { label: 'Analyse', value: formatPersonalityAnalysisText(analysisBlock.personalityAnalysis), tone: 'analysis' } : null,
-      analysisBlock.skillsAssessment ? { label: 'Forces', value: String(analysisBlock.skillsAssessment), tone: 'forces' } : null
-    ].filter(Boolean)
-  }, [analysisBlock])
-
   const jobRecommendations = useMemo(() => getAnalysisJobCandidates(analysisData, 6), [analysisData])
   const formationRecommendations = useMemo(() => getAnalysisFormationCandidates(analysisData, 6), [analysisData])
   const visiblePartnerCandidates = useMemo(() => selectPartnerSchoolResults(partnerFormations)
     .flatMap(({ offers }) => offers).map(normalizePartnerFormation), [partnerFormations])
-  const formationCandidates = useMemo(() => [...dbFormations, ...visiblePartnerCandidates], [dbFormations, visiblePartnerCandidates])
-  const selectedFormationCount = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id)).length
+  const currentFormations = useMemo(() => [...dbFormations, ...visiblePartnerCandidates], [dbFormations, visiblePartnerCandidates])
+  const retainedFormations = useMemo(() => {
+    const currentIds = new Set(currentFormations.map(({ id }) => id))
+    return earlierFormations.filter(({ id }) => !currentIds.has(id))
+  }, [currentFormations, earlierFormations])
+  const formationCandidates = useMemo(() => [...retainedFormations, ...currentFormations], [retainedFormations, currentFormations])
+  const selectedFormations = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id))
+  const selectedFormationCount = selectedFormations.length
+  const selectedPartnerFormations = selectedFormations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
   const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
   // Settle both sources before showing the list, so partner cards won't
   // move the heart buttons under the user's pointer.
   const formationResultsReady = dbFormationsResolved && partnerFormationsResolved
   const formationsBusy = !formationResultsReady || dbFormationsLoading || partnerFormationsLoading
+
+  useEffect(() => {
+    if (partnerContactOpen || resultsReturnScroll.current === null) return
+    window.scrollTo({ top: resultsReturnScroll.current, behavior: 'instant' })
+    resultsReturnScroll.current = null
+    continueResultsRef.current?.focus({ preventScroll: true })
+  }, [partnerContactOpen])
+
+  useEffect(() => {
+    if (!selectionConfirmed || !openAgenda || !focusAgendaRef.current) return
+    focusAgendaRef.current = false
+    agendaRef.current?.focus()
+  }, [openAgenda, selectionConfirmed])
 
   useEffect(() => {
     if (phase !== 'results' || !analysisData) return
@@ -1508,7 +1579,10 @@ export default function OrientationFlow() {
           throw new Error('Invalid partner matching response')
         }
         if (!mounted) return
-        setPartnerFormations(matchedRes.data.matched)
+        partnerInventory.current = matchedRes.data.matched
+        setPartnerFormations(matchedRes.data.matched.filter((offer) => !formationSuggestionKeys(normalizePartnerFormation(offer))
+          .some((key) => seenFormationKeys.current.has(key))))
+        setFormationRefreshStatus(null)
       } catch (fetchError) {
         console.error('Partner formations fetch failed', fetchError)
         if (mounted) {
@@ -1523,6 +1597,13 @@ export default function OrientationFlow() {
     })()
     return () => { mounted = false }
   }, [phase, analysisData, partnerRetryCount])
+
+  useEffect(() => () => refreshController.current?.abort(), [phase])
+
+  useEffect(() => {
+    if (!formationRefreshStatus?.newBatch) return
+    newFormationsHeadingRef.current?.focus()
+  }, [formationRefreshStatus])
 
   useEffect(() => {
     if (!focusStepRef.current) return
@@ -1557,8 +1638,9 @@ export default function OrientationFlow() {
     if (phase === 'intro') return 'Bienvenue'
     if (phase === 'questions') return `Question ${Math.min(questionIndex + 1, questions.length)} / ${questions.length}`
     if (phase === 'info') return `Préférences ${infoIndex + 1} / ${Math.max(activeMicroSteps.length, 1)}`
+    if (partnerContactOpen) return 'Rappel par les écoles'
     return 'Ton bilan Zélia'
-  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length])
+  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length, partnerContactOpen])
 
   useEffect(() => {
     if (loading || error || !phase) return
@@ -1689,9 +1771,9 @@ export default function OrientationFlow() {
           const entry = normalizeExtraInfoEntries(selectionResponse).find(({ question_id }) => question_id === FINAL_SELECTION_QUESTION_ID)
           const candidates = JSON.parse(entry?.answer_text ?? 'null')
           if (!Array.isArray(candidates)) throw new Error('Missing saved orientation selection')
-          const ids = new Set(candidates
-            .filter((candidate) => candidate?.type === 'formation' && candidate.requestMoreInformation === true && candidate.id)
-            .map((candidate) => candidate.id))
+          const savedFormations = candidates.filter((candidate) => candidate?.type === 'formation' && candidate.requestMoreInformation === true && candidate.id)
+          const ids = new Set(savedFormations.map((candidate) => candidate.id))
+          setEarlierFormations(savedFormations.map(restoreSelectedFormation))
           setLikedFormationIds(ids)
           setConfirmedSelectionKey(selectionKey(ids))
         }
@@ -1748,11 +1830,19 @@ export default function OrientationFlow() {
       setAnalysisData(data.analysis)
       setLikedFormationIds(new Set())
       setConfirmedSelectionKey(null)
+      setPartnerContactOpen(false)
+      setOpenAgenda(false)
+      setAgendaAvailable(false)
       setSelectionSaveError('')
       setDbFormationsResolved(false)
       setPartnerFormationsResolved(false)
       setDbFormations([])
       setPartnerFormations([])
+      setEarlierFormations([])
+      setFormationRefreshStatus(null)
+      seenFormationKeys.current = new Set()
+      catalogInventory.current = { candidates: [], queries: [] }
+      partnerInventory.current = []
       trackOrientationEvent('orientation_analysis_completed', {
         orientation_step: 'analysis'
       })
@@ -1918,6 +2008,11 @@ export default function OrientationFlow() {
   )
 
   const goBack = () => {
+    if (phase === 'results' && partnerContactOpen) {
+      setPartnerContactOpen(false)
+      setSelectionSaveError('')
+      return
+    }
     lastAnswerAt.current = -Infinity
     completedMicroStep.current = null
     focusStepRef.current = true
@@ -2118,14 +2213,15 @@ export default function OrientationFlow() {
     return (scopedPlans.length ? scopedPlans : directPlans).slice(0, count)
   }
 
-  const getInitialFormationDeckCandidates = useCallback(async (profile, department, count = AI_FORMATION_DECK_SIZE) => {
+  const loadFormationSuggestions = useCallback(async (profile, department, { queries, signal } = {}) => {
     const nearHome = profile.study_location === 'near_home'
     const departmentName = resolveNationalDepartment(getStudyDepartmentCode(profile, department))
     if (nearHome && !departmentName) throw new Error('Précise ton département pour rechercher près de chez toi.')
     const context = { analysis: analysisData, profile: { ...profile, department: departmentName } }
     const result = await loadExplorerCatalog(orientationAPI.searchFormations, {
-      context, department: departmentName, pageSize: Math.min(40, count * 3)
+      context, department: departmentName, pageSize: 30, queries, signal
     })
+    if (!result) return null
     if (result.errors.length && !result.rows.length) throw result.errors[0]
     const hasSignals = buildNationalRelevanceProfile(context).groups.length > 0
     const cards = nationalExplorerCards(result.rows, context)
@@ -2135,11 +2231,15 @@ export default function OrientationFlow() {
       ...normalizeFormation(card.raw, index), title: card.title, matchScore: card.score
     }))
     return {
-      candidates: diversifyCandidates(candidates, { maxPerFormation: 1, maxPerSchool: 2 }).slice(0, count),
+      candidates: candidates.filter(isDatabaseCandidate),
+      queries: result.nextQueries,
       notice: nationalSearchNotice(profile, result.rows),
       error: result.errors.length ? 'Certaines formations nationales n’ont pas pu être chargées. Réessaie pour compléter les résultats.' : ''
     }
   }, [analysisData])
+
+  const getNewNationalSuggestions = (candidates, exclusions) =>
+    diversifyCandidates(withoutSeenFormations(candidates, exclusions), { maxPerFormation: 1, maxPerSchool: 2 }).slice(0, 8)
 
   const getFinalFormationSearchPlans = (profile, liked = [], count = AI_FORMATION_KEYWORD_COUNT) => {
     const plans = buildDirectFormationSearchPlans(profile, liked, count)
@@ -2159,12 +2259,13 @@ export default function OrientationFlow() {
     setDbFormationsNotice('')
     ;(async () => {
       try {
-        const result = await getInitialFormationDeckCandidates(microProfile, userDepartment, 10)
+        const result = await loadFormationSuggestions(microProfile, userDepartment)
         if (!mounted) return
-        const concrete = result.candidates.filter(isDatabaseCandidate).slice(0, 8)
-        setDbFormations(concrete)
+        catalogInventory.current = result
+        setDbFormations(getNewNationalSuggestions(result.candidates, seenFormationKeys.current))
         setDbFormationsNotice(result.notice)
         setDbFormationsError(result.error)
+        setFormationRefreshStatus(null)
       } catch (matchError) {
         console.warn('Formation matching failed', matchError)
         if (mounted) {
@@ -2178,7 +2279,58 @@ export default function OrientationFlow() {
       }
     })()
     return () => { mounted = false }
-  }, [phase, analysisData, getInitialFormationDeckCandidates, microProfile, userDepartment, nationalRetryCount])
+  }, [phase, analysisData, loadFormationSuggestions, microProfile, userDepartment, nationalRetryCount])
+
+  const refreshFormationSuggestions = async () => {
+    if (formationsBusy || refreshController.current || selectionInFlight.current || formationRefreshStatus?.exhausted) return
+    const controller = new AbortController()
+    refreshController.current = controller
+    setRefreshingFormations(true)
+    setFormationRefreshStatus(null)
+    const excluded = new Set([...seenFormationKeys.current, ...formationCandidates.flatMap(formationSuggestionKeys)])
+    try {
+      let inventory = catalogInventory.current
+      let nationals = getNewNationalSuggestions(inventory.candidates, excluded)
+      const retryIncomplete = dbFormationsError && !inventory.queries.length
+      let nationalError = dbFormationsError
+      if ((!nationals.length && inventory.queries.length) || retryIncomplete) {
+        const more = await loadFormationSuggestions(microProfile, userDepartment, {
+          queries: retryIncomplete ? undefined : inventory.queries, signal: controller.signal
+        })
+        if (!more || controller.signal.aborted) return
+        inventory = { candidates: mergeUniqueCandidates(inventory.candidates, more.candidates), queries: more.queries }
+        catalogInventory.current = inventory
+        nationals = getNewNationalSuggestions(inventory.candidates, excluded)
+        nationalError = more.error
+        setDbFormationsError(more.error)
+      }
+      const partners = partnerInventory.current.filter((offer) => !formationSuggestionKeys(normalizePartnerFormation(offer))
+        .some((key) => excluded.has(key)))
+      const offers = selectPartnerSchoolResults(partners)
+      if (nationals.length || offers.length) {
+        seenFormationKeys.current = excluded
+        setEarlierFormations(formationCandidates.filter(({ id }) => likedFormationIds.has(id)))
+        setDbFormations(nationals)
+        setPartnerFormations(partners)
+        setFormationRefreshStatus({ newBatch: true, message: 'Voici de nouvelles pistes.' })
+      } else {
+        setFormationRefreshStatus(nationalError || partnerFormationsError
+          ? { error: true, message: 'La recherche est incomplète. Tu peux réessayer ci-dessus.' }
+          : inventory.queries.length
+          ? { message: 'Pas de nouvelle piste dans ce lot. Tu peux poursuivre la recherche.' }
+          : { message: 'Aucune autre formation trouvée avec tes critères.', exhausted: true })
+      }
+    } catch (refreshError) {
+      if (controller.signal.aborted) return
+      console.error('Could not refresh orientation formations', refreshError)
+      setFormationRefreshStatus({ error: true, message: 'Impossible de chercher de nouvelles formations. Réessaie.' })
+    } finally {
+      if (refreshController.current === controller) {
+        refreshController.current = null
+        setRefreshingFormations(false)
+      }
+    }
+  }
 
   useEffect(() => {
     if (phase !== 'results' || formationsBusy) return
@@ -2209,7 +2361,7 @@ export default function OrientationFlow() {
   }, [phase, formationsBusy, formationCandidates, recommendationsRetryCount])
 
   const toggleFormationLike = (candidateId) => {
-    if (selectionInFlight.current) return
+    if (selectionInFlight.current || refreshController.current) return
     trackOrientationEvent('orientation_formation_selection_changed', {
       orientation_step: 'formations',
       orientation_action: likedFormationIds.has(candidateId) ? 'deselect' : 'select'
@@ -2223,48 +2375,57 @@ export default function OrientationFlow() {
     })
   }
 
-  const confirmFormationSelection = async (requestInfo) => {
-    if (formationsBusy || selectionConfirmed || selectionInFlight.current || (requestInfo && !selectedFormationCount)) return
+  const confirmFormationSelection = async (partnerPhone) => {
+    if (formationsBusy || refreshController.current || selectionConfirmed || selectionInFlight.current) return
+    if (selectedPartnerFormations.length && !partnerPhone) {
+      setSelectionSaveError('')
+      resultsReturnScroll.current = window.scrollY
+      setPartnerContactOpen(true)
+      return
+    }
     selectionInFlight.current = true
     setSavingSelection(true)
     setSelectionSaveError('')
-    const ids = new Set(requestInfo ? formationCandidates
-      .filter((candidate) => likedFormationIds.has(candidate.id))
-      .map((candidate) => candidate.id) : [])
-    const answerText = JSON.stringify([
+    const ids = new Set(selectedFormations.map((candidate) => candidate.id))
+    const candidates = [
       ...formationCandidates.map((candidate) => serializeFinalCandidate(candidate, ids.has(candidate.id))),
       ...jobRecommendations.map((candidate) => serializeFinalCandidate(candidate, false))
-    ])
+    ]
     try {
-      const { data } = await usersAPI.saveExtraInfo([{
-        question_id: FINAL_SELECTION_QUESTION_ID,
-        question_text: 'Sélection finale orientation',
-        answer_text: answerText
-      }])
+      const { data } = await usersAPI.saveOrientationSelection(candidates, partnerPhone)
       if (data?.message !== 'Saved') throw new Error('Missing orientation selection confirmation')
     } catch (saveError) {
-      console.error('Orientation selection save failed', saveError)
-      setSelectionSaveError('Tes choix n’ont pas pu être enregistrés. Réessaie.')
+      console.error('Orientation selection save failed', saveError.response?.status || saveError.name)
+      setSelectionSaveError(saveError.response?.data?.error || 'Tes choix n’ont pas pu être enregistrés. Réessaie.')
       return
     } finally {
       selectionInFlight.current = false
       setSavingSelection(false)
     }
     try {
-      localStorage.setItem(FINAL_SELECTION_QUESTION_ID, answerText)
+      localStorage.setItem(FINAL_SELECTION_QUESTION_ID, JSON.stringify(candidates))
       const savedSession = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
       if (savedSession) sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ ...savedSession, hasSelection: true }))
     } catch (storageError) {
       console.warn('Orientation selection cache update failed', storageError)
     }
-    focusExitRef.current = true
+    if (partnerPhone) {
+      resultsReturnScroll.current = null
+      focusAgendaRef.current = true
+      setOpenAgenda(true)
+    } else {
+      setOpenAgenda(false)
+      setAgendaAvailable(false)
+      focusExitRef.current = true
+    }
+    setPartnerContactOpen(false)
     setLikedFormationIds(ids)
     setConfirmedSelectionKey(selectionKey(ids))
     trackOrientationEvent('orientation_step_completed', {
       orientation_step: 'formations',
       orientation_item_count: formationCandidates.length,
       orientation_selected_count: ids.size,
-      orientation_action: requestInfo ? 'confirm_formations' : 'skip_formations'
+      orientation_action: ids.size ? 'confirm_formations' : 'skip_formations'
     })
   }
 
@@ -2338,7 +2499,7 @@ export default function OrientationFlow() {
   }
 
   const renderAvatarFace = (className = 'message-avatar') => (
-    <img src={avatarUrl} alt="Avatar Zélia" className={className} />
+    <img src={ZELIA_MASCOT_SRC} alt="La mascotte Zélia" className={className} width="88" height="88" />
   )
 
   const renderQuestionCard = () => {
@@ -2425,13 +2586,10 @@ export default function OrientationFlow() {
   )
 
   const renderFormationsPickerBlock = () => (
-    <section className="persona-card formations-picker-card" id="bilan-formations" tabIndex={-1} aria-labelledby="bilan-formations-title">
-      <div className="persona-card-head">
-        <div>
-          <span className="persona-kicker">Formations</span>
-          <h2 className="persona-name persona-name-section" id="bilan-formations-title">Tes pistes de formation</h2>
-        </div>
-        <PiGraduationCap className="results-section-icon" aria-hidden="true" />
+    <section className="zelia-card bilan-card formations-picker-card" id="bilan-formations" tabIndex={-1} aria-labelledby="bilan-formations-title">
+      <div className="bilan-card-heading">
+        <h2 className="bilan-section-title" id="bilan-formations-title">Les formations à explorer</h2>
+        <PiGraduationCap className="bilan-section-icon" aria-hidden="true" />
       </div>
 
       {formationsBusy && (
@@ -2443,7 +2601,7 @@ export default function OrientationFlow() {
       {formationResultsReady && partnerFormationsError && (
         <div className="formation-lead-empty" role="alert">
           <p>{partnerFormationsError}</p>
-          <button type="button" className="secondary-action" disabled={savingSelection} onClick={() => setPartnerRetryCount((count) => count + 1)}>
+          <button type="button" className="secondary-action" disabled={savingSelection || refreshingFormations} onClick={() => setPartnerRetryCount((count) => count + 1)}>
             Réessayer les formations partenaires
           </button>
         </div>
@@ -2451,7 +2609,7 @@ export default function OrientationFlow() {
       {formationResultsReady && dbFormationsError && (
         <div className="formation-lead-empty" role="alert">
           <p>{dbFormationsError}</p>
-          <button type="button" className="secondary-action" disabled={savingSelection} onClick={() => setNationalRetryCount((count) => count + 1)}>
+          <button type="button" className="secondary-action" disabled={savingSelection || refreshingFormations} onClick={() => setNationalRetryCount((count) => count + 1)}>
             Réessayer les formations nationales
           </button>
         </div>
@@ -2471,16 +2629,37 @@ export default function OrientationFlow() {
 
       {formationResultsReady && formationCandidates.length > 0 && (
         <>
-          <p className="formation-like-hint">
-            <PiHeart size={19} aria-hidden="true" />
-            Mets un cœur aux formations qui te plaisent. Rien n’est partagé avant ta confirmation.
-          </p>
+          <FormationInterestHint />
+          {retainedFormations.length > 0 && (
+            <section className="formation-retained" aria-labelledby="bilan-kept-formations-title">
+              <h3 id="bilan-kept-formations-title">Tes choix précédents</h3>
+              <ul>
+                {retainedFormations.map((candidate) => {
+                  const title = getCandidateFormationTitle(candidate)
+                  const school = getCandidateSchoolTitle(candidate)
+                  return (
+                    <li key={candidate.id}>
+                      <div><strong>{title}</strong><p>{school}{candidate.raw?.city || candidate.raw?.commune ? ` · ${candidate.raw.city || candidate.raw.commune}` : ''}</p></div>
+                      <FormationInterestButton
+                        id={candidate.id}
+                        name={[title, school, candidate.raw?.city || candidate.raw?.commune].filter(Boolean).join(', ')}
+                        liked={likedFormationIds.has(candidate.id)}
+                        disabled={savingSelection || refreshingFormations}
+                        onToggleLike={toggleFormationLike}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+          {seenFormationKeys.current.size > 0 && <h3 className="bilan-subheading" ref={newFormationsHeadingRef} tabIndex={-1}>Autres formations à explorer</h3>}
           <OrientationFormationResults
             formations={dbFormations}
             partners={partnerFormations}
             likedIds={likedFormationIds}
             onToggleLike={toggleFormationLike}
-            disabled={savingSelection}
+            disabled={savingSelection || refreshingFormations}
             getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
           />
         </>
@@ -2500,20 +2679,23 @@ export default function OrientationFlow() {
 
       {formationResultsReady && (
         <div className="formation-lead-empty is-followup">
-          <p className="formation-lead-empty-text">
-            {formationCandidates.length > 0
-              ? "Tu veux explorer d’autres pistes ?"
-              : dbFormationsError || partnerFormationsError
-                ? 'Tu peux aussi parcourir le catalogue.'
-                : "Aucune formation ne correspond exactement à ton profil pour le moment."}
+          <p className="formation-lead-empty-text" role={formationRefreshStatus?.error ? 'alert' : 'status'}>
+            {refreshingFormations
+              ? 'Recherche de nouvelles pistes…'
+              : formationRefreshStatus?.message || (formationCandidates.length
+                ? 'Tu veux d’autres suggestions ? Tes choix restent visibles.'
+                : dbFormationsError || partnerFormationsError
+                  ? 'Tu peux relancer la recherche.'
+                  : 'Aucune formation ne correspond exactement à ton profil pour le moment.')}
           </p>
           <button
             type="button"
-            className="formation-lead-empty-cta"
-            onClick={() => window.open('/formations', '_blank', 'noopener,noreferrer')}
+            className="zelia-button zelia-button--secondary"
+            onClick={refreshFormationSuggestions}
+            disabled={formationsBusy || refreshingFormations || savingSelection || formationRefreshStatus?.exhausted}
           >
-            <i className="ph ph-magnifying-glass" aria-hidden="true" />
-            Voir d'autres formations
+            <PiArrowClockwise aria-hidden="true" />
+            Proposer d’autres formations
           </button>
         </div>
       )}
@@ -2524,14 +2706,26 @@ export default function OrientationFlow() {
     const revealPersona = persona || computePersonaFromAnswers(questions, answers).persona
     return (
       <>
-        <div className="orientation-results-content">
-          <header className="zelia-card results-overview">
+        {partnerContactOpen && (
+          <div className="orientation-stage orientation-partner-contact-stage">
+            <OrientationPartnerContact
+              schools={selectedPartnerSchoolLabels(selectedPartnerFormations)}
+              saving={savingSelection}
+              error={selectionSaveError}
+              onContinue={confirmFormationSelection}
+              onBack={goBack}
+            />
+          </div>
+        )}
+        <div className="orientation-results-content" hidden={partnerContactOpen}>
+          <header className="results-overview">
             <h1 ref={stageHeadingRef} tabIndex={-1}>Ton bilan Zélia</h1>
-            <p>Ce qui te ressemble, des métiers à explorer et des formations à garder.</p>
+            <p>Retrouve ton profil et les pistes que tu peux explorer.</p>
             <nav className="results-jump-links" aria-label="Dans ton bilan">
-              <a href="#bilan-portrait">Portrait</a>
-              <a href="#bilan-metiers">Métiers</a>
+              <a href="#bilan-portrait">Profil</a>
               <a href="#bilan-formations">Formations</a>
+              {(analysisBlock?.personalityAnalysis || analysisBlock?.skillsAssessment) && <a href="#bilan-analyse">Analyse</a>}
+              <a href="#bilan-metiers">Métiers</a>
             </nav>
           </header>
 
@@ -2539,38 +2733,33 @@ export default function OrientationFlow() {
             <PersonaRevealCard
               persona={revealPersona}
               avatarUrl={avatarUrl}
+              analysis={analysisBlock}
               onShare={sharePersonaProfile}
+              onShareLink={shareOrientationLink}
               sharing={sharingPersona}
-              headingTag="h2"
               headingId="bilan-portrait-title"
             />
-            {visiblePersonality.length > 0 && (
-              <details className="personality-details">
-                <summary>Voir mon analyse de personnalité</summary>
-                <div className="recommendation-list">
-                  {visiblePersonality.map((item) => (
-                    <div key={item.label} className={`recommendation-row ${item.tone}`}>
-                      <span>{item.label}</span>
-                      <p className="analysis-value">{item.value}</p>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
           </section>
 
-          <section className="persona-card metier-reveal-card" id="bilan-metiers" tabIndex={-1} aria-labelledby="bilan-metiers-title">
-            <div className="persona-card-head metier-reveal-head">
-              <div className="metier-reveal-heading">
-                <span className="persona-kicker">Métiers</span>
-                <h2 className="persona-name" id="bilan-metiers-title">Des métiers qui pourraient te plaire</h2>
-              </div>
-              <PiBriefcase className="results-section-icon" aria-hidden="true" />
+          {renderFormationsPickerBlock()}
+
+          <OrientationPersonalityAnalysis
+            id="bilan-analyse"
+            headingId="bilan-analyse-title"
+            analysis={analysisBlock?.personalityAnalysis}
+            skills={analysisBlock?.skillsAssessment}
+            showIcon
+          />
+
+          <section className="zelia-card bilan-card metier-reveal-card" id="bilan-metiers" tabIndex={-1} aria-labelledby="bilan-metiers-title">
+            <div className="bilan-card-heading">
+              <h2 className="bilan-section-title" id="bilan-metiers-title">Des métiers qui pourraient te plaire</h2>
+              <PiBriefcase className="bilan-section-icon" aria-hidden="true" />
             </div>
             <p className="persona-tagline">
               {jobRecommendations.length
-                ? "Ces idées sont basées sur tes réponses. À toi de découvrir celles qui t'attirent."
-                : "On n'a pas encore assez d'infos pour te proposer des métiers précis, tu pourras les découvrir plus tard dans ton espace."}
+                ? 'Quelques idées à explorer à partir de tes réponses.'
+                : "Pas de métier précis proposé pour le moment. Tu peux en explorer d’autres depuis ton espace."}
             </p>
             {jobRecommendations.length > 0 && (
               <section className="metier-reveal-section" aria-labelledby="metier-reveal-list-heading">
@@ -2601,40 +2790,28 @@ export default function OrientationFlow() {
             )}
           </section>
 
-          {renderFormationsPickerBlock()}
-
-          {confirmedSelectionKey !== null && <OrientationCallback />}
-
-          <div className="results-share-strip">
-            <p>Tu peux aussi partager Zélia à tes potes pour les aider à y voir plus clair.</p>
-            <button
-              type="button"
-              className="persona-icon-btn"
-              onClick={shareOrientationLink}
-              disabled={sharingPersona}
-              aria-label="Partager le lien Zélia"
-              title="Partager le lien Zélia"
-            >
-              <PiShareNetwork size={22} aria-hidden="true" focusable="false" />
-            </button>
-          </div>
+          {confirmedSelectionKey !== null && <OrientationCallback key={confirmedSelectionKey} id="bilan-rendez-vous"
+            sectionRef={agendaRef} showAgenda={openAgenda} onAvailability={setAgendaAvailable} />}
         </div>
 
-        <footer className="orientation-results-actions" aria-label="Tes choix de formation">
+        <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={partnerContactOpen}>
           <div className="orientation-results-actions-inner">
             <div className="orientation-results-actions-copy">
               <p className="orientation-selection-status" role="status">
                 {savingSelection ? 'Enregistrement…' : selectionConfirmed ? (
                   <><PiCheckCircle size={18} aria-hidden="true" /> Choix enregistré</>
                 ) : !formationResultsReady ? 'Recherche des formations…' : selectedFormationCount ? (
-                  <><PiHeart size={18} aria-hidden="true" /> {selectedFormationCount} coup{selectedFormationCount === 1 ? '' : 's'} de cœur</>
+                  <><PiCheckCircle size={18} aria-hidden="true" /> {selectedFormationCount} formation{selectedFormationCount === 1 ? ' validée' : 's validées'}</>
                 ) : (
-                  'Aucun coup de cœur'
+                  'Aucune formation validée'
                 )}
               </p>
               {!selectionConfirmed && selectedFormationCount > 0 && (
-                <p className="orientation-sharing-notice" id="orientation-sharing-notice">{SCHOOL_SHARING_NOTICE}</p>
+                <p className="orientation-sharing-notice" id="orientation-sharing-notice">
+                  {selectedPartnerFormations.length > 0 ? 'Prochaine étape : ton numéro.' : 'En continuant, tu demandes des infos.'} {SCHOOL_SHARING_NOTICE}
+                </p>
               )}
+              {selectionConfirmed && agendaAvailable && <a className="orientation-appointment-link" href="#bilan-rendez-vous">Rendez-vous avec Zélia</a>}
               {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
             </div>
             <div className="orientation-results-buttons">
@@ -2654,23 +2831,16 @@ export default function OrientationFlow() {
                   Découvrir l'app <PiArrowRight size={18} aria-hidden="true" />
                 </button>
               ) : (
-                <>
-                  {selectedFormationCount > 0 && (
-                    <button
-                      type="button"
-                      className="zelia-button zelia-button--lime"
-                      disabled={formationsBusy || savingSelection}
-                      onClick={() => confirmFormationSelection(true)}
-                      aria-describedby="orientation-sharing-notice"
-                    >Demander des infos ({selectedFormationCount})</button>
-                  )}
-                  <button
-                    type="button"
-                    className={`zelia-button zelia-button--${selectedFormationCount ? 'secondary' : 'lime'}`}
-                    disabled={formationsBusy || savingSelection}
-                    onClick={() => confirmFormationSelection(false)}
-                  >Terminer sans demande</button>
-                </>
+                <button
+                  type="button"
+                  className="zelia-button zelia-button--lime"
+                  disabled={formationsBusy || refreshingFormations || savingSelection}
+                  onClick={() => confirmFormationSelection()}
+                  ref={continueResultsRef}
+                  aria-describedby={selectedFormationCount > 0 ? 'orientation-sharing-notice' : undefined}
+                >
+                  {selectionSaveError ? 'Réessayer' : 'Continuer'} <PiArrowRight size={18} aria-hidden="true" />
+                </button>
               )}
             </div>
           </div>

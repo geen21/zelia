@@ -10,10 +10,11 @@ export default function ZeliaTheme({ children }) {
   if (/^\/admin(?:\/|$)/.test(pathname) || (/^\/espace-ecoles\//.test(pathname) && !isSchoolLanding)) return children
 
   const isPublic = pathname === '/' || isSchoolLanding || /^\/(?:parents|equipe|blog|formations|metiers|legal)(?:\/|$)/.test(pathname)
+  const isHome = pathname === '/'
   const isLegal = pathname.startsWith('/legal/')
 
   return (
-    <div className={`zelia-ui${isPublic ? ' zelia-ui--public' : ''}`}>
+    <div className={`zelia-ui${isPublic ? ' zelia-ui--public' : ''}${isHome ? ' zelia-ui--home' : ''}`}>
       {isPublic ? (
         <>
           <div className="zelia-ui__public-content">

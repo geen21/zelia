@@ -493,7 +493,7 @@ export async function generatePersonaShareCard({
     const centerX = width / 2
     const posterBackground = persona.avatar?.bg || '#fffbf7'
 
-    // Mirror PersonaRevealCard's poster mode instead of the retired portrait-chinois design.
+    // Keep the same persona identity and colors as the on-screen card.
     ctx.fillStyle = posterBackground
     drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 48)
     ctx.fill()

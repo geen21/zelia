@@ -1,19 +1,79 @@
-import React, { useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowRight, FiArrowUpRight, FiBookOpen, FiCheck, FiCompass, FiFeather, FiGrid, FiHeart, FiMessageCircle, FiSend, FiShare2, FiShield, FiSmile, FiStar, FiUsers } from 'react-icons/fi'
+import { FiArrowRight, FiCheck, FiShare2 } from 'react-icons/fi'
 import SEO from '../components/SEO'
 import PublicHeader from '../components/PublicHeader'
 import BlogCover from './blog/BlogCover'
 import { latestEditorialCards } from './blog/blogPostCards.js'
+import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
+import { trackSiteEvent } from '../lib/analytics.js'
 import './blog/blog-editorial.css'
 import './Home.css'
-import { trackSiteEvent } from '../lib/analytics.js'
+
+const HomePersonaPreview = lazy(() => import('../components/HomePersonaPreview.jsx'))
+
+const examples = [
+  ['Lycée agricole', 'BTSA Productions animales', 'lime'],
+  ['CFA', 'BTS Systèmes constructifs bois', 'white'],
+  ['IUT', 'BUT Génie civil', 'white'],
+  ['Lycée', 'BTS Électrotechnique', 'pink'],
+  ['École', 'Bachelor Sport', 'white'],
+  ['Lycée maritime', 'BTSA Aquaculture', 'lime'],
+  ['Lycée', 'BTS MCO', 'pink'],
+  ['École d’art', 'DN MADE Graphisme', 'white'],
+  ['Université', 'Licence Géographie', 'white']
+]
+
+const comparisons = [
+  ['Te fait chercher seul, 40 onglets ouverts', 'Elle trouve des pistes, toi tu tries'],
+  ['« Tu veux faire quoi plus tard ? »', 'On commence par ce que tu aimes'],
+  ['Te noie sous les fiches', 'Tu reçois une sélection à explorer'],
+  ['Te laisse attendre des réponses', 'Tu choisis les partenaires qui peuvent te rappeler']
+]
+
+const outcomes = [
+  ['Ta carte de profil', 'Tes points forts et les domaines qui te ressemblent.'],
+  ['Des idées de métiers', 'Des pistes pour t’aider à imaginer la suite.'],
+  ['Des formations à explorer', 'Selon tes réponses et là où tu veux étudier.'],
+  ['Le dernier mot', 'Tu choisis quelles écoles partenaires tu veux solliciter.']
+]
+
+const faqs = [
+  { q: 'Vous vendez mes données ?', a: 'Non. Aimer une formation ne transmet rien. C’est toi qui confirmes ta demande avant que ton numéro de téléphone soit transmis aux partenaires que tu as choisis.' },
+  { q: 'C’est vraiment gratuit ?', a: 'Oui. Le test, ta carte, ton analyse de personnalité et les pistes de métiers et de formations sont gratuits.' },
+  { q: 'Combien d’écoles peuvent me contacter ?', a: 'Tu choisis les écoles partenaires que tu souhaites solliciter. Tu peux n’en choisir aucune. Une sélection ne garantit pas qu’une école t’appellera.' },
+  { q: 'Pourquoi créer un compte ?', a: 'Pour retrouver ton bilan et tes choix. Aucun téléphone n’est demandé à l’inscription : il est demandé dans le bilan si tu choisis de poursuivre avec une offre partenaire.' },
+  { q: 'Je suis déjà en études, ça marche pour moi ?', a: 'Oui. Le parcours t’aide aussi à faire le point sur ce que tu aimes et à explorer une autre voie.' },
+  { q: 'Vous êtes un établissement ?', a: 'L’espace écoles explique comment devenir partenaire et recevoir les demandes des élèves qui ont choisi vos formations.' }
+]
+
+function MascotScene() {
+  return (
+    <div className="zelia-home-avatar-scene">
+      <div className="home-orbit" aria-hidden="true" />
+      <picture className="zelia-home-avatar-frame">
+        <source srcSet={ZELIA_HERO_MASCOT_SRC} type="image/webp" />
+        <img className="zelia-home-avatar" src={ZELIA_MASCOT_SRC} alt="La mascotte Zélia, aux cheveux violets et aux lunettes rondes"
+          width="420" height="520" fetchpriority="high" />
+      </picture>
+      <div className="home-orbit-cards" aria-hidden="true">
+        {examples.map(([kind, title, tone]) => (
+          <div className={`home-orbit-card home-orbit-card--${tone}`} key={title}><small>{kind}</small><strong>{title}</strong></div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function Home() {
   const navigate = useNavigate()
   const location = useLocation()
+  const heroRef = useRef(null)
+  const finalRef = useRef(null)
+  const personaRef = useRef(null)
   const [shareStatus, setShareStatus] = useState('')
-  const latestPosts = latestEditorialCards
+  const [showMobileCta, setShowMobileCta] = useState(false)
+  const [showPersona, setShowPersona] = useState(false)
 
   const shareLanding = async () => {
     const shareData = {
@@ -71,164 +131,203 @@ export default function Home() {
     return () => { active = false }
   }, [location.hash, navigate])
 
-  const steps = [
-    { Icon: FiMessageCircle, title: 'Joue le jeu des 20 questions', detail: "Dis-nous ce qui te ressemble, puis précise ce que tu aimerais étudier. Pas de bonne ou de mauvaise réponse." },
-    { Icon: FiSmile, title: 'Découvre ton profil', detail: 'Ton portrait Zélia te montre tes forces et te donne des idées de métiers à explorer.' },
-    { Icon: FiCompass, title: 'Explore tes pistes de formation', detail: 'Des formations du catalogue national et de nos écoles partenaires, selon ton profil et tes envies.' },
-    { Icon: FiSend, title: 'À toi de choisir la suite', detail: 'Demande des infos sur les formations qui t’intriguent, ou garde simplement tes pistes pour plus tard.' }
-  ]
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setShowPersona(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '400px 0px' })
+    observer.observe(personaRef.current)
+    return () => observer.disconnect()
+  }, [])
 
-  const pillars = [
-    { Icon: FiHeart, title: '100% gratuit pour les élèves', detail: 'Le quiz, ton profil et tes pistes de formation ne te coûtent rien.' },
-    { Icon: FiGrid, title: 'De vraies écoles partenaires', detail: 'On te propose des formations réelles, pas juste des idées génériques.' },
-    { Icon: FiShield, title: 'Tes données, ton choix', detail: "Rien n'est transmis à une école sans que tu aies demandé à être recontacté·e." },
-    { Icon: FiFeather, title: 'Un profil qui te ressemble', detail: 'Basé sur tes réponses, pas sur un test générique copié-collé.' }
-  ]
-
-  const faqs = [
-    { q: 'Est-ce que Zélia est vraiment gratuit ?', a: "Oui. Le quiz d'orientation, la découverte de ton profil et les pistes de formation sont 100% gratuits pour les élèves." },
-    { q: 'Comment Zélia choisit les formations proposées ?', a: "Tes réponses, le type de formation qui t’intéresse et l’endroit où tu aimerais étudier guident les suggestions." },
-    { q: "Qu'est-ce qui se passe si je demande des infos sur une fiche ?", a: "Zélia reçoit ton message. Il est transmis à l’école rattachée uniquement si tu l’autorises. Ton bilan n’est pas joint." },
-    { q: 'Je suis un établissement, comment devenir partenaire ?', a: "Remplissez le formulaire d'inscription sur notre espace écoles. Notre équipe vous recontactera dans les 2 jours ouvrés." }
-  ]
+  useEffect(() => {
+    const hero = heroRef.current
+    const final = finalRef.current
+    const mobile = window.matchMedia('(max-width: 600px)')
+    let visible = false
+    const update = () => {
+      const next = mobile.matches && hero.getBoundingClientRect().bottom <= 0 && final.getBoundingClientRect().top >= window.innerHeight
+      if (next === visible) return
+      visible = next
+      setShowMobileCta(next)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
 
   return (
-    <main className="zelia-home">
-      <SEO
-        title="Zelia - Trouve ton orientation scolaire et professionnelle"
-        description="Zélia accompagne les 15-20 ans pour apprendre à mieux se connaître et préparer sereinement leur futur."
-        url="https://zelia.io/"
-      />
+    <div className="zelia-home">
+      <SEO title={HOME_SEO_TITLE} description={HOME_SEO_DESCRIPTION} url="https://zelia.io/" />
       <a className="zelia-home-skip" href="#landing-content">Aller au contenu</a>
-      <PublicHeader />
-
-      <section id="landing-content" className="zelia-home-hero zelia-home-container" tabIndex={-1} aria-labelledby="landing-title">
-        <div className="zelia-home-hero-content">
-          <h1 id="landing-title">Trouve les pistes <span>qui te ressemblent.</span> La suite, c’est toi qui la choisis.</h1>
-          <ul className="zelia-home-proof" aria-label="Les petits plus du quiz">
-            {['5 minutes', '20 questions originales', '100% gratuit'].map((item) => (
-              <li key={item}><FiCheck aria-hidden="true" />{item}</li>
-            ))}
-          </ul>
-          <p className="zelia-home-lead">
-            Pas besoin d’avoir déjà tout prévu : un quiz pour te découvrir, des idées de métiers et de vraies formations à explorer.
-          </p>
-          <div className="zelia-home-actions">
-            <Link to="/orientation" className="zelia-home-button zelia-home-button--primary">
-              Commencer ! <FiArrowUpRight aria-hidden="true" />
-            </Link>
-            <button type="button" className="zelia-home-button zelia-home-button--share" onClick={shareLanding}>
-              <FiShare2 aria-hidden="true" /> Partager à un.e proche
-            </button>
+      <PublicHeader compact />
+      <main id="landing-content" tabIndex={-1}>
+        <section className="home-band home-hero" ref={heroRef} aria-labelledby="landing-title">
+          <div className="zelia-home-container home-split">
+            <div className="home-copy">
+              <h1 id="landing-title">Le système d’orientation te repousse. <span>Zélia attire les formations à toi.</span></h1>
+              <p>Parle-nous de ce que tu aimes. Zélia te propose des formations qui te ressemblent, là où tu veux étudier. Toi, tu choisis qui peut te contacter.</p>
+              <ul className="home-proof" aria-label="Les repères du parcours">
+                <li>20 questions + 6 préférences</li><li>Gratuit pour toi</li><li>À ton rythme</li>
+              </ul>
+              <Link to="/orientation" className="zelia-button zelia-button--lime home-hero-cta">Je commence <FiArrowRight aria-hidden="true" /></Link>
+            </div>
+            <MascotScene />
           </div>
-          <p className="zelia-home-share-status" role="status">{shareStatus}</p>
-        </div>
-        <div className="zelia-home-avatar-scene">
-          <div className="zelia-home-avatar-frame">
-            <img
-              className="zelia-home-avatar"
-              src="https://api.dicebear.com/9.x/lorelei/svg?seed=zelia&size=560&radius=15"
-              alt="Avatar Zélia"
-              width="560"
-              height="560"
-              loading="eager"
-            />
-          </div>
-          <FiStar className="zelia-home-avatar-star" aria-hidden="true" />
-          <span className="zelia-home-avatar-label" aria-hidden="true">Zélia <FiHeart /></span>
-        </div>
-      </section>
+        </section>
 
-      <section className="zelia-home-steps zelia-home-section zelia-home-container" aria-labelledby="landing-steps-title">
-        <div className="zelia-home-section-heading">
-          <h2 id="landing-steps-title">Comment ça marche</h2>
+        <div className="home-ribbon">
+          <ul className="zelia-home-container"><li>Les formations viennent à toi</li><li>BTS, BUT, licences et plus</li><li>Tu choisis qui te contacte</li></ul>
         </div>
-        <ol className="zelia-home-steps-grid">
-          {steps.map(({ Icon, title, detail }, index) => (
-            <li key={title} className="zelia-home-step-card">
-              <div className="zelia-home-step-top"><Icon aria-hidden="true" /><span>0{index + 1}</span></div>
-              <h3>{title}</h3>
-              <p>{detail}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
 
-      <section className="zelia-home-pillars" aria-labelledby="landing-pillars-title">
-        <div className="zelia-home-pillars-inner zelia-home-section zelia-home-container">
-          <div className="zelia-home-section-heading">
-            <h2 id="landing-pillars-title">Pourquoi Zélia</h2>
-            <Link to="/orientation" className="zelia-home-button zelia-home-button--primary">Commencer ! <FiArrowUpRight aria-hidden="true" /></Link>
+        <section className="home-band home-dark" id="systeme" aria-labelledby="home-systeme-title">
+          <div className="zelia-home-container home-split">
+            <div className="home-copy">
+              <h2 id="home-systeme-title">T’es pas perdu. <span>C’est le système qui est mal foutu.</span></h2>
+              <p>On te demande de choisir ta voie avec des flyers plein les mains, des fiches interminables et des écoles qui ne répondent pas toujours. Ce n’est pas à toi de tout démêler.</p>
+            </div>
+            <table className="home-comparison">
+              <caption className="home-visually-hidden">Le parcours habituel et le parcours Zélia</caption>
+              <thead><tr><th scope="col">Le système</th><th scope="col">Avec Zélia</th></tr></thead>
+              <tbody>{comparisons.map(([before, after]) => <tr key={before}><td>{before}</td><td>{after}</td></tr>)}</tbody>
+            </table>
           </div>
-          <div className="zelia-home-pillars-grid">
-            {pillars.map(({ Icon, title, detail }) => (
-              <div key={title} className="zelia-home-pillar-card">
-                <Icon aria-hidden="true" />
-                <h3>{title}</h3>
-                <p>{detail}</p>
+        </section>
+
+        <section className="home-band" id="comment" aria-labelledby="home-how-title">
+          <div className="zelia-home-container">
+            <h2 id="home-how-title">Tu réponds sur toi. Zélia te propose des pistes.</h2>
+            <div className="home-how">
+              <div className="zelia-card home-how-questions">
+                <h3>20 questions + 6 préférences</h3>
+                <p>Parle de ce que tu aimes faire, des formations qui t’intéressent et de l’endroit où tu aimerais étudier.</p>
+                <blockquote>« Pour comprendre une panne, je préfère démonter l’objet plutôt qu’étudier son schéma. »</blockquote>
+                <p>Pas de bonne réponse, juste la tienne.</p>
               </div>
+              <FiArrowRight className="home-how-arrow" aria-hidden="true" />
+              <div className="zelia-card home-how-results">
+                <h3>Ce que tu retrouves dans ton bilan</h3>
+                <dl>{outcomes.map(([label, detail]) => <div key={label}><dt><FiCheck aria-hidden="true" />{label}</dt><dd>{detail}</dd></div>)}</dl>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-band home-violet" id="choix" aria-labelledby="home-choice-title">
+          <div className="zelia-home-container">
+            <div className="home-copy">
+              <h2 id="home-choice-title">Tu choisis qui peut te contacter.</h2>
+              <p>Mettre un cœur à une formation ne transmet rien. Tu gardes la main jusqu’à la confirmation.</p>
+            </div>
+            <div className="home-pair">
+              <article className="zelia-card home-contact-card">
+                <h3>Les écoles partenaires, si tu dis oui</h3>
+                <p>Si tu valides au moins une offre partenaire, tu peux laisser ton numéro aux écoles choisies pour qu’elles te rappellent.</p>
+              </article>
+              <article className="zelia-card home-contact-card">
+                <h3>Les autres formations, à explorer</h3>
+                <p>Retrouve les pistes du catalogue dans ton bilan. Elles ne déclenchent pas d’étape téléphone.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-band" id="carte" aria-labelledby="home-persona-title">
+          <div className="zelia-home-container home-split">
+            <div className="home-copy">
+              <h2 id="home-persona-title">Et toi, c’est quoi ta carte Zélia ?</h2>
+              <p>Ton profil prend la forme d’une carte avec tes points forts et les domaines qui peuvent te plaire. Garde-la pour toi ou partage-la.</p>
+              <Link to="/orientation" className="zelia-button zelia-button--lime">Découvrir ma carte <FiArrowRight aria-hidden="true" /></Link>
+            </div>
+            <div className="home-persona" ref={personaRef}>
+              <p className="home-persona-label">Exemple de carte dans le bilan</p>
+              {showPersona && (
+                <Suspense fallback={<p role="status">Chargement de la carte…</p>}>
+                  <HomePersonaPreview />
+                </Suspense>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="home-band home-lime" id="reorientation" aria-labelledby="home-reorientation-title">
+          <div className="zelia-home-container home-inline">
+            <div className="home-copy">
+              <h2 id="home-reorientation-title">Changer de voie, c’est une info. Pas un échec.</h2>
+              <p>Ta licence ou ton BTS ne te ressemble pas ? Tu peux refaire le point et explorer d’autres formations.</p>
+            </div>
+            <Link to="/orientation" className="zelia-button">Je me réoriente <FiArrowRight aria-hidden="true" /></Link>
+          </div>
+        </section>
+
+        <section className="home-band zelia-home-blog" id="blog" aria-labelledby="landing-blog-title">
+          <div className="zelia-home-container">
+            <div className="home-inline home-section-heading">
+              <div className="home-copy"><h2 id="landing-blog-title">Le système, expliqué cash.</h2><p>Des repères pour comprendre l’orientation sans te perdre dans les détails.</p></div>
+              <Link to="/blog" className="zelia-button zelia-button--secondary">Voir tous les articles <FiArrowRight aria-hidden="true" /></Link>
+            </div>
+            <div className="zelia-home-blog-grid">
+              {latestEditorialCards.map((post) => (
+                <article key={post.slug} className="zelia-home-blog-card" style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
+                  <Link to={`/blog/${post.slug}`} aria-labelledby={`landing-post-${post.slug}`}>
+                    <BlogCover post={post} />
+                    <div className="zelia-home-blog-body">
+                      <h3 id={`landing-post-${post.slug}`}>{post.title}</h3>
+                      <span className="zelia-home-blog-meta">{post.readingTime} de lecture <FiArrowRight aria-hidden="true" /></span>
+                    </div>
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="home-band home-audiences" aria-label="Parents et établissements">
+          <div className="zelia-home-container home-pair">
+            <article className="zelia-card home-audience home-audience--parents">
+              <h2>Vous voulez aider sans que ça finisse en dispute au dîner ?</h2>
+              <p>Une formation pas à pas pour accompagner votre enfant au lycée.</p>
+              <Link to="/parents" className="zelia-button zelia-button--secondary">Découvrir la formation parents</Link>
+            </article>
+            <article className="zelia-card home-audience home-audience--schools">
+              <h2>Arrêtez de chercher des candidats. Faites-vous trouver.</h2>
+              <p>Recevez les demandes des élèves qui ont choisi vos formations et accepté d’être recontactés.</p>
+              <Link to="/espace-ecoles" className="zelia-button zelia-button--secondary">Devenir école partenaire</Link>
+            </article>
+          </div>
+        </section>
+
+        <section className="home-band home-faq" id="faq" aria-labelledby="landing-faq-title">
+          <div className="zelia-home-container">
+            <h2 id="landing-faq-title">Ce que tout le monde demande</h2>
+            {faqs.map(({ q, a }) => (
+              <details className="home-faq-item" key={q}>
+                <summary>{q}</summary>
+                <p>{a}{q === 'Vous êtes un établissement ?' && <> <Link to="/espace-ecoles">Accéder à l’espace écoles</Link>.</>}</p>
+              </details>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="zelia-home-blog zelia-home-section zelia-home-container" aria-labelledby="landing-blog-title">
-        <div className="zelia-home-blog-heading">
-          <div className="zelia-home-section-heading">
-            <p className="zelia-home-kicker"><FiBookOpen aria-hidden="true" /> Le blog Zélia</p>
-            <h2 id="landing-blog-title">Un peu de lecture,<br />plein de déclics.</h2>
-            <p>Des conseils, des idées et l'actu décryptée pour y voir plus clair.</p>
+        <section className="home-band home-dark home-final" ref={finalRef} aria-labelledby="home-final-title">
+          <div className="zelia-home-container home-copy">
+            <h2 id="home-final-title">Arrête de chercher. <span>Fais-toi trouver.</span></h2>
+            <p>Un parcours gratuit pour y voir plus clair et des formations à explorer à ton rythme.</p>
+            <div className="home-actions">
+              <Link to="/orientation" className="zelia-button zelia-button--lime">Je commence maintenant <FiArrowRight aria-hidden="true" /></Link>
+              <button type="button" onClick={shareLanding} className="zelia-button zelia-button--secondary"><FiShare2 aria-hidden="true" />Partager le test</button>
+            </div>
+            <p className="home-share-status" role="status">{shareStatus}</p>
           </div>
-          <Link to="/blog" className="zelia-home-text-link">Voir tous les articles <FiArrowRight aria-hidden="true" /></Link>
-        </div>
-        <div className="zelia-home-blog-grid">
-          {latestPosts.map((post) => (
-            <article key={post.slug} className="zelia-home-blog-card" style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
-              <Link to={`/blog/${post.slug}`} aria-labelledby={`landing-post-${post.slug}`}>
-                <BlogCover post={post} />
-                <div className="zelia-home-blog-body">
-                  <span className="zelia-home-blog-category">{post.category}</span>
-                  <h3 id={`landing-post-${post.slug}`}>{post.title}</h3>
-                  <p>{post.description}</p>
-                  <div className="zelia-home-blog-meta"><span>{post.readingTime} de lecture</span><FiArrowUpRight aria-hidden="true" /></div>
-                </div>
-              </Link>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="zelia-home-audiences zelia-home-container" aria-label="Parents et établissements">
-        <div className="zelia-home-audience-card zelia-home-audience-card--parents">
-          <FiUsers className="zelia-home-audience-icon" aria-hidden="true" />
-          <p className="zelia-home-kicker">Pour les parents</p>
-          <h2>Devenez le meilleur allié orientation de votre enfant</h2>
-          <p>Une formation pas-à-pas pour l'accompagner au lycée avec sérénité, sans stress ni conflit.</p>
-          <Link to="/parents" className="zelia-home-text-link">Découvrir la formation <FiArrowUpRight aria-hidden="true" /></Link>
-        </div>
-        <div className="zelia-home-audience-card zelia-home-audience-card--schools">
-          <FiGrid className="zelia-home-audience-icon" aria-hidden="true" />
-          <p className="zelia-home-kicker">Établissements</p>
-          <h2>Vous êtes une école ou un centre de formation ?</h2>
-          <p>Rejoignez nos écoles partenaires et recevez les demandes des élèves qui s'intéressent à vos formations.</p>
-          <Link to="/espace-ecoles" className="zelia-home-text-link">Devenir partenaire <FiArrowUpRight aria-hidden="true" /></Link>
-        </div>
-      </section>
-
-      <section className="zelia-home-faq zelia-home-section zelia-home-container" aria-labelledby="landing-faq-title">
-        <div className="zelia-home-section-heading">
-          <h2 id="landing-faq-title">Questions fréquentes</h2>
-        </div>
-        <div className="zelia-home-faq-list">
-          {faqs.map((item) => (
-            <details key={item.q} className="zelia-home-faq-item">
-              <summary>{item.q}</summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-    </main>
+        </section>
+      </main>
+      {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation" className="zelia-button zelia-button--lime">Je commence <FiArrowRight aria-hidden="true" /></Link></div>}
+    </div>
   )
 }

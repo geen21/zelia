@@ -5,6 +5,7 @@
  * <title>, <meta>, Open Graph, Twitter Card, and JSON-LD tags
  * baked into the static HTML so that search engine crawlers and
  * social media scrapers see the right metadata without executing JS.
+ * The home page and supported blog routes also include rendered content.
  *
  * Runs automatically after `vite build`.
  */
@@ -16,6 +17,7 @@ import { createServer } from 'vite'
 import { blogPosts } from '../src/pages/blog/posts.js'
 import { blogImageUrl, blogPageTitle, buildBlogSchema, buildBlogIndexSchema } from '../src/pages/blog/blogSeo.js'
 import { prerenderMetiers } from './prerender-metiers.mjs'
+import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_SRC } from '../src/lib/brandAssets.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -36,9 +38,10 @@ const blogIndex = {
 const staticPublicPages = [
   {
     outputFile: ['home.html'],
-    title: 'Zelia - Trouve ton orientation scolaire et professionnelle',
-    description: 'Zélia accompagne les 15-20 ans pour apprendre à mieux se connaître et préparer sereinement leur futur.',
+    title: HOME_SEO_TITLE,
+    description: HOME_SEO_DESCRIPTION,
     url: `${ORIGIN}/`,
+    preloadImage: ZELIA_HERO_MASCOT_SRC,
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -235,6 +238,7 @@ async function main() {
   })
   try {
     const { renderBlogPage } = await vite.ssrLoadModule('/src/pages/blog/BlogPrerender.jsx')
+    const { renderHomePage } = await vite.ssrLoadModule('/src/pages/HomePrerender.jsx')
 
     // Blog index page
     {
@@ -278,7 +282,7 @@ async function main() {
 
     console.log(`\n✅ Pre-rendered ${count} blog pages with SEO meta tags and five full-text articles.`)
 
-    // Static public pages (head metadata + canonical + JSON-LD)
+    // Static public pages: prerender home content and keep per-route metadata.
     for (const pageMeta of staticPublicPages) {
       const html = injectSeo(template, {
         title: pageMeta.title,
@@ -289,9 +293,15 @@ async function main() {
         imageAlt: SITE_NAME,
         schema: pageMeta.schema
       })
+      const pageHtml = pageMeta.preloadImage
+        ? html.replace('</head>', `    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImage)}" fetchpriority="high" />\n  </head>`)
+        : html
+      const output = pageMeta.url === `${ORIGIN}/`
+        ? pageHtml.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="true">${renderHomePage()}</div>`)
+        : pageHtml
       const outPath = resolve(DIST, ...pageMeta.outputFile)
       mkdirSync(dirname(outPath), { recursive: true })
-      writeFileSync(outPath, html, 'utf-8')
+      writeFileSync(outPath, output, 'utf-8')
       console.log(`  ✓ ${pageMeta.url.replace(ORIGIN, '')}`)
     }
 

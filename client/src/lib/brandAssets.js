@@ -1,0 +1,5 @@
+export const ZELIA_MASCOT_SRC = '/assets/images/avatar-zelia.png'
+export const ZELIA_HERO_MASCOT_SRC = '/assets/images/avatar-zelia.webp'
+export const ZELIA_LOGO_SRC = '/static/images/logo-dark.png'
+export const HOME_SEO_TITLE = 'Test d’orientation gratuit et pistes de formation | Zélia'
+export const HOME_SEO_DESCRIPTION = 'Découvre ton profil, explore des métiers et trouve des formations qui te correspondent. Le parcours Zélia est gratuit et tu choisis qui peut te contacter.'

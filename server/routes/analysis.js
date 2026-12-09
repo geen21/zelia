@@ -7,6 +7,7 @@ import { authenticateToken } from '../middleware/auth.js'
 import { enforceOrientationRecommendationQuality, JOB_SELECTION_GUIDELINES, JOB_TITLE_GUIDELINES } from '../utils/orientationRecommendationGuard.js'
 import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '../utils/orientationQuestionnaireContext.js'
 import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '../utils/orientationSearchContext.js'
+import { PERSONALITY_SECTION_TITLES, readPersonalitySections, readPersonalitySummary } from '../../client/src/lib/orientationPersonality.js'
 
 // Ensure environment variables are loaded (redundant-safe)
 dotenv.config()
@@ -205,7 +206,8 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
     const searchProfileInstruction = `Prends en compte tous les repères de formation fournis : classe actuelle, moyenne dans les matières fortes, mobilité, matières fortes, formats de formation et univers professionnels. La moyenne est un indicateur de confort scolaire : elle guide le niveau d'accompagnement et la progressivité des pistes, sans exclure arbitrairement une formation.`
     const nuanceInstruction = QUESTIONNAIRE_NUANCE_INSTRUCTION
 
-    const prompt = `Vous êtes un conseiller d'orientation professionnel expert qui fournit des analyses courtes, utiles et chaleureuses en français. `
+    let lengthFeedback = ''
+    const prompt = `Tu es conseiller d’orientation. Écris en français comme tu parlerais à un élève : simple, précis et nuancé. Pas de slogan, de jargon psychologique ni de compliments génériques. `
       + `Vous devez synthétiser les tendances sans citer les questions, les réponses brutes, ni les numéros. `
       + `INTERDICTION ABSOLUE d'écrire des références comme Q2, Q14, question 3, réponse 8, item 12, ou toute mention similaire. `
       + `Votre tâche est de générer une réponse structurée qui DOIT IMPÉRATIVEMENT contenir EXACTEMENT les sections suivantes:\n\n`
@@ -213,8 +215,12 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       + `${personaInstruction}\n${aspirationInstruction}\n${formationPreferenceInstruction}\n${careerDomainInstruction}\n${searchProfileInstruction}\n${FORMATION_RECOMMENDATION_GUIDELINES}\n${nuanceInstruction}\n${interestInstruction}\n\n`
       + `###Type de personalité###\n`
       + `[Utilise exactement le persona calculé côté client quand il est fourni ; sinon choisis uniquement l'un des 12 personas ci-dessus. N'invente jamais un autre persona.]\n\n`
+      + `###Résumé de personnalité###\n`
+      + `[Exactement trois phrases de 20 mots maximum chacune, une par ligne : ce qui l’intéresse, comment il ou elle avance, ce qui peut l’aider à choisir. Tutoie l’élève ; pas de titre, de puces ni de répétition du nom du profil.]\n\n`
       + `###Analyse de personnalité###\n`
-      + `[Analyse synthétique de la personnalité de l'utilisateur, avec un langage simple et pédagogique. 160 à 220 mots maximum. Ne cite jamais les questions ni les réponses.]\n\n`
+      + `Rédige environ 500 mots utiles (450 à 550 mots, hors titres), répartis entre ces quatre titres, dans cet ordre. Écris chaque titre sur sa propre ligne, puis un ou deux paragraphes séparés par une ligne blanche :\n`
+      + `${PERSONALITY_SECTION_TITLES.map((title) => `## ${title}`).join('\n')}\n`
+      + `Relie les tendances à des situations concrètes (projet, cours, stage), sans inventer de vécu ou d’aptitudes. Précise ce que l’élève peut essayer pour vérifier une piste. Ne répète pas le résumé et ne cite aucune question.\n\n`
       + `###Évaluation des compétences###\n`
       + `[Forces principales en points clés, maximum 120 mots. Présentez sous forme de liste courte.]\n\n`
       + `###Recommandations d'emploi###\n`
@@ -249,7 +255,7 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
 
       const geminiResponse = await requestZeliaGemini(geminiApiKey, {
         generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 512 } },
-        contents: [{ parts: [{ text: prompt }] }]
+        contents: [{ parts: [{ text: `${prompt}${lengthFeedback}` }] }]
       }, { signal: generationSignal })
 
       if (!geminiResponse.ok) {
@@ -286,6 +292,20 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       // Vérifier si les recommandations sont vides
       const jobsEmpty = !sections.jobRecommendations || sections.jobRecommendations.length === 0
       const studiesEmpty = !sections.studyRecommendations || sections.studyRecommendations.length === 0
+      const personalitySummary = readPersonalitySummary(sections.personalitySummary)
+        .map((line) => stripQuestionReferences(line))
+      const personalitySections = readPersonalitySections(sections.personalityAnalysis)
+      const cleanSections = personalitySections.map(({ title, paragraphs }) => ({
+        title, paragraphs: paragraphs.map(stripQuestionReferences).filter(Boolean)
+      }))
+      const wordCount = cleanSections.flatMap(({ paragraphs }) => paragraphs)
+        .reduce((count, paragraph) => count + paragraph.split(/\s+/).length, 0)
+      const validPersonality = personalitySummary.length === 3
+        && new Set(personalitySummary).size === 3
+        && personalitySummary.every((line) => line && line.split(/\s+/).length <= 20)
+        && cleanSections.length === PERSONALITY_SECTION_TITLES.length
+        && cleanSections.every(({ paragraphs }) => paragraphs.length > 0)
+        && wordCount >= 450 && wordCount <= 550
 
       if (jobsEmpty) {
         console.warn(`Gemini returned empty job_recommendations for inscription (attempt ${attempt}/${MAX_RETRIES}) - retrying...`)
@@ -294,8 +314,14 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
         console.warn(`Gemini returned empty study_recommendations for inscription (attempt ${attempt}/${MAX_RETRIES}) - retrying...`)
       }
 
-      // Si tout est OK, sortir de la boucle
-      if (!jobsEmpty && !studiesEmpty) {
+      if (!validPersonality) {
+        console.warn(`Invalid inscription personality format (${wordCount} words, attempt ${attempt}/${MAX_RETRIES})`)
+        lengthFeedback = `\nÀ corriger : le dernier essai a fourni ${wordCount} mots dans les sections reconnues. Reprends les quatre titres ## exactement, vise 500 mots de texte, et écris exactement trois phrases distinctes de 20 mots maximum pour le résumé.`
+      }
+
+      if (!jobsEmpty && !studiesEmpty && validPersonality) {
+        sections.personalitySummary = personalitySummary
+        sections.personalityAnalysis = cleanSections.map(({ title, paragraphs }) => `## ${title}\n${paragraphs.join('\n\n')}`).join('\n\n')
         console.log(`Gemini inscription analysis successful on attempt ${attempt}`)
         break
       }
@@ -316,10 +342,10 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
             details: 'study_recommendations is empty after retries'
           })
         }
+        return res.status(503).json({ error: 'Ton analyse de personnalité est incomplète. Réessaie dans un instant.' })
       }
     }
 
-    sections.personalityAnalysis = stripQuestionReferences(limitWords(sections.personalityAnalysis, 220))
     sections.skillsAssessment = stripQuestionReferences(limitWords(sections.skillsAssessment, 120))
 
     // Store the results in user_results table
@@ -334,6 +360,7 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
         study_recommendations: sections.studyRecommendations,
         skills_data: {
           personalityType: sections.personalityType || null,
+          personalitySummary: sections.personalitySummary,
           orientationProfile: {
             personaSlug: String(orientationProfile.personaSlug || '').trim().slice(0, 80) || null,
             personaName: clientPersonaName || null,
@@ -365,6 +392,7 @@ router.post('/generate-analysis', authenticateToken, async (req, res) => {
       message: 'Analysis generated successfully',
       analysis: {
         personalityType: sections.personalityType,
+        personalitySummary: sections.personalitySummary,
         personalityAnalysis: sections.personalityAnalysis,
         skillsAssessment: sections.skillsAssessment,
         jobRecommendations: sections.jobRecommendations,
@@ -760,6 +788,7 @@ router.get('/results/:userId', authenticateToken, async (req, res) => {
     res.json({
       results: {
         personalityAnalysis: results.personality_analysis,
+        personalitySummary: results.skills_data?.personalitySummary || null,
         skillsAssessment: results.skills_assessment,
         jobRecommendations: results.job_recommendations,
         studyRecommendations: results.study_recommendations,
@@ -781,6 +810,7 @@ router.get('/results/:userId', authenticateToken, async (req, res) => {
 function parseGeminiResponse(text) {
   const sections = {
     personalityType: '',
+    personalitySummary: '',
     personalityAnalysis: '',
     skillsAssessment: '',
     jobRecommendations: [],
@@ -795,6 +825,9 @@ function parseGeminiResponse(text) {
     if (personalityTypeMatch) {
       sections.personalityType = cleanText(personalityTypeMatch[1])
     }
+
+    const summaryMatch = text.match(/###Résumé de personnalité###\s*(.*?)\s*(?=###|$)/s)
+    if (summaryMatch) sections.personalitySummary = cleanText(summaryMatch[1])
 
     const personalityAnalysisMatch = text.match(/###Analyse de personnalité###\s*(.*?)\s*(?=###|$)/s)
     if (personalityAnalysisMatch) {
@@ -1421,6 +1454,7 @@ router.get('/my-results', authenticateToken, async (req, res) => {
 
       return {
         personalityType,
+        personalitySummary: row.skills_data?.personalitySummary || null,
         personalityAnalysis,
         skillsAssessment,
         jobRecommendations,
@@ -1469,6 +1503,7 @@ router.get('/my-results', authenticateToken, async (req, res) => {
       results: {
         // Top-level = inscription (orientation) data for the orientation tab
         personalityType: primary.personalityType || null,
+        personalitySummary: primary.personalitySummary || null,
         personalityAnalysis: primary.personalityAnalysis || null,
         skillsAssessment: primary.skillsAssessment || null,
         jobRecommendations: primary.jobRecommendations || [],

@@ -159,6 +159,20 @@ Si les selections affichent **Lien indisponible** alors que leur URL est enregis
 
 Les suites locales n'envoient aucun email reel et ne verifient ni DNS ni configuration distante. Ne pas annoncer la mise en service sans recette Supabase/Resend. Voir le [guide de developpement](DEVELOPMENT.md#dashboards-et-comptes-partenaires).
 
+## Connecteur Grimp : production
+
+La V1 n'integre que Grimp. L'etablissement gere lui-meme son jeton dans `/espace-ecoles/connecteur` ; aucun jeton partenaire ne doit etre envoye a Zelia ni place dans le code, un ticket ou une variable globale du serveur.
+
+1. Sauvegarder la base et appliquer [migration_school_crm_grimp.sql](server/database/migration_school_crm_grimp.sql) apres les migrations du dashboard partenaire. Verifier que les deux tables et les RPC `school_crm_*` sont presentes.
+2. Generer **une seule fois** une cle de 32 octets sur l'environnement serveur avec `openssl rand -base64 32`, puis ajouter `CRM_CONNECTOR_ENCRYPTION_KEY=<valeur>` dans `server/.env` avec les autres secrets. Sauvegarder cette cle dans le gestionnaire de secrets du produit. Ne pas la faire tourner sans une procedure dediee : les jetons Grimp deja chiffres ne seraient plus lisibles.
+3. Executer `node scripts/configure_backoffice.mjs --check` depuis `server`. Le controle refuse le deploiement si la migration ou la cle CRM manque.
+4. Deployer backend puis client avec `npm run build`, et redemarrer PM2 avec `--update-env`. Le worker Grimp demarre uniquement quand `SUPABASE_SERVICE_ROLE_KEY` et la cle de chiffrement existent.
+5. Sur un compte proprietaire de staging puis de production, ouvrir **Connecteur CRM**, creer dans Grimp un jeton personnel limite aux campus voulus et au scope `leads:write`, le saisir dans l'onglet et cliquer **Tester et enregistrer**. Zelia rechiffre le jeton et ne le renvoie plus.
+6. Controler le compte, le campus et la formation affiches. Cliquer **Tester l'ecriture dans Grimp** avec une adresse de test controlee par l'etablissement : ce test cree volontairement un lead « Test Zelia a supprimer » sans notification instantanee. L'API refuse l'activation tant que cet appel reel n'a pas reussi. Verifier puis supprimer ce lead dans Grimp. L'activation ne met **aucun** historique en file. Avec une donnee de test, reveler ensuite un nouveau lead Zelia et verifier qu'un unique lead apparait dans Grimp, avec l'origine Zelia. En cas de reprise, `tracking.externalId` doit etre stable et Grimp doit renvoyer `created` ou `duplicate_ignored`.
+7. Ne lancer l'import historique qu'apres l'aperçu de periode et la confirmation separee. Les notifications Grimp restent desactivables par lead historique. Verifier sur `/espace-ecoles/connecteur` les etats en attente, transmis et en erreur, puis suspendre ou deconnecter le compte si la destination est incorrecte.
+
+Les tests locaux valident l'API, le SQL, le worker, le chiffrement, l'idempotence et l'interface, mais ne remplacent pas la recette avec le vrai tenant Grimp. Aucune annonce "connecteur actif" tant que l'etape 6 n'a pas ete realisee avec ce tenant.
+
 This document describes how to deploy the Zelia client and server on a Linux host. The instructions assume you have SSH access to the target machine and sudo privileges.
 
 > **Assumptions**
@@ -401,6 +415,9 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    En cas de `503` sur `/api/analysis/generate-analysis`, lire le champ `code`
    de la réponse réseau et le journal correspondant du service `zelia` : échec
    de lecture des préférences, bilan incomplet, échéance ou fournisseur indisponible.
+   Pour `ORIENTATION_ANALYSIS_INCOMPLETE`, vérifier `finishReason`, `fields` et
+   `issues` sur chaque tentative. En recette, choisir un seul département et
+   vérifier que le bilan s’affiche même si le catalogue n’y a aucune offre.
    Le nouveau format d’analyse et l’écran d’attente se déploient ensemble et ne
    nécessitent pas de migration SQL supplémentaire.
 

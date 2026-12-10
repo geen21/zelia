@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import SEO from '../components/SEO'
+import { Container } from '../ui/Primitives.jsx'
 import FormationInfoForm from '../components/FormationInfoForm.jsx'
-import BlogHeaderNav from './blog/BlogHeaderNav'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
 import './FormationPublic.css'
@@ -88,7 +88,7 @@ function FormationMonogram({ formation, size = 76 }) {
 function RelatedCard({ formation }) {
   const title = getFormationTitle(formation)
   return (
-    <Link to={`/formations/${getFormationSlug(formation)}`} className="fp-mini-card">
+    <Link to={`/formations/${getFormationSlug(formation)}`} className="fp-mini-card ui-hover-lift">
       <div className="fp-mini-monogram">
         {getInitials(formation.etab_nom || title)}
       </div>
@@ -185,7 +185,6 @@ export default function FormationPublicPage() {
   if (loading) {
     return (
       <div className="fp-page" style={{ minHeight: '100vh' }}>
-        <BlogHeaderNav />
         <div className="fp-skeleton-page" style={{ minHeight: '100vh' }}><div className="fp-spinner" /></div>
       </div>
     )
@@ -194,7 +193,6 @@ export default function FormationPublicPage() {
   if (loadError && !formation) {
     return (
       <div className="fp-page" style={{ minHeight: '100vh' }}>
-        <BlogHeaderNav />
         <div className="fp-empty" style={{ maxWidth: 520, margin: '0 auto', padding: '120px 24px', textAlign: 'center' }}>
           <h1>Chargement temporairement indisponible</h1>
           <p>Les informations de cette formation n&apos;ont pas pu être chargées pour le moment. Réessaie dans quelques instants.</p>
@@ -215,7 +213,6 @@ export default function FormationPublicPage() {
           url=""
           noindex
         />
-        <BlogHeaderNav />
         <div className="fp-empty" style={{ maxWidth: 520, margin: '0 auto', padding: '120px 24px', textAlign: 'center' }}>
           <h1>Formation introuvable</h1>
           <p>Cette formation n&apos;existe pas ou a été retirée. Explore les autres formations disponibles.</p>
@@ -292,10 +289,9 @@ export default function FormationPublicPage() {
         image={imageUrl || undefined}
         schema={schema}
       />
-      <BlogHeaderNav />
 
       <header className="fp-hero">
-        <div className="container">
+        <Container className="container ui-enter">
           <nav className="fp-breadcrumb" aria-label="Fil d'Ariane">
             <Link to="/">Accueil</Link>
             <span className="sep">/</span>
@@ -334,11 +330,11 @@ export default function FormationPublicPage() {
               <i className="ph ph-magic-wand" aria-hidden="true"></i>Est-ce fait pour moi ?
             </Link>
           </div>
-        </div>
+        </Container>
       </header>
 
       <main className="fp-body">
-        <div className="container">
+        <Container className="container">
           <div className="fp-grid">
             <div className="fp-main">
               <section className="fp-card">
@@ -509,7 +505,7 @@ export default function FormationPublicPage() {
               </div>
             </section>
           )}
-        </div>
+        </Container>
       </main>
     </div>
   )

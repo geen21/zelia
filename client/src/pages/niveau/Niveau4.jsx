@@ -8,6 +8,7 @@ import { generateZeliaShareImage } from '../../lib/shareImage'
 import { withZeliaUtm } from '../../lib/outboundUrl.js'
 import { FaXmark } from 'react-icons/fa6'
 import { ToolProgress } from '../../components/ToolExperience'
+import './Niveau4.css'
 
 let jsPdfFactoryPromise = null
 async function loadJsPdf() {
@@ -476,7 +477,6 @@ export default function Niveau4() {
   if (loading) {
     return (
       <div className="n4-page">
-        <style>{styles}</style>
         <div className="tool-panel n4-card n4-state">
           <div className="n4-spinner" />
           <p>Chargement…</p>
@@ -488,7 +488,6 @@ export default function Niveau4() {
   if (error) {
     return (
       <div className="n4-page">
-        <style>{styles}</style>
         <div className="tool-panel n4-card n4-state">
           <i className="ph ph-warning-circle" aria-hidden="true" />
           <p>{error}</p>
@@ -499,8 +498,6 @@ export default function Niveau4() {
 
   return (
     <div className="n4-page">
-      <style>{styles}</style>
-
       {phase === 'quiz' && currentQ && (
         <div className="tool-panel n4-card">
           <ToolProgress current={Math.min(total, qIdx + 1)} total={total} />
@@ -631,149 +628,3 @@ export default function Niveau4() {
     </div>
   )
 }
-
-const styles = `
-.n4-page {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-bottom: 24px;
-  font-family: var(--ui-font-body);
-  color: #000;
-}
-.n4-card {
-  position: relative;
-  background: #fff;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 28px;
-  box-shadow: 0 26px 60px -30px rgba(0,0,0,.22), 0 2px 10px rgba(0,0,0,.04);
-  padding: clamp(20px, 4vw, 32px);
-}
-.n4-header h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.1; }
-.n4-header p { margin: 4px 0 0; color: #6b7280; font-size: 14px; }
-.n4-card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 800; }
-.n4-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 750; }
-
-.n4-state { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.n4-state i { font-size: 30px; color: #6b7280; }
-.n4-state p { margin: 0; color: #6b7280; font-size: 14px; }
-.n4-spinner { width: 26px; height: 26px; border: 3px solid rgba(0,0,0,.12); border-top-color: #000; border-radius: 999px; animation: n4Spin .8s linear infinite; }
-@keyframes n4Spin { to { transform: rotate(360deg); } }
-.n4-dots { display: flex; align-items: center; gap: 9px; }
-.n4-dots span { width: 12px; height: 12px; border-radius: 999px; background: #111827; animation: n4Bounce 1s ease-in-out infinite; }
-.n4-dots span:nth-child(1) { background: #c1ff72; }
-.n4-dots span:nth-child(2) { background: #f68fff; animation-delay: .15s; }
-.n4-dots span:nth-child(3) { background: #111827; animation-delay: .3s; }
-@keyframes n4Bounce { 0%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-10px); } }
-
-.n4-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.n4-progress-track { flex: 1; height: 10px; border-radius: 999px; background: rgba(0,0,0,.08); overflow: hidden; }
-.n4-progress-track span { display: block; height: 100%; background: #c1ff72; border-radius: inherit; transition: width .3s ease; }
-.n4-progress-label { font-size: 13px; font-weight: 700; color: #111827; white-space: nowrap; }
-.n4-question { margin: 0 0 18px; font-size: 19px; font-weight: 700; line-height: 1.4; }
-.n4-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.n4-choice {
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(0,0,0,.14);
-  background: #fff;
-  color: #111827;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform .15s ease, background .15s ease, border-color .15s ease;
-}
-.n4-choice:hover { transform: translateY(-1px); }
-.n4-choice.is-selected { background: #111827; color: #c1ff72; border-color: #111827; }
-.n4-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
-.n4-inline-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: #fff1f8;
-  border: 1.5px solid #f68fff;
-}
-.n4-inline-error p { margin: 0; font-size: 14px; font-weight: 600; color: #111827; }
-
-.n4-btn-primary, .n4-btn-outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 20px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-  transition: transform .15s ease;
-}
-.n4-btn-primary { border: 1px solid #111827; background: #c1ff72; color: #111827; }
-.n4-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
-.n4-btn-primary:disabled { opacity: .6; cursor: default; }
-.n4-btn-outline { border: 1.5px solid rgba(0,0,0,.16); background: #fff; color: #111827; }
-.n4-btn-outline:hover:not(:disabled) { border-color: #000; transform: translateY(-1px); }
-.n4-btn-outline:disabled { opacity: .6; cursor: default; }
-
-.n4-paragraphs { display: flex; flex-direction: column; gap: 10px; color: #374151; font-size: 14px; line-height: 1.6; }
-.n4-paragraph { margin: 0; white-space: pre-wrap; }
-
-.n4-jobs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.n4-job-card { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 14px 16px; }
-.n4-job-card ul { margin: 0; padding-left: 18px; font-size: 13px; color: #4b5563; }
-
-.n4-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-
-.n4-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,.6);
-  padding: 16px;
-}
-.n4-modal {
-  position: relative;
-  background: #fff;
-  border-radius: 24px;
-  padding: 20px;
-  width: 100%;
-  max-width: 420px;
-  max-height: 88vh;
-  overflow-y: auto;
-}
-.n4-modal h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; padding-right: 32px; }
-.n4-modal-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  border: 0;
-  background: #111827;
-  color: #fff;
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-}
-.n4-modal-image { width: 100%; height: auto; border-radius: 14px; border: 1px solid rgba(0,0,0,.08); }
-.n4-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-
-@media (max-width: 640px) {
-  .n4-card { padding: 18px; border-radius: 22px; }
-  .n4-nav { flex-wrap: wrap; gap: 10px; }
-}
-`

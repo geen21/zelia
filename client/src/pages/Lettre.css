@@ -1,0 +1,202 @@
+.lettre-tool {
+  display: grid;
+  gap: 22px;
+  width: 100%;
+  color: var(--ui-ink);
+  font-family: var(--ui-font-body);
+}
+
+.lettre-form-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.5fr) minmax(180px, .7fr) minmax(150px, .5fr);
+  align-items: end;
+  gap: 16px;
+}
+
+.lettre-target {
+  position: relative;
+  min-width: 0;
+}
+
+.lettre-target > label,
+.lettre-field > label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.lettre-toggle-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lettre-toggle {
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 2px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.lettre-toggle.is-active {
+  background: var(--ui-pink);
+  box-shadow: 2px 2px 0 var(--ui-ink);
+}
+
+.lettre-input {
+  width: 100%;
+  min-height: 52px;
+}
+
+.lettre-suggestions {
+  position: absolute;
+  z-index: 20;
+  width: 100%;
+  max-height: 250px;
+  margin-top: 5px;
+  overflow: auto;
+  border: 2px solid var(--ui-line);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  box-shadow: 4px 4px 0 var(--ui-ink);
+}
+
+.lettre-suggestion {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-rule);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  text-align: left;
+}
+
+.lettre-suggestion:last-child {
+  border-bottom: 0;
+}
+
+.lettre-suggestion:hover {
+  background: var(--ui-lime-soft);
+}
+
+.lettre-suggestion strong {
+  font-size: 14px;
+}
+
+.lettre-suggestion small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.lettre-generate {
+  width: 100%;
+}
+
+.lettre-form-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.lettre-loading,
+.lettre-empty {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  padding: 36px 20px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+.lettre-empty > div {
+  font-size: 38px;
+}
+
+.lettre-empty p,
+.lettre-loading p {
+  max-width: 58ch;
+  margin: 0;
+  line-height: 1.65;
+}
+
+.lettre-output h3 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.lettre-result {
+  padding: clamp(18px, 2.8vw, 28px);
+  border: 1.5px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-cream);
+  color: var(--ui-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.lettre-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.lettre-action-btn {
+  min-height: 48px;
+  padding: 10px 18px;
+}
+
+.lettre-dots {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.lettre-dots span {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-lime);
+  animation: lettre-bounce 1s ease-in-out infinite;
+}
+
+.lettre-dots span:nth-child(2) {
+  background: var(--ui-pink);
+  animation-delay: .15s;
+}
+
+.lettre-dots span:nth-child(3) {
+  background: var(--ui-violet);
+  animation-delay: .3s;
+}
+
+@keyframes lettre-bounce {
+  0%, 80%, 100% { opacity: .55; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-8px); }
+}
+
+@media (max-width: 850px) {
+  .lettre-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lettre-submit .lettre-generate {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lettre-dots span {
+    animation: none;
+  }
+}

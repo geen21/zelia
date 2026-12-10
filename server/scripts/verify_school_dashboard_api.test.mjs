@@ -14,6 +14,7 @@ function fixture() {
       { id: 2, name: 'School B', owner_id: 'other', approved_at: '2026-01-01' }],
     school_portal_members: [{ id: 7, company_id: 1, user_id: member, role: 'member' }],
     school_portal_invitations: [], school_portal_audit: [], school_lead_reveals: [],
+    school_crm_connections: [], school_crm_deliveries: [],
     profiles: [{ id: pupil, first_name: 'Camille', phone_number: '0600000000' }],
     user_responses: [{ id: 1, user_id: pupil, questionnaire_type: 'inscription', question_id: 1, response: 'Sciences', questions: { content: 'Ta matière ?' } }],
     informations_complementaires: [{ id: 1, user_id: pupil, question_id: 'orientation_school_level', question_text: 'Classe actuelle', answer_text: '1ere', created_at: '2026-10-01' }],
@@ -31,6 +32,7 @@ function fixture() {
       const builder = {
         select() { return this }, eq(key, value) { filterKeys.push(key); filters.push((row) => String(row[key]) === String(value)); return this },
         neq(key, value) { filters.push((row) => row[key] !== value); return this },
+        in(key, values) { filters.push((row) => values.includes(row[key])); return this },
         like() { return this }, order() { return this }, limit(n) { end = n - 1; return this },
         range(a, b) { offset = a; end = b; return this }, maybeSingle() { single = true; return this },
         single() { single = true; return this },
@@ -51,9 +53,12 @@ function fixture() {
             let result = matches
             if (operation === 'insert') { rows.push({ id: rows.length + 1, ...payload }); result = [rows.at(-1)] }
             if (operation === 'upsert') {
-              const previous = rows.find((row) => row.company_id === payload.company_id && (payload.email ? row.email === payload.email : row.lead_key === payload.lead_key))
+              const previous = rows.find((row) => row.company_id === payload.company_id && (
+                payload.provider ? row.provider === payload.provider
+                  : payload.email ? row.email === payload.email : row.lead_key === payload.lead_key
+              ))
               if (previous) Object.assign(previous, payload)
-              else rows.push({ id: rows.length + 1, ...payload })
+              else rows.push({ id: table === 'school_crm_connections' ? 'grimp-connection' : rows.length + 1, ...payload })
               result = [previous || rows.at(-1)]
             }
             if (operation === 'update') matches.forEach((row) => Object.assign(row, payload))
@@ -73,6 +78,32 @@ function fixture() {
         return { data: true }
       }
       if (name === 'school_attach_account') return { data: null }
+      if (name === 'school_crm_save_connection') {
+        const existing = tables.school_crm_connections[0]
+        const row = {
+          ...(existing || { id: 'grimp-connection', created_at: new Date().toISOString() }),
+          company_id: args.p_company,
+          provider: args.p_provider,
+          status: 'ready',
+          credential_ciphertext: args.p_ciphertext,
+          config: args.p_config,
+          external_account_id: args.p_external_account_id,
+          account_label: args.p_account_label,
+          last_verified_at: new Date().toISOString(),
+          activated_at: null,
+          updated_at: new Date().toISOString()
+        }
+        tables.school_crm_connections[0] = row
+        return { data: row }
+      }
+      if (name === 'school_crm_disconnect_connection') {
+        const row = tables.school_crm_connections[0]
+        Object.assign(row, { status: 'disconnected', credential_ciphertext: null, activated_at: null, updated_at: new Date().toISOString() })
+        return { data: row }
+      }
+      if (name === 'school_crm_summary') return { data: { queued: 0, delivered: 0, failed: 0, skipped: 0 } }
+      if (name === 'school_crm_backfill_preview') return { data: { eligible: 2, newLeads: 2, alreadyQueued: 0, from: args.p_from, to: args.p_to } }
+      if (name === 'school_crm_enqueue_backfill') return { data: { queued: 2, from: args.p_from, to: args.p_to } }
       if (name !== 'school_dashboard') throw new Error(`Unexpected RPC ${name}`)
       const items = String(args.p_company) === '1' && (!args.p_filters.leadKey || args.p_filters.leadKey === lead.leadKey)
         ? [{ ...lead, detailedAllowed: state.detailed, revealed: tables.school_lead_reveals.some((row) => row.lead_key === lead.leadKey) }] : []
@@ -168,6 +199,89 @@ test('portal HTTP: isolation, consent, read-only preview, public routes and MFA'
     state.missing = true
     assert.equal((await call('/school-portal/leads')).status, 503)
   } finally { await new Promise((resolve) => server.close(resolve)) }
+})
+
+test('portal CRM: Grimp is self-service, owner-only, encrypted and inactive until confirmed', async () => {
+  const { db, tables } = fixture()
+  const token = 'grimp-fixture-token-never-returned'
+  const encryptionKey = Buffer.alloc(32, 7).toString('base64')
+  const whoami = {
+    id: 'grimp-owner',
+    email: 'crm-admin@school.example',
+    name: 'Administrateur CRM',
+    role: 'Admin',
+    school: { id: 'grimp-school', name: 'École Grimp' },
+    permissions: ['leads:write'],
+    campuses: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Paris', reference: 'PAR' }],
+    programs: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Bachelor', campusId: '11111111-1111-4111-8111-111111111111', reference: 'BA' }]
+  }
+  const crmOptions = {
+    encryptionKey,
+    fetchImpl: async (url, options) => {
+      assert.equal(options.headers.Authorization, `Bearer ${token}`)
+      if (url.endsWith('/leads')) return new Response(JSON.stringify({ id: 'grimp-test-lead', tracking: { status: 'created' } }), { status: 201 })
+      return new Response(JSON.stringify(whoami), { status: 200 })
+    }
+  }
+  const app = express()
+  app.use(express.json())
+  const auth = (req, res, next) => {
+    const value = req.headers.authorization?.slice(7)
+    if (!value) return res.sendStatus(401)
+    req.user = { id: value === 'member' ? member : owner, email: 'school@example.com' }
+    next()
+  }
+  app.use('/school-portal', createPartnerDashboardRouter({ db, authenticateToken: auth, crmOptions }))
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}`
+  const call = async (path, tokenValue = 'owner', method = 'GET', body) => fetch(`${base}/school-portal${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${tokenValue}`, 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  })
+  try {
+    assert.equal((await call('/crm')).status, 200)
+    assert.equal((await call('/crm', 'member')).status, 403)
+    const configured = await call('/crm', 'owner', 'PUT', {
+      token,
+      config: {
+        source: 'Zélia',
+        form: 'Demande Zélia',
+        locale: 'fr-FR',
+        notify: true,
+        campusId: whoami.campuses[0].id,
+        programId: whoami.programs[0].id
+      }
+    })
+    assert.equal(configured.status, 200)
+    const configuredBody = await configured.json()
+    assert.equal(configuredBody.connection.status, 'ready')
+    assert.equal(configuredBody.connection.hasCredentials, true)
+    assert.equal(JSON.stringify(configuredBody).includes(token), false)
+    assert.notEqual(tables.school_crm_connections[0].credential_ciphertext, token)
+    assert.equal((await call('/crm/activate', 'owner', 'POST')).status, 409, 'write test is mandatory before activation')
+    assert.equal((await call('/crm/test-lead', 'owner', 'POST', { email: 'test@school.example' })).status, 400)
+    const tested = await call('/crm/test-lead', 'owner', 'POST', { email: 'test@school.example', confirmed: true })
+    assert.equal(tested.status, 200)
+    assert.equal((await tested.json()).remoteId, 'grimp-test-lead')
+    assert.ok(tables.school_crm_connections[0].write_tested_at)
+    const activated = await call('/crm/activate', 'owner', 'POST')
+    assert.equal(activated.status, 200)
+    assert.equal((await activated.json()).connection.status, 'active')
+    const state = await (await call('/crm')).json()
+    assert.equal(state.connection.accountLabel, 'École Grimp')
+    assert.equal(JSON.stringify(state).includes(token), false)
+    const preview = await call('/crm/backfill/preview', 'owner', 'POST', { from: '2026-01-01', to: '2026-10-31' })
+    assert.deepEqual((await preview.json()).newLeads, 2)
+    assert.equal((await call('/crm/backfill', 'owner', 'POST', { from: '2026-01-01', to: '2026-10-31' })).status, 400)
+    assert.equal((await call('/crm/backfill', 'owner', 'POST', { from: '2026-01-01', to: '2026-10-31', confirmed: true })).status, 200)
+    assert.equal((await (await call('/crm/pause', 'owner', 'POST')).json()).connection.status, 'paused')
+    assert.equal((await (await call('/crm', 'owner', 'DELETE')).json()).connection.credential_ciphertext, undefined)
+    assert.equal(tables.school_crm_connections[0].credential_ciphertext, null)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
 })
 
 test('invitation: failure is visible, retry reuses identity, no plaintext password', async () => {

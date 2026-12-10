@@ -1,5 +1,4 @@
 export const SCHOOL_SHARING_VERSION = 'orientation-dossier-v1'
-export const SCHOOL_SHARING_NOTICE = 'Les écoles choisies reçoivent tes coordonnées et ton dossier (profil scolaire, réponses au questionnaire, bilan) pour te recontacter. Retrait via ton profil.'
 
 export const SCHOOL_LEVEL_LABELS = {
   '3e': '3e',

@@ -365,18 +365,16 @@ export default function Niveau34() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement...</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement...</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -386,9 +384,9 @@ export default function Niveau34() {
         {phase === 'intro' && <div className="tool-panel tool-coach">
           <div className="tool-coach-row">
             <img src={avatarUrl} alt="Avatar" className="tool-coach-avatar" />
-            <div className="flex-1 w-full">
+            <div className="tool-coach-content">
               <div className="tool-coach-bubble">
-                <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap min-h-[3.5rem]">
+                <div className="tool-section-copy">
                   {phase === 'intro' && typed}
                   {phase === 'quiz' && "Réponds spontanément, il n'y a pas de mauvaise réponse !"}
                   {phase === 'result' && (completedExerciseIds.length > 0
@@ -398,9 +396,9 @@ export default function Niveau34() {
 
               </div>
 
-              <div className="mt-4 flex flex-col gap-3">
+              <div className="tool-actions">
                 {phase === 'intro' && (
-                  <button onClick={onDialogueNext} className="tool-primary w-full">
+                  <button onClick={onDialogueNext} className="tool-primary">
                     {dialogueIdx < dialogues.length - 1 ? 'Suivant' : "C'est parti"}
                   </button>
                 )}
@@ -411,7 +409,7 @@ export default function Niveau34() {
 
         <div className="tool-panel">
           {phase === 'intro' && (
-            <div className="text-text-secondary text-center py-8">Le questionnaire apparaîtra ici.</div>
+            <div className="tool-empty">Le questionnaire apparaîtra ici.</div>
           )}
 
           {phase === 'quiz' && (
@@ -434,43 +432,43 @@ export default function Niveau34() {
                   ))}
                 </div>
               </div>
-              <div className="text-center text-sm text-text-secondary">
+              <div className="tool-note">
                 Question {currentQIndex + 1} sur {QUESTIONS.length}
               </div>
             </div>
           )}
 
           {phase === 'result' && resultProfile && (
-            <div className="space-y-4 animate-fadeIn">
-              <div className="bg-[#f8fff0] border border-[#c1ff72] rounded-xl p-6 text-center">
-                <h3 className="text-xl font-bold text-gray-900 mb-2">{ADVICE_PER_PROFILE[resultProfile].title}</h3>
-                <p className="text-gray-700 mb-4">{ADVICE_PER_PROFILE[resultProfile].text}</p>
+            <div className="tool-stack">
+              <div className="tool-stress-summary">
+                <h3>{ADVICE_PER_PROFILE[resultProfile].title}</h3>
+                <p>{ADVICE_PER_PROFILE[resultProfile].text}</p>
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3">Mes conseils pour toi :</h4>
-                <ul className="space-y-3">
+                <h4>Mes conseils pour toi :</h4>
+                <ul className="tool-tip-list">
                   {ADVICE_PER_PROFILE[resultProfile].tips.map((tip, idx) => (
-                    <li key={idx} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                      <span className="text-[#c1ff72] font-bold text-lg">•</span>
-                      <span className="text-sm text-gray-800">{tip}</span>
+                    <li key={idx}>
+                      <span aria-hidden="true">•</span>
+                      <span>{tip}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-gray-200 p-4">
-                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="tool-exercises">
+                <div className="tool-panel-heading">
                   <div>
-                    <h4 className="font-semibold">Exercices pour gérer ton stress</h4>
-                    <p className="text-sm text-gray-500">Teste au moins un exercice maintenant, puis garde les autres pour plus tard.</p>
+                    <h4>Exercices pour gérer ton stress</h4>
+                    <p className="tool-muted">Teste au moins un exercice maintenant, puis garde les autres pour plus tard.</p>
                   </div>
-                  <span className="w-fit rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
+                  <span className="ui-badge">
                     {completedExerciseIds.length}/{EXERCISES.length} fait{completedExerciseIds.length > 1 ? 's' : ''}
                   </span>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="tool-exercise-picker">
                   {EXERCISES.map((exercise) => {
                     const isSelected = selectedExerciseId === exercise.id
                     const isDone = Boolean(completedExercises[exercise.id])
@@ -479,46 +477,46 @@ export default function Niveau34() {
                         key={exercise.id}
                         type="button"
                         onClick={() => setSelectedExerciseId(exercise.id)}
-                        className={`text-left rounded-xl border p-3 transition-all ${isSelected ? 'border-black bg-gray-50' : 'border-gray-200 hover:border-[#c1ff72] hover:bg-[#f8fff0]'}`}
+                        className={`tool-exercise-option${isSelected ? ' is-selected' : ''}`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <strong className="text-sm text-gray-900">{exercise.title}</strong>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${isDone ? 'bg-[#c1ff72] text-black' : 'bg-white text-gray-500 border border-gray-200'}`}>
+                        <div className="tool-panel-heading">
+                          <strong>{exercise.title}</strong>
+                          <span className={isDone ? 'ui-badge ui-badge--lime' : 'ui-badge'}>
                             {isDone ? 'Fait' : exercise.duration}
                           </span>
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-gray-500">{exercise.description}</p>
+                        <p>{exercise.description}</p>
                       </button>
                     )
                   })}
                 </div>
 
-                <div className="mt-4 rounded-xl bg-gray-50 p-4">
-                  <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <h5 className="font-semibold text-gray-900">{selectedExercise.title}</h5>
-                    {completedExercises[selectedExercise.id] && <span className="text-xs font-semibold text-green-700">Exercice validé</span>}
+                <div className="tool-exercise-detail">
+                  <div className="tool-panel-heading">
+                    <h5>{selectedExercise.title}</h5>
+                    {completedExercises[selectedExercise.id] && <span className="tool-success">Exercice validé</span>}
                   </div>
 
                   {selectedExercise.type === 'breathing' && (
-                    <div className="grid gap-4 md:grid-cols-[auto_1fr] md:items-center">
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full border-4 border-[#c1ff72] bg-white text-center shadow-sm">
-                          <span className="text-4xl font-black text-gray-900">{breathingSecondsLeft}</span>
-                          <span className="text-xs font-semibold uppercase text-gray-500">{BREATHING_STEPS[breathingStep].label}</span>
+                    <div className="tool-breathing">
+                      <div>
+                        <div className="tool-breathing-clock">
+                          <strong>{breathingSecondsLeft}</strong>
+                          <span>{BREATHING_STEPS[breathingStep].label}</span>
                         </div>
-                        <p className="text-center text-sm text-gray-600">{BREATHING_STEPS[breathingStep].detail}</p>
+                        <p>{BREATHING_STEPS[breathingStep].detail}</p>
                       </div>
-                      <div className="space-y-3">
+                      <div className="tool-stack">
                         <div>
-                          <div className="mb-1 flex justify-between text-sm text-gray-600">
+                          <div className="tool-panel-heading">
                             <span>Cycles terminés</span>
                             <span>{Math.min(breathingCycles, 3)}/3</span>
                           </div>
-                          <div className="h-2 rounded-full bg-gray-200">
-                            <div className="h-2 rounded-full bg-[#c1ff72] transition-all" style={{ width: `${Math.min(100, (breathingCycles / 3) * 100)}%` }} />
+                          <div className="tool-meter">
+                            <div style={{ width: `${Math.min(100, (breathingCycles / 3) * 100)}%` }} />
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="tool-actions">
                           <button type="button" onClick={() => setBreathingRunning(prev => !prev)} disabled={completedExercises.breathing} className="tool-primary">
                             {breathingRunning ? 'Pause' : 'Démarrer'}
                           </button>
@@ -534,12 +532,11 @@ export default function Niveau34() {
                   )}
 
                   {selectedExercise.type === 'form' && (
-                    <div className="space-y-3">
+                    <div className="tool-stack">
                       {selectedExercise.prompts.map((prompt) => (
-                        <label key={prompt.id} className="block">
-                          <span className="mb-1 block text-sm font-semibold text-gray-800">{prompt.label}</span>
+                        <label key={prompt.id}>
+                          <span>{prompt.label}</span>
                           <textarea
-                            className="min-h-[76px] w-full rounded-lg border border-gray-200 bg-white p-3 text-sm focus:border-black focus:outline-none"
                             placeholder={prompt.placeholder}
                             value={exerciseInputs[`${selectedExercise.id}.${prompt.id}`] || ''}
                             onChange={(event) => updateExerciseInput(selectedExercise.id, prompt.id, event.target.value)}
@@ -571,20 +568,14 @@ export default function Niveau34() {
 
       {/* Success Popup */}
       {showSuccess && !pathname.includes('/outils') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce font-bold">OK</div>
-            <h3 className="text-2xl font-extrabold mb-2">Exercices enregistrés !</h3>
-            <p className="text-text-secondary mb-4">Prendre soin de son mental, c'est aussi important que les notes.</p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="tool-success-overlay">
+          <div className="tool-success-card">
+            <div className="tool-success-badge">OK</div>
+            <h3>Exercices enregistrés !</h3>
+            <p>Prendre soin de son mental, c'est aussi important que les notes.</p>
+            <div className="tool-success-actions">
               <button onClick={() => navigate('/app/activites')} className="tool-secondary">Retour aux activités</button>
               <button onClick={() => navigate('/app/niveau/35')} className="tool-primary">Continuer</button>
-            </div>
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-yellow-400 rounded-full right-8 top-10 animate-ping" />
-              <div className="absolute w-2 h-2 bg-blue-400 rounded-full left-10 bottom-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-green-400 rounded-full right-6 bottom-10 animate-ping" />
             </div>
           </div>
         </div>

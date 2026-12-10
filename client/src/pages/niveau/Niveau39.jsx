@@ -168,18 +168,16 @@ export default function Niveau39() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement...</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement...</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -196,18 +194,18 @@ export default function Niveau39() {
         {phase === 'intro' && <div className="tool-panel tool-coach">
           <div className="tool-coach-row">
             <img src={avatarUrl} alt="Avatar" className="tool-coach-avatar" />
-            <div className="flex-1 w-full">
+            <div className="tool-coach-content">
               <div className="tool-coach-bubble">
-                <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap min-h-[3.5rem]">
+                <div className="tool-section-copy">
                   {phase === 'intro' && typed}
                   {phase === 'form' && 'Merci pour ton retour, ça compte beaucoup.'}
                 </div>
 
               </div>
 
-              <div className="mt-4 flex flex-col gap-3">
+              <div className="tool-actions">
                 {phase === 'intro' && (
-                  <button onClick={onDialogueNext} className="tool-primary w-full">
+                  <button onClick={onDialogueNext} className="tool-primary">
                     {dialogueIdx < dialogues.length - 1 ? 'Suivant' : 'Donner mon avis'}
                   </button>
                 )}
@@ -217,62 +215,58 @@ export default function Niveau39() {
         </div>}
 
         <div className="tool-panel">
-          <div className="flex items-center gap-3 mb-4">
-            <h2 className="text-lg md:text-xl font-bold">Retours utilisateurs</h2>
+          <div className="tool-panel-heading">
+            <h2>Retours utilisateurs</h2>
           </div>
 
           {phase === 'intro' && (
-            <div className="text-text-secondary text-center py-8">Le formulaire apparaîtra ici.</div>
+            <div className="tool-empty">Le formulaire apparaîtra ici.</div>
           )}
 
           {phase === 'form' && (
-            <div className="space-y-4">
+            <div className="tool-form-stack">
               {formError && (
-                <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded-lg text-sm">{formError}</div>
+                <div className="tool-error" role="alert">{formError}</div>
               )}
 
-              <div className="space-y-2">
-                <label htmlFor="feedback-favorite" className="text-sm font-medium text-gray-700">Outil préféré *</label>
+              <div className="tool-field">
+                <label htmlFor="feedback-favorite">Outil préféré *</label>
                 <input
                   id="feedback-favorite"
                   value={feedback.favoriteLevel}
                   onChange={(e) => setFeedback(prev => ({ ...prev, favoriteLevel: e.target.value }))}
-                  className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
                   placeholder="Ex: CV, stress, orientation..."
                 />
               </div>
 
-              <div className="space-y-2">
-                <label htmlFor="feedback-best" className="text-sm font-medium text-gray-700">Ce que tu as préféré</label>
+              <div className="tool-field">
+                <label htmlFor="feedback-best">Ce que tu as préféré</label>
                 <textarea
                   id="feedback-best"
                   value={feedback.bestPart}
                   onChange={(e) => setFeedback(prev => ({ ...prev, bestPart: e.target.value }))}
                   rows={4}
-                  className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
                   placeholder="Le jeu, les vidéos, le rythme..."
                 />
               </div>
 
-              <div className="space-y-2">
-                <label htmlFor="feedback-improve" className="text-sm font-medium text-gray-700">Ce que tu aimerais revoir *</label>
+              <div className="tool-field">
+                <label htmlFor="feedback-improve">Ce que tu aimerais revoir *</label>
                 <textarea
                   id="feedback-improve"
                   value={feedback.toImprove}
                   onChange={(e) => setFeedback(prev => ({ ...prev, toImprove: e.target.value }))}
                   rows={4}
-                  className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
                   placeholder="Clarté, durée, contenu..."
                 />
               </div>
 
-              <div className="space-y-2">
-                <label htmlFor="feedback-rating" className="text-sm font-medium text-gray-700">Note globale sur 5 *</label>
+              <div className="tool-field">
+                <label htmlFor="feedback-rating">Note globale sur 5 *</label>
                 <select
                   id="feedback-rating"
                   value={feedback.rating}
                   onChange={(e) => setFeedback(prev => ({ ...prev, rating: e.target.value }))}
-                  className="w-full p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
                 >
                   <option value="">Sélectionner</option>
                   <option value="1">1</option>
@@ -286,7 +280,7 @@ export default function Niveau39() {
               <button
                 onClick={handleSubmit}
                 disabled={saving}
-                className="tool-primary w-full"
+                className="tool-primary"
               >
                 {saving ? 'Envoi...' : 'Envoyer mon retour'}
               </button>
@@ -296,20 +290,14 @@ export default function Niveau39() {
       </div>
 
       {showSuccess && !pathname.includes('/outils') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce font-bold">OK</div>
-            <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
-            <p className="text-text-secondary mb-4">Merci pour ton retour, il nous aide beaucoup.</p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="tool-success-overlay">
+          <div className="tool-success-card">
+            <div className="tool-success-badge">OK</div>
+            <h3>Module terminé !</h3>
+            <p>Merci pour ton retour, il nous aide beaucoup.</p>
+            <div className="tool-success-actions">
               <button onClick={() => navigate('/app/activites')} className="tool-secondary">Retour aux activités</button>
               <button onClick={() => navigate('/app/niveau/40')} className="tool-primary">Continuer</button>
-            </div>
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-yellow-400 rounded-full right-8 top-10 animate-ping" />
-              <div className="absolute w-2 h-2 bg-blue-400 rounded-full left-10 bottom-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-green-400 rounded-full right-6 bottom-10 animate-ping" />
             </div>
           </div>
         </div>

@@ -243,18 +243,16 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement...</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement...</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -271,9 +269,9 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
         {phase === 'intro' && <div className="tool-panel tool-coach">
           <div className="tool-coach-row">
             <img src={avatarUrl} alt="Avatar" className="tool-coach-avatar" />
-            <div className="flex-1 w-full">
+            <div className="tool-coach-content">
               <div className="tool-coach-bubble">
-                <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap min-h-[3.5rem]">
+                <div className="tool-section-copy">
                   {phase === 'intro' && typed}
                   {phase === 'skills' && !loadingSkills && `Est-ce que ces compétences te parlent ?`}
                   {phase === 'skills' && loadingSkills && 'Je prépare une sélection de compétences pour toi...'}
@@ -282,9 +280,9 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
 
               </div>
 
-              <div className="mt-4 flex flex-col gap-3">
+              <div className="tool-actions">
                 {phase === 'intro' && (
-                  <button onClick={onDialogueNext} className="tool-primary w-full">
+                  <button onClick={onDialogueNext} className="tool-primary">
                     {dialogueIdx < dialogues.length - 1 ? 'Suivant' : 'Voir les skills'}
                   </button>
                 )}
@@ -294,41 +292,38 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
         </div>}
 
         <div className="tool-panel">
-          <div className="flex items-center gap-3 mb-4">
-            <h2 className="text-lg md:text-xl font-bold">Compétences à développer</h2>
+          <div className="tool-panel-heading">
+            <h2>Compétences à développer</h2>
           </div>
 
           {phase === 'intro' && (
-            <div className="text-text-secondary text-center py-8">Les compétences recommandées apparaîtront après le dialogue.</div>
+            <div className="tool-empty">Les compétences recommandées apparaîtront après le dialogue.</div>
           )}
 
           {(phase === 'skills' || phase === 'finishing') && (
-            <div className="space-y-4">
+            <div className="tool-stack">
               {/* Target job display */}
-              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
-                <p className="text-sm text-text-secondary mb-1">Métier ciblé :</p>
-                <p className="font-semibold text-lg">{targetJob}</p>
+              <div className="tool-target-card">
+                <p className="tool-muted">Métier ciblé :</p>
+                <p><strong>{targetJob}</strong></p>
               </div>
 
               {/* Skill recommendations */}
               {loadingSkills ? (
-                <div className="py-8 text-center">
-                  <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  <p className="mt-2 text-text-secondary">Génération des compétences...</p>
+                <div className="tool-state">
+                  <span className="tool-spinner" />
+                  <p>Génération des compétences...</p>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <p className="text-sm font-medium text-text-secondary">Compétences suggérées :</p>
-                  <ul className="space-y-2">
+                <div>
+                  <p className="tool-kicker">Compétences suggérées :</p>
+                  <ul className="tool-skill-list">
                     {recommendedSkills.map((skill, idx) => (
-                      <li 
-                        key={idx}
-                        className="flex items-center gap-3 p-3 bg-[#f8fff0] rounded-xl border border-[#c1ff72]"
-                      >
-                        <span className="w-8 h-8 bg-[#c1ff72] rounded-full flex items-center justify-center text-black font-bold text-sm">
+                      <li key={idx} className="tool-skill-item">
+                        <span className="tool-skill-number">
                           {idx + 1}
                         </span>
-                        <span className="font-medium">{skill}</span>
+                        <span>{skill}</span>
                       </li>
                     ))}
                   </ul>
@@ -342,10 +337,10 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
               </div>
               {saveError && <p className="tool-error" role="alert">{saveError}</p>}
               {!loadingSkills && <>
-                <p className="font-semibold">Est-ce que ces compétences te parlent ?</p>
+                <p><strong>Est-ce que ces compétences te parlent ?</strong></p>
                 <div className="tool-actions">
-                  <button type="button" onClick={() => handleAnswer(true)} disabled={finishing} className="tool-primary flex-1">Oui <FaThumbsUp aria-hidden="true" /></button>
-                  <button type="button" onClick={() => handleAnswer(false)} disabled={finishing} className="tool-secondary flex-1">Non <FaFaceMeh aria-hidden="true" /></button>
+                  <button type="button" onClick={() => handleAnswer(true)} disabled={finishing} className="tool-primary">Oui <FaThumbsUp aria-hidden="true" /></button>
+                  <button type="button" onClick={() => handleAnswer(false)} disabled={finishing} className="tool-secondary">Non <FaFaceMeh aria-hidden="true" /></button>
                 </div>
                 {finishing && <p role="status">Enregistrement…</p>}
               </>}
@@ -356,20 +351,14 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
 
       {/* Success Popup */}
       {showSuccess && !pathname.includes('/outils') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce font-bold">OK</div>
-            <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
-            <p className="text-text-secondary mb-4">Tu as identifié des compétences utiles pour avancer vers ton futur métier.</p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="tool-success-overlay">
+          <div className="tool-success-card">
+            <div className="tool-success-badge">OK</div>
+            <h3>Module terminé !</h3>
+            <p>Tu as identifié des compétences utiles pour avancer vers ton futur métier.</p>
+            <div className="tool-success-actions">
               <button onClick={() => navigate('/app/activites')} className="tool-secondary">Retour aux activités</button>
               <button onClick={() => navigate('/app/niveau/33')} className="tool-primary">Continuer</button>
-            </div>
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-yellow-400 rounded-full right-8 top-10 animate-ping" />
-              <div className="absolute w-2 h-2 bg-blue-400 rounded-full left-10 bottom-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-green-400 rounded-full right-6 bottom-10 animate-ping" />
             </div>
           </div>
         </div>

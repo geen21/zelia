@@ -3,6 +3,7 @@ import { analysisAPI, chatAPI, usersAPI } from '../lib/api'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import { buildContextualAdvisorMessage, buildUserContextSummary, normalizeExtraInfoEntries } from '../lib/userContext'
 import { trackSiteEvent } from '../lib/analytics.js'
+import './DiscuterZelia.css'
 
 const DEFAULT_EXPERT_BUBBLES = [
   { id: 'default-developpeur-web', title: 'Développeur web', skills: ['code', 'produit', 'projets'] },
@@ -251,9 +252,7 @@ export default function DiscuterZelia() {
   }
 
   return (
-    <div className="dz-page">
-      <style>{styles}</style>
-
+    <div className="dz-page ui-enter">
       <header className="dz-header">
         <img src={ZELIA_MASCOT_SRC} alt="" aria-hidden="true" />
         <div>
@@ -318,138 +317,3 @@ export default function DiscuterZelia() {
     </div>
   )
 }
-
-const styles = `
-.dz-page {
-  --dz-lime: var(--ui-lime);
-  --dz-pink: var(--ui-pink);
-  --dz-ink: var(--ui-ink);
-  --dz-cream: var(--ui-cream);
-  width: 100%;
-  height: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  font-family: var(--ui-font-body);
-  color: #000;
-}
-
-.dz-header { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
-.dz-header img { width: 48px; height: 48px; border-radius: 14px; object-fit: contain; background: var(--dz-cream); border: 1px solid rgba(0,0,0,.08); }
-.dz-header p { margin: 0; color: var(--ui-muted); font-size: 13px; font-weight: 700; }
-.dz-header h1 { margin: 2px 0 0; font-size: 20px; font-weight: 800; }
-
-.dz-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 2px;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 22px;
-  background: #fff;
-}
-.dz-message { display: flex; align-items: flex-end; gap: 8px; padding: 0 12px; }
-.dz-message:first-child { margin-top: 12px; }
-.dz-message:last-child { margin-bottom: 12px; }
-.dz-message.user { justify-content: flex-end; }
-.dz-message img { width: 30px; height: 30px; border-radius: 10px; object-fit: contain; background: var(--dz-cream); border: 1px solid rgba(0,0,0,.08); flex: 0 0 auto; }
-.dz-message-stack { max-width: min(560px, 82%); display: grid; gap: 3px; }
-.dz-message.user .dz-message-stack { justify-items: end; }
-.dz-message-stack span {
-  width: fit-content;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 1px solid var(--ui-rule);
-  border-radius: 999px;
-  background: var(--ui-lilac);
-  color: var(--ui-focus);
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 700;
-}
-.dz-message-stack p {
-  margin: 0;
-  border-radius: 16px;
-  padding: 10px 14px;
-  line-height: 1.42;
-  font-size: 14px;
-  background: var(--dz-cream);
-  border: 1px solid rgba(0,0,0,.06);
-}
-.dz-message.user .dz-message-stack p { background: #000; color: #fff; border-color: #000; }
-
-.dz-expert-panel { flex: 0 0 auto; display: grid; gap: 10px; border: 1px solid rgba(0,0,0,.06); border-radius: 22px; background: #fff; padding: 14px 16px; }
-.dz-expert-header { display: flex; align-items: center; justify-content: space-between; }
-.dz-expert-header span { color: var(--dz-ink); font-size: 12px; font-weight: 800; text-transform: uppercase; }
-.dz-expert-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.dz-expert-list::-webkit-scrollbar { display: none; }
-.dz-expert-chip {
-  min-height: 52px;
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 9px;
-  border: 2px solid rgba(0,0,0,.08);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--dz-ink);
-  padding: 7px 14px 7px 8px;
-  text-align: left;
-  white-space: nowrap;
-}
-.dz-expert-chip:hover { border-color: #000; }
-.dz-expert-chip.is-active { border-color: #000; background: #000; color: #fff; }
-.dz-expert-chip.is-general { border-color: var(--ui-rule); background: var(--ui-lime-soft); }
-.dz-expert-chip.is-general.is-active { border-color: #000; background: #000; color: #fff; }
-.dz-expert-chip i { width: 30px; height: 30px; border-radius: 999px; background: rgba(0,0,0,.05); display: grid; place-items: center; font-size: 16px; flex: 0 0 auto; }
-.dz-expert-chip.is-active i { background: rgba(255,255,255,.15); }
-.dz-expert-chip span { display: grid; gap: 1px; min-width: 0; }
-.dz-expert-chip strong, .dz-expert-chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dz-expert-chip strong { font-size: 13px; font-weight: 800; }
-.dz-expert-chip small { font-size: 10px; opacity: .78; }
-
-.dz-input {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 1fr 52px;
-  gap: 10px;
-}
-.dz-input input {
-  min-width: 0;
-  height: 50px;
-  border: 1px solid rgba(0,0,0,.1);
-  border-radius: 999px;
-  padding: 0 18px;
-  outline: none;
-  font: inherit;
-  font-size: 14px;
-  background: #fff;
-}
-.dz-input input:focus { border-color: #000; }
-.dz-input button {
-  height: 50px;
-  border: 0;
-  border-radius: 999px;
-  background: #000;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 19px;
-}
-.dz-input button:disabled { opacity: .45; }
-
-@media (max-width: 640px) {
-  .dz-page { gap: 10px; }
-  .dz-header h1 { font-size: 17px; }
-  .dz-expert-chip { min-height: 46px; }
-}
-`

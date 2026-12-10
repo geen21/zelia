@@ -8,8 +8,6 @@
 .zelia-home .home-copy > p { max-width: 52ch; font-size: clamp(16px, 1.55vw, 19px); }
 .zelia-home main,
 .zelia-home section[id] { scroll-margin-top: 85px; }
-.zelia-home .zelia-home-skip { position: fixed; top: 12px; left: 20px; z-index: 100; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.zelia-home .zelia-home-skip:focus { width: auto; height: auto; clip-path: none; padding: 12px 18px; border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); }
 .zelia-home .home-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .zelia-home .home-band { padding-block: clamp(54px, 7.5vw, 104px); }
@@ -45,7 +43,7 @@
   width: max-content;
   max-width: 34%;
   padding: .45em .65em;
-  border: 1px solid var(--ui-ink);
+  border: 2px solid var(--ui-ink);
   border-radius: 9px;
   background: var(--ui-surface);
   color: var(--ui-ink);
@@ -53,7 +51,7 @@
   font-size: clamp(11px, 1.15vw, 15px);
   line-height: 1.28;
   transform: rotate(var(--home-tilt));
-  animation: home-card-settle .65s ease-out both;
+  animation: home-card-settle .65s var(--ui-ease) both;
 }
 .home-orbit-card--lime { background: var(--ui-lime); }
 .home-orbit-card--pink { background: var(--ui-pink); }
@@ -110,7 +108,7 @@
 .home-lime { background: var(--ui-lime); --home-copy-color: var(--ui-ink); }
 
 .zelia-home-blog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.zelia-home-blog-card { min-width: 0; overflow: hidden; border: 1px solid var(--ui-ink); border-radius: 18px; background: var(--ui-surface); transition: transform .18s ease, box-shadow .18s ease; }
+.zelia-home-blog-card { min-width: 0; overflow: hidden; border: 2px solid var(--ui-ink); border-radius: 18px; background: var(--ui-surface); box-shadow: 3px 3px 0 var(--ui-ink); transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease; }
 .zelia-home-blog-card:hover { transform: translate(-2px, -2px); box-shadow: var(--ui-shadow); }
 .zelia-home-blog-card:focus-within { outline: 3px solid var(--ui-focus); outline-offset: 5px; }
 .zelia-home-blog-card > a { display: flex; flex-direction: column; height: 100%; color: var(--ui-ink); text-decoration: none; }
@@ -139,8 +137,9 @@
 .home-faq-item:first-of-type { border-top: 1px solid var(--ui-rule); }
 .home-faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; color: var(--ui-ink); font-weight: 700; cursor: pointer; list-style: none; }
 .home-faq-item summary::-webkit-details-marker { display: none; }
-.home-faq-item summary::after { content: "+"; flex: none; color: var(--ui-violet); font-size: 23px; font-weight: 500; line-height: 1; }
+.home-faq-item summary::after { content: "+"; flex: none; color: var(--ui-violet); font-size: 23px; font-weight: 500; line-height: 1; transition: transform var(--ui-motion-fast) var(--ui-ease); }
 .home-faq-item[open] summary::after { content: "\2212"; }
+.home-faq-item[open] { animation: ui-fade-up var(--ui-motion) var(--ui-ease); }
 .home-faq-item p { padding-bottom: 16px; }
 .home-faq-item a { color: var(--ui-focus); text-decoration: underline; text-underline-offset: 3px; }
 .home-final { text-align: center; }
@@ -175,6 +174,7 @@
 }
 
 @media (max-width: 420px) {
+  .zelia-home-avatar-frame { inset: 7% 24% 8%; }
   .home-orbit-card { max-width: 41%; }
   .home-orbit-card:is(:nth-child(2), :nth-child(3), :nth-child(6), :nth-child(8)) { display: none; }
   .home-orbit-card:nth-child(7) { top: auto; bottom: 13%; }

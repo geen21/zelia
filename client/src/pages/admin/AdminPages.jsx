@@ -18,6 +18,11 @@ const departmentLabel = (value) => {
   return entry ? `${entry[0]} — ${entry[1]}` : value || '—'
 }
 
+function uiToken(name) {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return `var(${name})`
+  return window.getComputedStyle(document.documentElement).getPropertyValue(name).trim() || `var(${name})`
+}
+
 export function useAdminList(resource, params = {}) {
   const [state, setState] = useState({ items: [], total: 0, loading: true })
   const [revision, setRevision] = useState(0)
@@ -207,8 +212,8 @@ function StudentGrowthChart() {
   const seriesLabel = activity === 'active' ? 'Élèves actifs' : activity === 'inactive' ? 'Élèves non actifs' : 'Élèves inscrits'
   const summaryLabel = activity === 'active' ? 'élèves actifs' : activity === 'inactive' ? 'élèves non actifs' : 'élèves inscrits'
   const options = {
-    chart: { toolbar:{ show:false }, zoom:{ enabled:false }, animations:{ enabled:false }, fontFamily:'Bricolage Grotesque, sans-serif',locales:[chartLocale],defaultLocale:'fr' },
-    colors:['#3f7256'],stroke:{ curve:'stepline',width:3 },grid:{ borderColor:'#e5e7eb' },
+    chart: { toolbar:{ show:false }, zoom:{ enabled:false }, animations:{ enabled:false }, fontFamily:'Nunito, sans-serif',locales:[chartLocale],defaultLocale:'fr' },
+    colors:[uiToken('--ui-violet')],stroke:{ curve:'stepline',width:3 },grid:{ borderColor:uiToken('--ui-rule') },
     dataLabels:{ enabled:false },markers:{ size:0 },
     xaxis:{ type:'datetime',labels:{ datetimeUTC:true,format:days === 365 ? 'MMM yy' : 'dd MMM',style:{ fontSize:'11px' } } },
     yaxis:{ min:0,forceNiceScale:true,labels:{ formatter:(value) => Math.round(value).toLocaleString('fr-FR') } },

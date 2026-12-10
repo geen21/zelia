@@ -1,0 +1,255 @@
+.n4-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  padding-bottom: 24px;
+  color: var(--ui-ink);
+  font-family: var(--ui-font-body);
+}
+
+.n4-card h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.n4-card h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.n4-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.n4-state i {
+  color: var(--ui-violet);
+  font-size: 30px;
+}
+
+.n4-state p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+
+.n4-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--ui-rule);
+  border-top-color: var(--ui-violet);
+  border-radius: 999px;
+  animation: zelia-spin .8s linear infinite;
+}
+
+.n4-dots {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.n4-dots span {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-lime);
+  animation: n4-bounce 1s ease-in-out infinite;
+}
+
+.n4-dots span:nth-child(2) {
+  background: var(--ui-pink);
+  animation-delay: .15s;
+}
+
+.n4-dots span:nth-child(3) {
+  background: var(--ui-violet);
+  animation-delay: .3s;
+}
+
+@keyframes n4-bounce {
+  0%, 80%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-10px); }
+}
+
+.n4-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.n4-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--ui-error) 35%, white);
+  border-radius: 16px;
+  background: var(--ui-error-soft);
+  color: var(--ui-error);
+}
+
+.n4-inline-error p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.n4-btn-primary,
+.n4-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 2px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-lime);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-button-shadow);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.n4-btn-outline {
+  background: var(--ui-surface);
+}
+
+.n4-btn-primary:hover:not(:disabled),
+.n4-btn-outline:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+}
+
+.n4-btn-primary:disabled,
+.n4-btn-outline:disabled {
+  cursor: default;
+  opacity: .6;
+  box-shadow: none;
+}
+
+.n4-paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 76ch;
+  color: var(--ui-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.n4-paragraph {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.n4-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.n4-job-card {
+  padding: 16px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: 16px;
+  background: var(--ui-pink);
+}
+
+.n4-job-card ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+.n4-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.n4-modal-overlay {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ui-ink) 62%, transparent);
+}
+
+.n4-modal {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  padding: 22px;
+  overflow-y: auto;
+  border: 2px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: 8px 8px 0 var(--ui-ink);
+}
+
+.n4-modal h3 {
+  margin: 0 0 12px;
+  padding-right: 38px;
+  font-size: 18px;
+  font-weight: 850;
+}
+
+.n4-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-pink);
+  color: var(--ui-ink);
+}
+
+.n4-modal-image {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+}
+
+.n4-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  .n4-nav,
+  .n4-modal-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n4-spinner,
+  .n4-dots span {
+    animation: none;
+  }
+}

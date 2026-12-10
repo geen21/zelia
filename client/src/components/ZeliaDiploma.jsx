@@ -49,7 +49,7 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
   }, [downloading, onDownloadComplete])
 
   return (
-    <div className="space-y-4">
+    <div className="zp-diploma">
       {/* Keep the full-size PDF source off-screen in compact document cards. */}
       <div aria-hidden={compact || undefined} style={compact ? { position: 'fixed', left: -10000, top: 0 } : undefined}>
       <div
@@ -73,19 +73,19 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
         {/* Inner border */}
         <div style={{
           position: 'absolute', inset: 20,
-          border: '1px solid #c1ff72',
+          border: '1px solid #d6fb8c',
           borderRadius: 4,
         }} />
 
         {/* Top lime accent bar */}
         <div style={{
           position: 'absolute', top: 0, left: 0, right: 0, height: 8,
-          background: 'linear-gradient(90deg, #c1ff72, #000000, #c1ff72)',
+          background: 'linear-gradient(90deg, #d6fb8c, #141414, #d6fb8c)',
         }} />
         {/* Bottom pink accent bar */}
         <div style={{
           position: 'absolute', bottom: 0, left: 0, right: 0, height: 8,
-          background: 'linear-gradient(90deg, #f68fff, #000000, #f68fff)',
+          background: 'linear-gradient(90deg, #f7c6ee, #141414, #f7c6ee)',
         }} />
 
         {/* Corner decorations */}
@@ -98,7 +98,7 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
           <div key={i} style={{
             position: 'absolute', ...pos,
             width: 24, height: 24,
-            backgroundColor: '#c1ff72',
+            backgroundColor: '#d6fb8c',
             borderRadius: '50%',
             opacity: 0.5,
           }} />
@@ -122,7 +122,7 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
           {/* Decorative line */}
           <div style={{
             margin: '12px auto', width: 120, height: 2,
-            background: 'linear-gradient(90deg, transparent, #c1ff72, transparent)',
+            background: 'linear-gradient(90deg, transparent, #d6fb8c, transparent)',
           }} />
 
           {/* Title */}
@@ -155,7 +155,7 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
             <div style={{
               marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 8,
               padding: '6px 24px', borderRadius: 30,
-              background: '#000000', color: '#c1ff72',
+              background: '#141414', color: '#d6fb8c',
               fontSize: 14, fontWeight: 700, fontFamily: 'Arial, sans-serif',
               letterSpacing: 1,
             }}>
@@ -185,13 +185,13 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
             {/* Seal / Badge */}
             <div style={{
               width: 72, height: 72, borderRadius: '50%',
-              border: '3px solid #c1ff72', background: '#000000',
+              border: '3px solid #d6fb8c', background: '#141414',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexDirection: 'column',
             }}>
-              <div style={{ fontSize: 10, color: '#c1ff72', fontWeight: 700, fontFamily: 'Arial, sans-serif' }}>ZÉLIA</div>
-              <div style={{ fontSize: 18, color: '#c1ff72', fontWeight: 900, lineHeight: 1 }}>OK</div>
-              <div style={{ fontSize: 8, color: '#c1ff72', fontFamily: 'Arial, sans-serif' }}>PARCOURS</div>
+              <div style={{ fontSize: 10, color: '#d6fb8c', fontWeight: 700, fontFamily: 'Arial, sans-serif' }}>ZÉLIA</div>
+              <div style={{ fontSize: 18, color: '#d6fb8c', fontWeight: 900, lineHeight: 1 }}>OK</div>
+              <div style={{ fontSize: 8, color: '#d6fb8c', fontFamily: 'Arial, sans-serif' }}>PARCOURS</div>
             </div>
 
             {/* Avatar */}
@@ -203,7 +203,7 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
                   crossOrigin="anonymous"
                   style={{
                     width: 56, height: 56, borderRadius: '50%',
-                    border: '2px solid #c1ff72', objectFit: 'cover',
+                    border: '2px solid #d6fb8c', objectFit: 'cover',
                     background: '#f0f0f0',
                   }}
                 />
@@ -215,14 +215,14 @@ export default function ZeliaDiploma({ firstName, lastName, personalityType, com
       </div>
 
       {/* Download button */}
-      <div className="flex justify-center">
+      <div className="zp-diploma-actions">
         <button
           type="button"
           onClick={handleDownload}
           disabled={downloading}
-          className={compact ? 'zp-button zp-button--ink' : 'px-6 py-3 rounded-xl bg-black text-[#c1ff72] font-bold text-base hover:bg-gray-900 active:scale-95 transition-all flex items-center gap-2 shadow-lg hover:shadow-xl disabled:opacity-60'}
+          className="zp-button zp-button--ink"
         >
-          <svg className="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="zp-diploma-download-icon" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3" />
           </svg>
           {downloading ? 'Génération en cours…' : compact ? 'Télécharger mon diplôme' : 'Télécharger votre diplôme'}

@@ -2,10 +2,10 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiArrowRight, FiCheck, FiShare2 } from 'react-icons/fi'
 import SEO from '../components/SEO'
-import PublicHeader from '../components/PublicHeader'
+import { Container } from '../ui/Primitives.jsx'
 import BlogCover from './blog/BlogCover'
 import { latestEditorialCards } from './blog/blogPostCards.js'
-import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
+import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_MOBILE_SRC, ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import { trackSiteEvent } from '../lib/analytics.js'
 import './blog/blog-editorial.css'
 import './Home.css'
@@ -52,6 +52,7 @@ function MascotScene() {
     <div className="zelia-home-avatar-scene">
       <div className="home-orbit" aria-hidden="true" />
       <picture className="zelia-home-avatar-frame">
+        <source media="(max-width: 600px)" srcSet={ZELIA_HERO_MASCOT_MOBILE_SRC} type="image/webp" />
         <source srcSet={ZELIA_HERO_MASCOT_SRC} type="image/webp" />
         <img className="zelia-home-avatar" src={ZELIA_MASCOT_SRC} alt="La mascotte Zélia, aux cheveux violets et aux lunettes rondes"
           width="420" height="520" fetchpriority="high" />
@@ -165,11 +166,9 @@ export default function Home() {
   return (
     <div className="zelia-home">
       <SEO title={HOME_SEO_TITLE} description={HOME_SEO_DESCRIPTION} url="https://zelia.io/" />
-      <a className="zelia-home-skip" href="#landing-content">Aller au contenu</a>
-      <PublicHeader compact />
       <main id="landing-content" tabIndex={-1}>
         <section className="home-band home-hero" ref={heroRef} aria-labelledby="landing-title">
-          <div className="zelia-home-container home-split">
+          <Container className="zelia-home-container home-split ui-enter">
             <div className="home-copy">
               <h1 id="landing-title">Avec Zélia, ce sont les <span>écoles qui viennent à toi.</span></h1>
               <p>Fini de galérer à chercher la bonne formation. Tu fais le test, on te révèle ton profil et on te présente les écoles qui te correspondent. Toi, tu choisis.</p>
@@ -179,15 +178,15 @@ export default function Home() {
               <Link to="/orientation" className="zelia-button zelia-button--lime home-hero-cta">Commencer ! <FiArrowRight aria-hidden="true" /></Link>
             </div>
             <MascotScene />
-          </div>
+          </Container>
         </section>
 
         <div className="home-ribbon">
-          <ul className="zelia-home-container"><li>Les formations viennent à toi</li><li>BTS, BUT, licences et plus</li><li>Tu choisis qui te contacte</li></ul>
+          <Container as="ul" className="zelia-home-container"><li>Les formations viennent à toi</li><li>BTS, BUT, licences et plus</li><li>Tu choisis qui te contacte</li></Container>
         </div>
 
         <section className="home-band home-dark" id="systeme" aria-labelledby="home-systeme-title">
-          <div className="zelia-home-container home-split">
+          <Container className="zelia-home-container home-split">
             <div className="home-copy">
               <h2 id="home-systeme-title">T’es pas perdu. <span>C’est le système qui est mal foutu.</span></h2>
               <p>On te demande de choisir ta voie avec des flyers plein les mains, des fiches interminables et des écoles qui ne répondent pas toujours. Ce n’est pas à toi de tout démêler.</p>
@@ -197,52 +196,52 @@ export default function Home() {
               <thead><tr><th scope="col">Le système</th><th scope="col">Avec Zélia</th></tr></thead>
               <tbody>{comparisons.map(([before, after]) => <tr key={before}><td>{before}</td><td>{after}</td></tr>)}</tbody>
             </table>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band" id="comment" aria-labelledby="home-how-title">
-          <div className="zelia-home-container">
+          <Container className="zelia-home-container">
             <div className="home-copy">
               <h2 id="home-how-title">Comment ça marche</h2>
               <p>Avant, tu cherchais les écoles. <strong>Maintenant, ce sont elles qui te trouvent.</strong></p>
             </div>
             <div className="home-how">
-              <div className="zelia-card home-how-questions">
+              <div className="zelia-card home-how-questions ui-enter">
                 <h3>Réponds à 20 questions</h3>
                 <p>Zélia apprend à te connaître avec un quiz rapide et sans prise de tête. Ensuite, tu indiques tes préférences pour la suite.</p>
                 <blockquote>« Je préfère démonter un objet plutôt que lire sa notice. »</blockquote>
                 <p>Pas de bonne réponse, juste la tienne.</p>
               </div>
               <FiArrowRight className="home-how-arrow" aria-hidden="true" />
-              <div className="zelia-card home-how-results">
+              <div className="zelia-card home-how-results ui-enter">
                 <h3>Découvre ton profil</h3>
                 <dl>{outcomes.map(([label, detail]) => <div key={label}><dt><FiCheck aria-hidden="true" />{label}</dt><dd>{detail}</dd></div>)}</dl>
               </div>
             </div>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band home-violet" id="choix" aria-labelledby="home-choice-title">
-          <div className="zelia-home-container">
+          <Container className="zelia-home-container">
             <div className="home-copy">
               <h2 id="home-choice-title">Tu choisis qui peut te contacter.</h2>
               <p>Mettre un cœur à une formation ne transmet rien. Tu gardes la main jusqu’à la confirmation.</p>
             </div>
             <div className="home-pair">
-              <article className="zelia-card home-contact-card">
+              <article className="zelia-card home-contact-card ui-hover-lift">
                 <h3>Les écoles partenaires, si tu dis oui</h3>
                 <p>Si tu valides au moins une offre partenaire, tu peux laisser ton numéro aux écoles choisies pour qu’elles te rappellent.</p>
               </article>
-              <article className="zelia-card home-contact-card">
+              <article className="zelia-card home-contact-card ui-hover-lift">
                 <h3>Les autres formations, à explorer</h3>
                 <p>Retrouve les pistes du catalogue dans ton bilan. Elles ne déclenchent pas d’étape téléphone.</p>
               </article>
             </div>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band" id="carte" aria-labelledby="home-persona-title">
-          <div className="zelia-home-container home-split">
+          <Container className="zelia-home-container home-split">
             <div className="home-copy">
               <h2 id="home-persona-title">Et toi, c’est quoi ta carte Zélia ?</h2>
               <p>Ton profil prend la forme d’une carte avec tes points forts et les domaines qui peuvent te plaire. Garde-la pour toi ou partage-la.</p>
@@ -256,28 +255,28 @@ export default function Home() {
                 </Suspense>
               )}
             </div>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band home-lime" id="reorientation" aria-labelledby="home-reorientation-title">
-          <div className="zelia-home-container home-inline">
+          <Container className="zelia-home-container home-inline">
             <div className="home-copy">
               <h2 id="home-reorientation-title">Changer de voie, c’est une info. Pas un échec.</h2>
               <p>Ta licence ou ton BTS ne te ressemble pas ? Tu peux refaire le point et explorer d’autres formations.</p>
             </div>
             <Link to="/orientation" className="zelia-button">Je me réoriente <FiArrowRight aria-hidden="true" /></Link>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band zelia-home-blog" id="blog" aria-labelledby="landing-blog-title">
-          <div className="zelia-home-container">
+          <Container className="zelia-home-container">
             <div className="home-inline home-section-heading">
               <div className="home-copy"><h2 id="landing-blog-title">Le système, expliqué cash.</h2><p>Des repères pour comprendre l’orientation sans te perdre dans les détails.</p></div>
               <Link to="/blog" className="zelia-button zelia-button--secondary">Voir tous les articles <FiArrowRight aria-hidden="true" /></Link>
             </div>
             <div className="zelia-home-blog-grid">
               {latestEditorialCards.map((post) => (
-                <article key={post.slug} className="zelia-home-blog-card" style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
+                <article key={post.slug} className="zelia-home-blog-card ui-hover-lift" style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
                   <Link to={`/blog/${post.slug}`} aria-labelledby={`landing-post-${post.slug}`}>
                     <BlogCover post={post} />
                     <div className="zelia-home-blog-body">
@@ -288,26 +287,26 @@ export default function Home() {
                 </article>
               ))}
             </div>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band home-audiences" aria-label="Parents et établissements">
-          <div className="zelia-home-container home-pair">
-            <article className="zelia-card home-audience home-audience--parents">
+          <Container className="zelia-home-container home-pair">
+            <article className="zelia-card home-audience home-audience--parents ui-hover-lift">
               <h2>Vous voulez aider sans que ça finisse en dispute au dîner ?</h2>
               <p>Une formation pas à pas pour accompagner votre enfant au lycée.</p>
               <Link to="/parents" className="zelia-button zelia-button--secondary">Découvrir la formation parents</Link>
             </article>
-            <article className="zelia-card home-audience home-audience--schools">
+            <article className="zelia-card home-audience home-audience--schools ui-hover-lift">
               <h2>Arrêtez de chercher des candidats. Faites-vous trouver.</h2>
               <p>Recevez les demandes des élèves qui ont choisi vos formations et accepté d’être recontactés.</p>
               <Link to="/espace-ecoles" className="zelia-button zelia-button--secondary">Devenir école partenaire</Link>
             </article>
-          </div>
+          </Container>
         </section>
 
         <section className="home-band home-faq" id="faq" aria-labelledby="landing-faq-title">
-          <div className="zelia-home-container">
+          <Container className="zelia-home-container">
             <h2 id="landing-faq-title">Ce que tout le monde demande</h2>
             {faqs.map(({ q, a }) => (
               <details className="home-faq-item" key={q}>
@@ -315,11 +314,11 @@ export default function Home() {
                 <p>{a}{q === 'Vous êtes un établissement ?' && <> <Link to="/espace-ecoles">Accéder à l’espace écoles</Link>.</>}</p>
               </details>
             ))}
-          </div>
+          </Container>
         </section>
 
         <section className="home-band home-dark home-final" ref={finalRef} aria-labelledby="home-final-title">
-          <div className="zelia-home-container home-copy">
+          <Container className="zelia-home-container home-copy">
             <h2 id="home-final-title">Arrête de chercher. <span>Fais-toi trouver.</span></h2>
             <p>Un parcours gratuit pour y voir plus clair et des formations à explorer à ton rythme.</p>
             <div className="home-actions">
@@ -327,7 +326,7 @@ export default function Home() {
               <button type="button" onClick={shareLanding} className="zelia-button zelia-button--secondary"><FiShare2 aria-hidden="true" />Partager à un proche</button>
             </div>
             <p className="home-share-status" role="status">{shareStatus}</p>
-          </div>
+          </Container>
         </section>
       </main>
       {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation" className="zelia-button zelia-button--lime">Commencer ! <FiArrowRight aria-hidden="true" /></Link></div>}

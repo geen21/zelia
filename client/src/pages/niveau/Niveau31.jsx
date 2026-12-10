@@ -306,18 +306,16 @@ export default function Niveau31() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -338,9 +336,9 @@ export default function Niveau31() {
               alt="Avatar"
               className="tool-coach-avatar"
             />
-            <div className="flex-1 w-full">
+            <div className="tool-coach-content">
               <div className="tool-coach-bubble">
-                <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap min-h-[3.5rem]">
+                <div className="tool-section-copy">
                   {typed}
                 </div>
 
@@ -350,7 +348,7 @@ export default function Niveau31() {
                 <button
                   type="button"
                   onClick={onNext}
-                  className="tool-primary mt-4"
+                  className="tool-primary"
                 >
                   {step < dialogue.length - 1 ? 'Suivant' : 'Commencer'}
                 </button>
@@ -361,19 +359,19 @@ export default function Niveau31() {
         </div>}
 
         <div className="tool-panel">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center text-white"><FaMagnifyingGlass className="w-5 h-5" /></div>
-          <h2 className="text-xl font-bold">Choisir un métier</h2>
+        <div className="tool-heading-with-icon">
+          <div className="tool-heading-icon"><FaMagnifyingGlass /></div>
+          <h2>Choisir un métier</h2>
         </div>
 
         {!started && (
-          <div className="text-text-secondary">Lis le dialogue puis utilise la barre de recherche.</div>
+          <div className="tool-muted">Lis le dialogue puis utilise la barre de recherche.</div>
         )}
 
         {started && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="metier-search" className="text-sm font-semibold text-gray-700">
+              <label htmlFor="metier-search" className="tool-kicker">
                 Barre de recherche
               </label>
               <input
@@ -388,21 +386,20 @@ export default function Niveau31() {
                   }
                 }}
                 placeholder="Ex: Data analyst, infirmier, UX designer…"
-                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-base text-gray-900 shadow-sm focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
               />
             </div>
 
             {/* Suggestion bubbles from user profile */}
             {!selectedJob && jobSuggestions.length > 0 && !query.trim() && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Suggestions basées sur ton profil</p>
+                <p className="tool-kicker">Suggestions basées sur ton profil</p>
                 <div className="flex flex-wrap gap-2">
                   {jobSuggestions.map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"
                       onClick={() => onSelectJob(suggestion)}
-                      className="rounded-full border border-gray-200 bg-white px-3 py-1 text-sm font-medium text-gray-700 transition hover:border-black hover:bg-gray-50"
+                      className="tool-chip"
                     >
                       {suggestion}
                     </button>
@@ -412,31 +409,31 @@ export default function Niveau31() {
             )}
 
             {searching && (
-              <div className="flex items-center gap-2 text-sm text-gray-500">
-                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
+              <div className="tool-muted">
+                <span className="tool-spinner" />
                 <span>Recherche en cours…</span>
               </div>
             )}
 
             {searchError && (
-              <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{searchError}</div>
+              <div className="tool-error" role="alert">{searchError}</div>
             )}
 
             {!selectedJob && query.trim().length >= 2 && !searching && !results.length && !searchError && (
-              <div className="text-text-secondary">Aucun métier trouvé. Essaie un autre mot-clé.</div>
+              <div className="tool-muted">Aucun métier trouvé. Essaie un autre mot-clé.</div>
             )}
 
             {!selectedJob && results.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="tool-search-list">
                 {results.map((title) => (
                   <button
                     key={title}
                     type="button"
                     onClick={() => onSelectJob(title)}
-                    className="text-left px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100"
+                    className="tool-search-result"
                   >
-                    <div className="font-medium text-gray-900">{title}</div>
-                    <div className="text-xs text-gray-500">Voir le parcours d'études</div>
+                    <strong>{title}</strong>
+                    <small>Voir le parcours d'études</small>
                   </button>
                 ))}
               </div>
@@ -447,31 +444,31 @@ export default function Niveau31() {
 
         {started && (
         <div className="tool-panel lg:col-span-2">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center text-white"><FaGraduationCap className="w-5 h-5" /></div>
-            <h2 className="text-xl font-bold">Parcours d'études</h2>
+          <div className="tool-heading-with-icon">
+            <div className="tool-heading-icon"><FaGraduationCap /></div>
+            <h2>Parcours d'études</h2>
           </div>
 
           {!selectedJob && (
-            <div className="text-text-secondary">Sélectionne un métier pour afficher le parcours d'études.</div>
+            <div className="tool-muted">Sélectionne un métier pour afficher le parcours d'études.</div>
           )}
 
           {selectedJob && aiLoading && (
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
+            <div className="tool-muted">
+              <span className="tool-spinner" />
               <span>Génération des études…</span>
             </div>
           )}
 
           {selectedJob && aiError && (
-            <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{aiError}</div>
+            <div className="tool-error" role="alert">{aiError}</div>
           )}
 
           {selectedJob && !aiLoading && !aiError && studiesLines.length > 0 && (
             <>
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-              <div className="text-sm text-gray-500 mb-2">Métier sélectionné : <span className="font-semibold text-gray-900">{selectedJob}</span></div>
-              <ul className="list-disc pl-5 text-text-secondary space-y-1">
+            <div className="tool-target-card">
+              <div className="tool-muted">Métier sélectionné : <strong>{selectedJob}</strong></div>
+              <ul>
                 {studiesLines.map((line, idx) => (
                   <li key={`${line}-${idx}`}>{line}</li>
                 ))}
@@ -490,21 +487,14 @@ export default function Niveau31() {
       </div>
 
       {showSuccess && !pathname.includes('/outils') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
-            <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
-            <p className="text-text-secondary mb-4">Tu as complété ce niveau avec succès.</p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="tool-success-overlay">
+          <div className="tool-success-card">
+            <div className="tool-success-badge"><FaTrophy /></div>
+            <h3>Module terminé !</h3>
+            <p>Tu as complété ce niveau avec succès.</p>
+            <div className="tool-success-actions">
               <button onClick={() => navigate('/app/activites')} className="tool-secondary">Retour aux activités</button>
               <button onClick={() => navigate('/app/niveau/32')} className="tool-primary">Continuer</button>
-            </div>
-            {/* Subtle confetti dots */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-yellow-400 rounded-full right-8 top-10 animate-ping" />
-              <div className="absolute w-2 h-2 bg-blue-400 rounded-full left-10 bottom-8 animate-ping" />
-              <div className="absolute w-2 h-2 bg-green-400 rounded-full right-6 bottom-10 animate-ping" />
             </div>
           </div>
         </div>

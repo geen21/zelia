@@ -170,49 +170,49 @@ export default function Niveau18() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
   return (
     <div className="tool-stack">
       {saveError && (
-        <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        <div className="tool-error" role="alert">
           {saveError}
         </div>
       )}
 
       <section className="tool-panel">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-gray-950">Ton ordre de préférence</h2>
-          <span className="text-sm text-gray-500">{items.length} métiers</span>
+        <div className="tool-panel-heading">
+          <h2>Ton ordre de préférence</h2>
+          <span>{items.length} métiers</span>
         </div>
 
         {items.length > 0 ? (
           <ToolRanking items={items} onChange={setItems} disabled={saving} />
         ) : (
-          <p className="rounded-lg bg-gray-50 px-4 py-5 text-sm text-gray-500">Aucun métier n’est disponible pour le moment.</p>
+          <p className="tool-empty">Aucun métier n’est disponible pour le moment.</p>
         )}
 
-        <button
-          type="button"
-          onClick={onValidate}
-          className="tool-primary mt-5 w-full"
-          disabled={saving || items.length === 0}
-        >
-          {saving ? 'Enregistrement...' : 'Enregistrer mon classement'}
-        </button>
+        <div className="tool-actions">
+          <button
+            type="button"
+            onClick={onValidate}
+            className="tool-primary"
+            disabled={saving || items.length === 0}
+          >
+            {saving ? 'Enregistrement...' : 'Enregistrer mon classement'}
+          </button>
+        </div>
       </section>
 
     </div>

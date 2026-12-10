@@ -1,0 +1,38 @@
+@keyframes ui-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ui-float {
+  0%, 100% { transform: translateY(0) rotate(var(--ui-float-angle, 0deg)); }
+  50% { transform: translateY(-7px) rotate(var(--ui-float-angle, 0deg)); }
+}
+
+.zelia-ui .ui-enter {
+  animation: ui-fade-up var(--ui-motion-slow) var(--ui-ease) backwards;
+}
+
+.zelia-ui .ui-hover-lift {
+  transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease;
+}
+
+.zelia-ui .ui-hover-lift:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ui-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zelia-ui *,
+  .zelia-ui *::before,
+  .zelia-ui *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+  }
+
+  .zelia-ui .ui-enter,
+  .zelia-ui .ui-hover-lift:hover {
+    transform: none;
+  }
+}

@@ -60,15 +60,12 @@ const TABLES = [
 
 function InfoTable({ table }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse">
+    <div className="tool-table-wrap">
+      <table className="tool-data-table">
         <thead>
           <tr>
             {table.headers.map((header, idx) => (
-              <th
-                key={idx}
-                className="bg-[#c1ff72] text-black font-semibold px-4 py-3 text-left border border-gray-300 text-sm"
-              >
+              <th key={idx}>
                 {header}
               </th>
             ))}
@@ -76,12 +73,9 @@ function InfoTable({ table }) {
         </thead>
         <tbody>
           {table.rows.map((row, rowIdx) => (
-            <tr key={rowIdx} className={rowIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+            <tr key={rowIdx}>
               {row.map((cell, cellIdx) => (
-                <td
-                  key={cellIdx}
-                  className={`px-4 py-3 border border-gray-300 text-sm ${cellIdx === 0 ? 'font-medium' : 'text-text-secondary'}`}
-                >
+                <td key={cellIdx}>
                   {cell}
                 </td>
               ))}
@@ -148,18 +142,16 @@ export default function Niveau26() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -167,18 +159,18 @@ export default function Niveau26() {
     <div className="tool-stack">
       <div className="tool-stack">
         <div className="tool-panel">
-          <p className="text-text-secondary">
+          <p className="tool-muted">
             Salut {firstName} ! Voici la fiche de synthèse Parcoursup 2026 : calendrier, structure des vœux, réponses possibles et dossier de candidature.
           </p>
         </div>
 
         {TABLES.map((table) => (
           <div key={table.id} className="tool-panel">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center text-white">
+            <div className="tool-heading-with-icon">
+              <div className="tool-heading-icon">
                 {table.icon}
               </div>
-              <h2 className="text-xl font-bold">{table.title}</h2>
+              <h2>{table.title}</h2>
             </div>
             <InfoTable table={table} />
           </div>

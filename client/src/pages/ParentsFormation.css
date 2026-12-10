@@ -1,5 +1,5 @@
 .parents-landing {
-  --parents-content-width: 1200px;
+  --parents-content-width: 100%;
   --parents-section-space: 64px;
   --parents-column-gap: clamp(24px, 3.5vw, 48px);
   --parents-card-gap: 24px;
@@ -13,8 +13,6 @@
 .parents-landing p { color: var(--ui-muted); font-size: 16px; line-height: 1.65; }
 .parents-landing svg { flex-shrink: 0; width: 20px; height: 20px; }
 .parents-landing .parents-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--ui-ink); font-size: 13px; font-weight: 700; }
-.parents-skip { position: absolute; top: -200px; left: 20px; z-index: 20; padding: 12px 18px; background: #fff; color: var(--ui-ink); }
-.parents-skip:focus { top: 16px; }
 .parents-landing :is(section[id], nav[id]) { scroll-margin-top: 108px; }
 
 .zelia-ui .parents-landing .parents-section {
@@ -28,7 +26,7 @@
   align-items: center;
   gap: var(--parents-column-gap);
   width: min(calc(100% - var(--ui-gutter) * 2), var(--parents-content-width));
-  max-width: var(--parents-content-width);
+  max-width: 100%;
   margin: 28px auto 0;
   padding: clamp(24px, 3.2vw, 44px);
   border: 2px solid var(--ui-line);
@@ -100,7 +98,7 @@
 .parents-landing .parents-section-title { max-width: 30ch; margin: 0; text-align: left; font-weight: 800; }
 .parents-section-heading { margin-bottom: 32px; }
 .parents-landing .parents-section-copy { max-width: 56ch; margin-top: 16px; }
-.parents-landing .parents-page-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-block: 16px; }
+.parents-landing .parents-page-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-block: 16px; border-bottom: 1px solid var(--ui-rule); }
 .parents-page-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ui-muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .parents-page-nav a:hover { color: var(--ui-ink); text-decoration: underline; text-underline-offset: 5px; }
 .parents-introduction, .parents-outcome, .parents-reassurance { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--parents-column-gap); }
@@ -189,6 +187,11 @@
   background: #fff;
   box-shadow: 0 7px 0 var(--ui-ink);
   transform: rotate(-1.4deg);
+  animation: parents-kit-float 5s var(--ui-ease) infinite;
+}
+@keyframes parents-kit-float {
+  0%, 100% { transform: translateY(0) rotate(-1.4deg); }
+  50% { transform: translateY(-5px) rotate(-.6deg); }
 }
 .parents-kit-preview-badge {
   position: absolute;
@@ -412,10 +415,10 @@
 .parents-confirmation h3 { font-size: 24px; }
 .parents-booking-link { align-self: flex-start; }
 .parents-banner { max-width: 760px; margin: 0 auto 24px; border: 1px solid currentColor; border-radius: 14px; padding: 16px; font-size: 14px; font-weight: 600; }
-.parents-banner.tone-info { background: #eef2ff; color: #3730a3; }
-.parents-banner.tone-success { background: #f1fbe8; color: #345520; }
-.parents-banner.tone-warning { background: #fff7ed; color: #9a3412; }
-.parents-banner.tone-error { background: #fff1f2; color: #9f1239; }
+.parents-banner.tone-info { background: var(--ui-lilac); color: var(--ui-violet); }
+.parents-banner.tone-success { background: var(--ui-success-soft); color: var(--ui-success); }
+.parents-banner.tone-warning { background: var(--ui-warning-soft); color: var(--ui-warning); }
+.parents-banner.tone-error { background: var(--ui-error-soft); color: var(--ui-error); }
 .parents-footer { padding: 32px var(--ui-gutter); border-top: 1px solid #ded9d3; text-align: center; }
 .parents-footer p { font-size: 14px; }
 .parents-footer p + p { margin-top: 8px; }
@@ -445,7 +448,7 @@
   .parents-landing .parents-page-nav { gap: 4px 16px; padding-block: 16px; }
   .parents-page-nav a { font-size: 12px; }
   .parents-kit-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .parents-kit-preview { max-width: none; transform: none; padding: 20px 16px; gap: 14px; }
+  .parents-kit-preview { max-width: none; animation: none; transform: none; padding: 20px 16px; gap: 14px; }
   .parents-kit-preview-badge { top: -14px; right: 12px; transform: none; font-size: 12px; }
   .parents-kit-preview-art { width: 68px; height: 80px; }
   .parents-kit-preview-art svg { width: 30px; height: 30px; }
@@ -462,5 +465,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .parents-kit-preview { animation: none; }
   .parents-kit-preview, .parents-kit-preview-badge { transform: none; }
 }

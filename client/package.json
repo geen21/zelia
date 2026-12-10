@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "verify:landing-ui": "node scripts/verify-landing-ui.mjs",
     "verify:public-nav": "node scripts/verify-public-navigation.mjs",
+    "verify:unified-ui": "node scripts/verify-unified-ui.mjs",
     "verify:web-vitals": "node scripts/verify-web-vitals.mjs",
     "verify:admin-ui": "node scripts/verify-backoffice.mjs",
     "verify:parents-ui": "node scripts/verify-parents.mjs",

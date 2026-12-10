@@ -1,26 +1,95 @@
-.formation-info { scroll-margin-top: 96px; }
-.formation-info-fields, .formation-info-fields label { display: grid; gap: 6px; }
-.formation-info-fields { gap: 12px; margin-top: 12px; }
-.formation-info-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.formation-info-fields input:not([type="checkbox"]), .formation-info-fields textarea {
+.formation-info {
+  scroll-margin-top: 96px;
+}
+
+.formation-info-fields,
+.formation-info-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.formation-info-fields {
+  gap: 14px;
+  max-width: var(--ui-task);
+  margin-top: 16px;
+}
+
+.formation-info-fields label {
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.formation-info-names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.formation-info-fields :is(input:not([type="checkbox"]), textarea) {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-  color: inherit;
-  background: white;
+  min-height: 48px;
+  border: 1.5px solid var(--ui-control-line);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
 }
-.formation-info-fields .formation-info-sharing { display: flex; gap: 8px; align-items: flex-start; }
+
+.formation-info-fields textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.formation-info-fields .formation-info-sharing {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-lime-soft);
+  color: var(--ui-ink);
+  font-weight: 550;
+  line-height: 1.55;
+}
+
 .formation-info-sharing input[type="checkbox"] {
-  appearance: auto;
-  flex: 0 0 auto;
   width: 18px;
   height: 18px;
   margin: 3px 0 0;
   padding: 0 !important;
+  flex: 0 0 auto;
+  appearance: auto;
   border: 0 !important;
-  accent-color: #7834ed;
+  accent-color: var(--ui-violet);
 }
-.formation-info-fields [role="alert"] { color: #99313c; }
+
+.formation-info-fields small {
+  max-width: 70ch;
+  color: var(--ui-muted);
+  line-height: 1.55;
+}
+
+.formation-info-fields [role="alert"] {
+  color: var(--ui-error);
+}
+
+.formation-info-fields [role="status"] {
+  color: var(--ui-muted);
+}
+
+.formation-info-fields .zelia-button {
+  justify-self: start;
+}
+
+@media (max-width: 600px) {
+  .formation-info-names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formation-info-fields .zelia-button {
+    width: 100%;
+  }
+}

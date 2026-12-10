@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import SEO from '../../components/SEO'
-import BlogHeaderNav from '../blog/BlogHeaderNav'
+import { Container } from '../../ui/Primitives.jsx'
 import { directoryPath, metierPath, validateMetierContent, metierWordCount } from '../../lib/metierContent.js'
 import { metierDataPath, metierDocumentSeo } from './metierSeo.js'
 import { withZeliaUtm } from '../../lib/outboundUrl.js'
@@ -11,7 +11,7 @@ const initialData = typeof document === 'undefined' ? null :
   JSON.parse(document.getElementById('zelia-metier-data')?.textContent || 'null')
 
 function Card({ entry }) {
-  return <Link className="metier-card" to={metierPath(entry)}>
+  return <Link className="metier-card ui-hover-lift" to={metierPath(entry)}>
     <span className="metier-card__icon" aria-hidden="true">↗</span>
     <h2>{entry.title}</h2><p>Un métier d’avenir à l’heure de l’IA ?</p>
     <span className="metier-card__link">Découvrir le métier <span aria-hidden="true">→</span></span>
@@ -71,9 +71,7 @@ export default function MetierPage({ initialDocument }) {
   const jobPreposition = /^[aeiouyhàâäéèêëîïôöùûüœ]/i.test(jobName) ? 'd’' : 'de '
   return <div className="metiers-page">
     <SEO {...seo} noindex={!data || data.preview || Boolean(location.search)} />
-    <a className="metier-skip" href="#metier-content">Aller au contenu</a>
-    <BlogHeaderNav />
-    <main id="metier-content" className="metier-container">
+    <Container as="main" id="metier-content" className="metier-container">
       {!data ? <section className="metier-empty">
         {state.path === path && state.missing ? <>
           <p className="metier-eyebrow">On explore une autre piste ?</p>
@@ -91,7 +89,7 @@ export default function MetierPage({ initialDocument }) {
         </nav>
         {data.preview && <p className="metier-preview" role="note">Prévisualisation · échantillon à valider · pages non indexables</p>}
         {data.kind === 'directory' ? <>
-          <header className="metier-hero">
+          <header className="metier-hero ui-enter">
             <p className="metier-eyebrow">Ton futur, pas une case</p>
             <h1>Un métier d’avenir.<br /><span>Et pourquoi pas le tien ?</span></h1>
             <p>Découvre les métiers et comment l’intelligence artificielle les transforme. Ensuite, on regarde ensemble ce qui te ressemble.</p>
@@ -105,7 +103,7 @@ export default function MetierPage({ initialDocument }) {
             {data.number < data.totalPages && <Link rel="next" to={directoryPath(data.number + 1)}>Page suivante →</Link>}
           </nav>
         </> : <>
-          <header className="metier-hero metier-hero--detail">
+          <header className="metier-hero metier-hero--detail ui-enter">
             <p className="metier-eyebrow">Les métiers, version demain{data.page.content.version === 2 ? ` · ${Math.ceil(metierWordCount(data.page.content) / 200)} min de lecture` : ''}</p>
             <h1>Est-ce que le métier {jobPreposition}<span>{jobName}</span> est un métier d’avenir ?</h1>
             <p>{data.page.content.summary}</p>
@@ -170,6 +168,6 @@ export default function MetierPage({ initialDocument }) {
         </>}
         <footer className="metier-footer"><Link to="/metiers/">Tous les métiers</Link><Link to="/orientation">Explorer mon orientation</Link><Link to="/blog">Les conseils Zélia</Link></footer>
       </>}
-    </main>
+    </Container>
   </div>
 }

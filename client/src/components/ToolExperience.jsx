@@ -57,7 +57,7 @@ export default function ToolExperience({ tool, children }) {
   useLayoutEffect(() => {
     rootRef.current?.closest('main')?.scrollTo({ top: 0, behavior: 'instant' })
   }, [])
-  return <div ref={rootRef} className="tool-experience">
+  return <div ref={rootRef} className="tool-experience ui-enter">
     <Link to="/app/outils" className="tool-back"><PiArrowLeft aria-hidden="true" />Retour aux outils</Link>
     <header className="tool-header">
       <span className="tool-header-icon"><ToolIcon name={tool.icon} size={30} /></span>

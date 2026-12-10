@@ -1,56 +1,15 @@
-@font-face {
-  font-family: Nunito;
-  src: url('/static/fonts/nunito-latin.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 200 1000;
-  font-display: swap;
-}
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/components.css';
+@import './styles/motion.css';
 
 .zelia-ui {
-  --ui-font: "Bricolage Grotesque", system-ui, sans-serif;
-  --ui-font-body: Nunito, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --ui-ink: #141414;
-  --ui-muted: #6b6660;
-  --ui-line: var(--ui-ink);
-  --ui-rule: #e6e1d8;
-  --ui-cream: #fbf8f3;
-  --ui-soft: #f1ede6;
-  --ui-violet: #7c3aed;
-  --ui-lilac: #e9dcff;
-  --ui-lime: #d6fb8c;
-  --ui-lime-soft: color-mix(in srgb, var(--ui-lime) 28%, var(--ui-surface));
-  --ui-lime-hover: #c6ee79;
-  --ui-pink: #f7c6ee;
-  --ui-pink-hover: #f5b4e8;
-  --ui-dark-hover: #29262d;
-  --ui-surface: #fff;
-  --ui-control-line: #777580;
-  --ui-focus: #6d28d9;
-  --ui-error: #93261c;
-  --ui-success: #345520;
-  --ui-radius: 24px;
-  --ui-shadow: 4px 4px 0 var(--ui-ink);
-  --ui-button-shadow: 3px 3px 0 var(--ui-ink);
-  --ui-gutter: 32px;
-  --ui-wide: 1200px;
-  --ui-title: clamp(34px, 3.8vw, 52px);
-  --ui-app-title: clamp(28px, 3.4vw, 42px);
-  --ui-section-title: clamp(24px, 2.8vw, 34px);
   min-width: 0;
-  min-height: 100vh;
-  background: var(--ui-cream);
-  color: var(--ui-ink);
-  font-family: var(--ui-font-body);
-  line-height: 1.6;
 }
 
-.zelia-ui *, .zelia-ui *::before, .zelia-ui *::after { box-sizing: border-box; }
 .zelia-ui .zelia-ui__public-content { min-height: 100vh; min-height: 100svh; }
-.zelia-ui :is(h1, h2, h3, h4, h5, h6) { font-family: var(--ui-font); text-transform: none; overflow-wrap: anywhere; }
-.zelia-ui :is(button, input, select, textarea) { font-family: var(--ui-font-body); }
-.zelia-ui :is(button, summary) { min-height: 44px; }
-.zelia-ui :is(button, input, select, textarea):disabled { opacity: .6; cursor: not-allowed; }
-.zelia-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--ui-focus) !important; outline-offset: 5px; }
+.zelia-ui .zelia-ui__public-main { min-width: 0; }
+.zelia-ui .zelia-ui__surface { min-width: 0; min-height: 100svh; }
 
 .zelia-ui :is(.zelia-home, .parents-landing, .school-landing, .equipe-page, .blog-page, .blog-article, .fp-page, .metiers-page, .login-page, .orientation-flow, .zelia-app-shell) {
   color: var(--ui-ink);
@@ -66,8 +25,7 @@
 }
 .zelia-ui :is(.public-header__nav, .fp-page .container, .blog-page .container, .blog-article > header > .container, .blog-article__body > .container) { padding-inline: 0; }
 .zelia-ui .metier-container { width: min(calc(100% - var(--ui-gutter) * 2), var(--ui-wide)); max-width: var(--ui-wide); padding-inline: 0; }
-.zelia-ui :is(.parents-section, .parents-hero) { width: min(calc(100% - var(--ui-gutter) * 2), 980px); padding-inline: 0; }
-.zelia-ui .parents-hero { max-width: 760px; }
+.zelia-ui .parents-section { width: min(calc(100% - var(--ui-gutter) * 2), 100%); padding-inline: 0; }
 .zelia-ui :is(.fp-hero, .blog-page__hero, .blog-article__hero) { padding-block: 48px 32px; border-bottom-color: var(--ui-line); }
 .zelia-ui :is(.fp-hero h1, .blog-page__title, .blog-article__title, .metier-hero h1, .parents-hero h1, .school-hero h1, .equipe-hero h1, .legal-page h1) {
   color: var(--ui-ink);
@@ -236,14 +194,13 @@
 .zelia-ui .public-footer__bottom { padding-top: 22px; margin-top: 40px; border-top: 1px solid var(--ui-line); color: var(--ui-muted); font-size: 12px; }
 
 @media (min-width: 1024px) {
-  .zelia-ui { --ui-wide: 100%; --ui-gutter: 5%; }
+  .zelia-ui { --ui-wide: 100%; }
   .zelia-ui .parents-section { max-width: none; width: calc(100% - var(--ui-gutter) * 2); }
   .zelia-ui .zelia-topbar-inner { max-width: none; padding-inline: var(--ui-gutter); }
   .zelia-ui .zelia-app-content { max-width: none; padding-inline: var(--ui-gutter); }
   .zelia-ui :is(.dash-home, .dz-page, .results-page, .formation-explorer, .tool-experience, .outils-page, .n4-page, .n17-page) { width: 100%; max-width: none; }
   .zelia-ui .blog-article__main :is(p, ul, ol), .zelia-ui .fp-card p { max-width: 78ch; }
 }
-.zelia-ui--home { --ui-wide: 1200px; }
 @media (max-width: 1050px) {
   .zelia-ui .public-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 }
@@ -255,15 +212,6 @@
   .zelia-ui .public-footer__bottom { margin-top: 28px; }
 }
 @media (max-width: 360px) {
-  .zelia-ui { --ui-gutter: 16px; }
   .zelia-ui .public-footer__grid { grid-template-columns: 1fr; }
 }
 .zelia-ui--home .public-footer { margin-top: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .zelia-ui *, .zelia-ui *::before, .zelia-ui *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0s !important;
-    scroll-behavior: auto !important;
-  }
-}

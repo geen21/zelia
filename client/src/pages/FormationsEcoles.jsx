@@ -143,7 +143,7 @@ export default function FormationsEcoles() {
     document.getElementById(`formation-${anchorId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [anchorId, anchorIndex, initialLoading])
 
-  return <div className="formation-explorer">
+  return <div className="formation-explorer ui-enter">
     <header className="fe-intro">
       <h1>Les formations à explorer</h1>
       <div className="fe-legend">

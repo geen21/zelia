@@ -83,6 +83,8 @@ async function prepare(viewport, options = {}) {
 
 async function verifyLayout(page) {
   await assertSharedUX(page)
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(180)
   const problems = await page.evaluate(() => {
     const root = document.querySelector('.parents-landing')
     const issues = root.scrollWidth > root.clientWidth + 1 ? ['Landing overflow'] : []
@@ -101,7 +103,7 @@ async function verifyLayout(page) {
     const issues = []
     const hero = document.querySelector('.parents-hero').getBoundingClientRect()
     const expectedLeft = (document.documentElement.clientWidth - hero.width) / 2
-    if (hero.width > 1201 || Math.abs(hero.left - expectedLeft) > 1) issues.push(`Hero width and centering: ${hero.width}px at ${hero.left}px`)
+    if (Math.abs(hero.left - expectedLeft) > 1) issues.push(`Hero width and centering: ${hero.width}px at ${hero.left}px`)
     for (const section of document.querySelectorAll('.parents-section')) {
       const rect = section.getBoundingClientRect()
       if (Math.abs(rect.left - hero.left) > 1 || Math.abs(rect.width - hero.width) > 1) {

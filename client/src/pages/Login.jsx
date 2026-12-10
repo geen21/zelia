@@ -94,21 +94,21 @@ export default function Login() {
   }
 
   return (
-    <main className="login-page">
+    <main className="auth-page login-page">
       <SEO
         title="Connexion à ton espace orientation - Zélia"
         description="Connecte-toi à ton espace Zélia pour retrouver ton bilan d'orientation, tes idées de métiers et tes formations favorites."
         url="https://zelia.io/login"
       />
-      <div className="login-shell">
-        <header className="login-nav">
+      <div className="auth-shell login-shell">
+        <header className="auth-nav login-nav">
           <Link to="/" className="login-logo" aria-label="Accueil Zélia">
             <img src="/static/images/logo-dark.png" alt="Zélia" />
           </Link>
           <Link to="/" className="login-back"><PiArrowLeft aria-hidden="true" />Accueil</Link>
         </header>
 
-        <section className="login-card" aria-labelledby="login-title" aria-busy={Boolean(loading)}>
+        <section className="auth-card login-card" aria-labelledby="login-title" aria-busy={Boolean(loading)}>
           <div className="login-heading">
             <span className="login-icon"><PiCompass size={28} aria-hidden="true" /></span>
             <p className="login-kicker">Connexion</p>
@@ -117,7 +117,7 @@ export default function Login() {
           </div>
 
           {hasOrientationCache && (
-            <div className="login-resume" role="note">
+            <div className="auth-feedback auth-feedback--success login-resume" role="note">
               <PiCheckCircle size={22} aria-hidden="true" />
               <p>Ton parcours est en attente. Connecte-toi pour reprendre sans recommencer.</p>
             </div>
@@ -135,7 +135,7 @@ export default function Login() {
 
           <div className="login-divider"><span>ou avec ton email</span></div>
 
-          {error && <div id="login-error" className="login-error" role="alert">
+          {error && <div id="login-error" className="auth-feedback auth-feedback--error login-error" role="alert">
             <PiWarningCircle size={22} aria-hidden="true" />
             <p>{error}</p>
           </div>}

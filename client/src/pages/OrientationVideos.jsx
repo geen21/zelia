@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { usersAPI } from '../lib/api'
 import { ToolProgress } from '../components/ToolExperience'
 import {
   ORIENTATION_VIDEO_COMPLETION_ID,
   ORIENTATION_VIDEO_ITEMS
 } from '../lib/videoToolSequence'
+import './OrientationVideos.css'
 
 function getEntryIds(entries = []) {
   return new Set(entries.map((entry) => String(entry?.question_id || '').toLowerCase()).filter(Boolean))
@@ -110,23 +111,23 @@ export default function OrientationVideos() {
     : nextVideo ? 'Valider et continuer' : 'Valider et terminer'
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Chargement des vidéos...</div>
+    return <div className="tool-state" role="status">Chargement des vidéos...</div>
   }
 
   return (
-    <div className="space-y-5">
-      <section className="tool-panel">
+    <div className="orientation-videos ui-enter">
+      <section className="tool-panel orientation-videos-progress">
         <ToolProgress current={watchedCount} total={ORIENTATION_VIDEO_ITEMS.length} label="Vidéos vues" />
       </section>
 
       {error && (
-        <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="tool-error" role="alert">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
-        <aside className="space-y-2">
+      <div className="orientation-videos-layout">
+        <aside className="orientation-videos-list" aria-label="Playlist">
           {ORIENTATION_VIDEO_ITEMS.map((video, index) => {
             const watched = watchedIds.has(video.questionId.toLowerCase())
             const active = video.level === activeVideo.level
@@ -136,15 +137,15 @@ export default function OrientationVideos() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveLevel(video.level)}
-                className={`w-full rounded-lg border p-3 text-left transition ${active ? 'border-black bg-white' : 'border-gray-200 bg-white hover:border-gray-300'} ${watched ? 'shadow-sm' : ''}`}
+                className={`orientation-video-item${active ? ' is-active' : ''}${watched ? ' is-watched' : ''}`}
               >
-                <div className="flex items-start gap-3">
-                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-bold ${watched ? 'bg-[#c1ff72] text-black' : 'bg-gray-100 text-gray-500'}`}>
+                <div className="orientation-video-item-inner">
+                  <span className="orientation-video-number">
                     {watched ? <i className="ph ph-check" aria-hidden="true" /> : index + 1}
                   </span>
-                  <span className="min-w-0">
-                    <strong className="block text-sm font-semibold text-gray-950">{video.title}</strong>
-                    <small className="mt-1 block text-xs leading-relaxed text-gray-500">{video.description}</small>
+                  <span>
+                    <strong>{video.title}</strong>
+                    <small>{video.description}</small>
                   </span>
                 </div>
               </button>
@@ -152,32 +153,31 @@ export default function OrientationVideos() {
           })}
         </aside>
 
-        <section className="tool-panel tool-panel-flush">
-          <div className="aspect-video w-full bg-black">
+        <section className="tool-panel tool-panel-flush orientation-video-player">
+          <div className="orientation-video-frame">
             <iframe
               key={activeVideo.videoId}
-              className="h-full w-full"
               src={`https://www.youtube.com/embed/${activeVideo.videoId}?rel=0&modestbranding=1&playsinline=1`}
               title={activeVideo.title}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
           </div>
-          <div className="space-y-4 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="orientation-video-copy">
+            <div className="orientation-video-title-row">
               <div>
-                <p className="text-xs font-semibold uppercase text-gray-500">Vidéo {activeIndex + 1}</p>
-                <h2 className="mt-1 text-xl font-semibold text-gray-950">{activeVideo.title}</h2>
-                <p className="mt-1 text-sm text-gray-500">{activeVideo.description}</p>
+                <p>Vidéo {activeIndex + 1}</p>
+                <h2>{activeVideo.title}</h2>
+                <p>{activeVideo.description}</p>
               </div>
               {currentWatched && (
-                <span className="inline-flex h-8 items-center rounded-full bg-[#c1ff72] px-3 text-xs font-bold text-black">
+                <span className="orientation-video-seen">
                   Vue
                 </span>
               )}
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="orientation-video-actions">
               {!currentWatched && (
                 <button
                   type="button"
@@ -202,8 +202,8 @@ export default function OrientationVideos() {
       </div>
 
       {allComplete && (
-        <section className="rounded-lg border border-[#c1ff72] bg-[#f8fff0] p-4 text-sm text-gray-800">
-          <strong className="block text-gray-950">Module terminé</strong>
+        <section className="orientation-videos-complete" role="status">
+          <strong>Module terminé</strong>
           Tes vidéos orientation sont validées. Tu peux revenir dessus depuis la boîte à outils quand tu veux.
         </section>
       )}

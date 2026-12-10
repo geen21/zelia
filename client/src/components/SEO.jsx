@@ -20,16 +20,16 @@ function toAbsoluteUrl(value, origin) {
 }
 
 export default function SEO({
-  title,
-  description,
-  name,
-  type,
-  url,
-  image,
-  imageAlt,
-  twitterCard,
-  siteName,
-  locale,
+  title = "Zelia - Ta conseillère d'orientation virtuelle",
+  description = "Découvre ton avenir avec Zelia, l'IA qui révolutionne l'orientation scolaire et professionnelle.",
+  name = 'Zelia',
+  type = 'website',
+  url = 'https://zelia.io/',
+  image = '/assets/images/logo-dark.png',
+  imageAlt = 'Zelia',
+  twitterCard = 'summary_large_image',
+  siteName = 'Zelia',
+  locale = 'fr_FR',
   schema,
   publishedTime,
   modifiedTime,
@@ -77,17 +77,3 @@ export default function SEO({
     </Helmet>
   );
 }
-
-SEO.defaultProps = {
-  title: "Zelia - Ta conseillère d'orientation virtuelle",
-  description:
-    "Découvre ton avenir avec Zelia, l'IA qui révolutionne l'orientation scolaire et professionnelle.",
-  name: 'Zelia',
-  type: 'website',
-  url: 'https://zelia.io/',
-  siteName: 'Zelia',
-  locale: 'fr_FR',
-  twitterCard: 'summary_large_image',
-  image: '/assets/images/logo-dark.png',
-  imageAlt: 'Zelia'
-};

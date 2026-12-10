@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import supabase from '../../lib/supabase'
 import { usersAPI } from '../../lib/api'
 import { XP_PER_LEVEL, levelUp } from '../../lib/progression'
+import './Niveau5.css'
 
 function countWords(text) {
   if (!text) return 0
@@ -308,19 +309,18 @@ export default function Niveau5() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   return (
     <div className="tool-stack">
-      <style>{styles}</style>
       <div className="tool-stack">
         <div className="tool-panel niv5-card">
-          <p className="text-text-secondary">
+          <p className="tool-muted">
             Réponds à toutes les questions ci-dessous (listening, reading, writing, vocabulaire, grammaire) puis clique sur « Évaluer mon niveau ».
             Estimation indicative du niveau CECR (A1 à C2) — cela ne remplace pas un test officiel.
           </p>
@@ -328,8 +328,8 @@ export default function Niveau5() {
 
         {SECTIONS.map((section) => (
           <div key={section} className="tool-panel niv5-card">
-            <h2 className="text-lg font-bold mb-4">{section}</h2>
-            <div className="space-y-5">
+            <h2 className="niv5-section-title">{section}</h2>
+            <div className="niv5-question-list">
               {QUESTIONS.filter((question) => question.section === section).map((question) => {
                 const value = answers[question.id] || ''
                 const showError = (touched[question.id] || submitAttempted) && errorsById[question.id]
@@ -369,7 +369,7 @@ export default function Niveau5() {
         ))}
 
         <div className="tool-panel niv5-card">
-          {error && <p className="niv5-error mb-3">{error}</p>}
+          {error && <p className="niv5-error">{error}</p>}
           <button type="button" className="niv5-submit-btn" onClick={handleSubmit} disabled={saving}>
             {saving ? 'Analyse en cours…' : "Évaluer mon niveau"}
           </button>
@@ -399,84 +399,3 @@ export default function Niveau5() {
     </div>
   )
 }
-
-const styles = `
-.niv5-card {
-  position: relative;
-  background: #fff;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 24px;
-  box-shadow: 0 22px 50px -28px rgba(0,0,0,.2), 0 2px 8px rgba(0,0,0,.04);
-  padding: 22px;
-}
-.niv5-card-bar {
-  position: absolute;
-  top: 0;
-  left: 26px;
-  right: 26px;
-  height: 5px;
-  border-radius: 0 0 6px 6px;
-  background: #c1ff72;
-}
-.niv5-card-bar.accent-ink { background: #111827; }
-.niv5-card-bar.accent-pink { background: #f68fff; }
-.niv5-question { border-top: 1px solid rgba(0,0,0,.06); padding-top: 16px; }
-.niv5-question:first-child { border-top: none; padding-top: 0; }
-.niv5-audio-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid rgba(0,0,0,.12);
-  background: #fff;
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-weight: 700;
-  font-size: 13px;
-  margin-bottom: 10px;
-}
-.niv5-passage {
-  font-style: italic;
-  background: #fffbf7;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 14px;
-  padding: 12px 14px;
-  margin-bottom: 10px;
-}
-.niv5-prompt { display: block; font-weight: 700; margin-bottom: 8px; }
-.niv5-textarea {
-  width: 100%;
-  min-height: 90px;
-  border: 1px solid rgba(0,0,0,.12);
-  border-radius: 14px;
-  padding: 12px 14px;
-  outline: none;
-  font: inherit;
-  resize: vertical;
-}
-.niv5-textarea:focus { border-color: #000; }
-.niv5-hint { margin-top: 6px; font-size: 12px; color: #6b7280; }
-.niv5-error { margin-top: 6px; font-size: 13px; color: #dc2626; font-weight: 600; }
-.niv5-submit-btn {
-  width: 100%;
-  min-height: 48px;
-  border-radius: 999px;
-  background: #c1ff72;
-  border: none;
-  font-weight: 800;
-  font-size: 15px;
-  cursor: pointer;
-}
-.niv5-submit-btn:disabled { opacity: .6; cursor: not-allowed; }
-.niv5-result-text { white-space: pre-line; line-height: 1.6; margin-bottom: 16px; }
-.niv5-skills-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 640px) { .niv5-skills-grid { grid-template-columns: repeat(5, 1fr); } }
-.niv5-skill-tile {
-  background: #fffbf7;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 14px;
-  padding: 10px;
-  text-align: center;
-}
-.niv5-skill-tile span { display: block; text-transform: uppercase; font-size: 11px; color: #6b7280; margin-bottom: 4px; }
-.niv5-skill-tile strong { font-size: 18px; }
-`

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
-import BlogHeaderNav from './blog/BlogHeaderNav'
+import { Container } from '../ui/Primitives.jsx'
 import { formationsAPI } from '../lib/api'
 import { trackSiteEvent } from '../lib/analytics.js'
 import './FormationPublic.css'
@@ -108,10 +108,9 @@ export default function FormationsDirectory() {
         description="Explore des dizaines de milliers de formations en France : BTS, BUT, licences, écoles d'ingénieurs et plus. Trouve la formation qui te correspond avec Zelia."
         url={`${ORIGIN}/formations`}
       />
-      <BlogHeaderNav />
 
       <header className="fp-hero fp-directory-hero">
-        <div className="container">
+        <Container className="container ui-enter">
           <nav className="fp-breadcrumb" aria-label="Fil d'Ariane">
             <Link to="/">Accueil</Link>
             <span className="sep">/</span>
@@ -146,11 +145,11 @@ export default function FormationsDirectory() {
               {loading ? <i className="ph ph-circle-notch fp-spin" aria-hidden="true"></i> : 'Rechercher'}
             </button>
           </div>
-        </div>
+        </Container>
       </header>
 
       <main className="fp-directory-body">
-        <div className="container">
+        <Container className="container">
           {error && (
             <div className="fp-note" style={{ marginBottom: 24 }}>
               <i className="ph ph-warning" aria-hidden="true"></i>{error}
@@ -179,7 +178,7 @@ export default function FormationsDirectory() {
               )}
             </>
           )}
-        </div>
+        </Container>
       </main>
     </div>
   )

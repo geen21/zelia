@@ -1,0 +1,256 @@
+.zelia-ui--student .zelia-app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  color: var(--ui-ink);
+  background: var(--ui-cream);
+  font-family: var(--ui-font-body);
+}
+
+.zelia-ui--student .zelia-app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex: 0 0 auto;
+  border-bottom: 2px solid var(--ui-line);
+  background: var(--ui-cream);
+}
+
+.zelia-ui--student .zelia-topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.8vw, 24px);
+  width: 100%;
+  max-width: none;
+  height: 76px;
+  margin: 0;
+  padding-inline: var(--ui-gutter);
+}
+
+.zelia-topbar-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.zelia-topbar-logo img {
+  display: block;
+  width: auto;
+  height: 28px;
+  filter: brightness(0);
+}
+
+.zelia-topnav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.zelia-topnav::-webkit-scrollbar,
+.zelia-topnav-link::-webkit-scrollbar {
+  display: none;
+}
+
+.zelia-topnav-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--ui-motion-fast) ease, border-color var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease;
+}
+
+.zelia-topnav-link:hover {
+  border-color: var(--ui-rule);
+  background: var(--ui-lilac);
+  color: var(--ui-ink);
+}
+
+.zelia-topnav-link.is-active {
+  border-color: var(--ui-ink);
+  background: var(--ui-lime);
+  color: var(--ui-ink);
+}
+
+.zelia-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.zelia-topbar-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 3px 6px 3px 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ui-ink);
+  text-decoration: none;
+}
+
+.zelia-topbar-profile:hover {
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}
+
+.zelia-topbar-profile img {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  object-fit: cover;
+}
+
+.zelia-topbar-profile-name {
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zelia-topbar-logout {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+
+.zelia-topbar-logout:hover:not(:disabled) {
+  background: var(--ui-pink);
+}
+
+.zelia-topbar-logout:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.zelia-app-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.zelia-ui--student .zelia-app-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.zelia-ui--student .zelia-app-viewport.is-chat {
+  overflow: hidden;
+}
+
+.zelia-ui--student .zelia-app-content {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 2.4vw, 34px) var(--ui-gutter) clamp(40px, 5vw, 72px);
+}
+
+.zelia-ui--student .zelia-app-content.is-chat {
+  height: 100%;
+  min-height: 0;
+  padding-block: clamp(14px, 1.8vw, 24px);
+  overflow: hidden;
+}
+
+.is-spinning {
+  animation: zelia-spin .8s linear infinite;
+}
+
+@keyframes zelia-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .zelia-topnav-link span {
+    display: none;
+  }
+
+  .zelia-topnav-link {
+    width: 44px;
+    padding: 0;
+  }
+
+  .zelia-topnav-link svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .zelia-topbar-profile-name {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .zelia-ui--student .zelia-topbar-inner {
+    height: 68px;
+    gap: 8px;
+  }
+
+  .zelia-topbar-logo img {
+    height: 28px;
+  }
+
+  .zelia-topnav {
+    justify-content: flex-start;
+  }
+
+  .zelia-topbar-actions {
+    gap: 4px;
+  }
+
+  .zelia-topbar-profile {
+    padding: 2px;
+  }
+
+  .zelia-topbar-profile img {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-spinning {
+    animation: none;
+  }
+}

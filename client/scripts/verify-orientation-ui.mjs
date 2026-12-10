@@ -134,7 +134,10 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
         state.analyses += 1
         state.analysisRequests.push(request.postDataJSON())
         await analysisReady
-        if (state.analysisFailure) return route.fulfill({ status: 503, json: state.analysisFailure })
+        if (state.analysisFailure) {
+          const { status, ...error } = state.analysisFailure
+          return route.fulfill({ status, json: error })
+        }
         data = { analysis: journeyAnalysis }
       } else if (path === '/analysis/my-results') {
         state.resultReads += 1
@@ -277,11 +280,12 @@ async function verifyScopedFollowup() {
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     const contact = page.getByRole('region', { name: 'On fait le lien avec les écoles' })
     await expect(contact.getByText(/L’école École Exemple \(Alpes-Maritimes\) va te contacter/)).toBeVisible()
-    await expect(contact.getByRole('button', { name: 'Continuer', exact: true })).toHaveAccessibleDescription(/coordonnées.*questionnaire.*bilan/)
+    await expect(contact.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'On en parle avec un conseiller ?' })).toHaveCount(0)
     await expect(contact.locator('img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
     const input = contact.getByLabel('Numéro de téléphone')
     await expect(input).toHaveAttribute('type', 'tel')
+    await expect(input).toHaveAccessibleDescription(/École Exemple \(Alpes-Maritimes\) va te contacter/)
     await input.fill('abc')
     await contact.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect(contact.getByRole('alert')).toContainText('numéro de téléphone valide')
@@ -338,18 +342,22 @@ if (process.argv.includes('--followup-only')) {
 
 async function verifyAnalysisWait() {
   for (const reducedMotion of ['no-preference', 'reduce']) {
+    const compact = reducedMotion === 'reduce'
     const { context, page, state, releaseAnalysis } = await prepareJourney({
-      width: reducedMotion === 'reduce' ? 320 : 390, height: reducedMotion === 'reduce' ? 568 : 844
+      width: compact ? 320 : 390, height: compact ? 568 : 844
     }, { authenticated: true, reducedMotion })
     try {
-        if (reducedMotion === 'no-preference') state.analysisFailure = {
-        code: 'ORIENTATION_ANALYSIS_TIMEOUT', error: 'Technical details must not appear in the student interface.'
+      state.analysisFailure = {
+        status: compact ? 502 : 503,
+        code: compact ? 'ORIENTATION_ANALYSIS_UNAVAILABLE' : 'ORIENTATION_ANALYSIS_TIMEOUT',
+        error: 'Technical details must not appear in the student interface.'
       }
       await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded' })
       await expect.poll(() => state.analyses).toBe(1)
       const loading = page.locator('.orientation-loading')
       const bar = loading.getByRole('progressbar')
       const mascot = loading.locator('.loading-mascot')
+      const decorations = loading.locator('.loading-mascot, .loading-sticker, .loading-spark')
       const message = loading.locator('.loading-message')
       await expect(page.getByRole('heading', { name: 'On prépare ton bilan' })).toBeVisible()
       await expect(bar).toBeVisible()
@@ -357,14 +365,20 @@ async function verifyAnalysisWait() {
       await expect(loading.getByRole('status')).toHaveText('Préparation de ton portrait et de tes pistes…')
       await expect(mascot).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
       await expect.poll(() => mascot.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+      await expect(loading.locator('.loading-spark').first()).toBeVisible()
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await expect(loading.getByRole('button')).toHaveCount(0)
       if (reducedMotion === 'reduce') {
         await expect(bar.locator('span')).toHaveCSS('animation-name', 'none')
-        await expect(mascot).toHaveCSS('animation-name', 'none')
+        assert.ok(await decorations.evaluateAll((parts) => parts.every((part) => part.getAnimations().length === 0)),
+          'The mascot, stickers and sparks must all stay still in reduced motion.')
       } else {
-        await expect(mascot).toHaveCSS('animation-name', 'loadingMascotFloat')
-        await expect(mascot).toHaveCSS('animation-iteration-count', '2')
+        const sceneEndTimes = await decorations.evaluateAll((parts) => parts.map((part) =>
+          part.getAnimations()[0]?.effect.getComputedTiming().endTime))
+        assert.ok(sceneEndTimes.every((time) => time > 0 && time < 5000), 'The decorative scene must settle within five seconds.')
+        const mascotLift = await mascot.evaluate((image) => Math.min(...image.getAnimations()[0].effect.getKeyframes()
+          .map(({ transform }) => transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42)))
+        assert.ok(mascotLift <= -8, 'The mascot should make a visible hop rather than just bobbing.')
         await expect(bar.locator('span')).toHaveCSS('animation-name', 'loadingSweep')
         await expect(message).toHaveText('Pas besoin d’avoir tout décidé. Ton bilan te donne des pistes à essayer.')
         await expect(message).toHaveText('Un même métier peut s’explorer par plusieurs chemins.')
@@ -372,19 +386,29 @@ async function verifyAnalysisWait() {
         await page.screenshot({ path: join(output, 'loading-mobile.png'), animations: 'disabled' })
       }
       releaseAnalysis()
-      if (state.analysisFailure) {
-        const error = page.getByRole('alert')
-        await expect(error).toContainText('Ton bilan met plus de temps que prévu.')
-        await expect(error).toContainText('Tes réponses sont déjà enregistrées.')
-        await expect(error.getByRole('heading')).toBeFocused()
-        await expect(loading).toHaveCount(0)
-        state.analysisFailure = null
-        await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
-        await expect.poll(() => state.analyses).toBe(2)
-        assert.deepEqual(state.analysisRequests[0], state.analysisRequests[1], 'Retry reuses the saved orientation profile')
-        assert.equal(state.submissions.length, 1, 'Retry must not resubmit the saved answers')
-        assert.equal(state.profiles.length, 1, 'Retry must not rewrite the saved avatar')
-      }
+      const error = page.getByRole('alert')
+      const heading = error.getByRole('heading')
+      await expect(heading).toHaveText(compact
+        ? 'La préparation du bilan est momentanément indisponible.'
+        : 'Ton bilan met plus de temps que prévu.')
+      await expect(error).toContainText('Tes réponses sont déjà enregistrées.')
+      await expect(heading).toBeFocused()
+      await expect(loading).toHaveCount(0)
+      await page.evaluate(() => document.fonts.ready)
+      const retry = page.getByRole('button', { name: 'Réessayer', exact: true })
+      const [titleBox, copyBox, retryBox] = await Promise.all([
+        heading.boundingBox(), error.locator('.analysis-retry-note').boundingBox(), retry.boundingBox()
+      ])
+      assert.ok([titleBox, copyBox].every(({ x, width }) => Math.abs(x - retryBox.x) < 1 && Math.abs(width - retryBox.width) < 1),
+        'The error title and explanation must use the same full width as the retry button.')
+      await expect(retry).toBeInViewport({ ratio: 1 })
+      await page.screenshot({ path: join(output, `analysis-error-${compact ? 320 : 390}.png`) })
+      state.analysisFailure = null
+      await retry.click()
+      await expect.poll(() => state.analyses).toBe(2)
+      assert.deepEqual(state.analysisRequests[0], state.analysisRequests[1], 'Retry reuses the saved orientation profile')
+      assert.equal(state.submissions.length, 1, 'Retry must not resubmit the saved answers')
+      assert.equal(state.profiles.length, 1, 'Retry must not rewrite the saved avatar')
       await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
       await expect(loading).toHaveCount(0)
       assert.equal(state.resultReads, 0, 'A fresh successful analysis must not be fetched again.')
@@ -425,31 +449,32 @@ async function verifyQuestionnaire() {
         await expect(page.getByRole('heading', { name: previousTitle, exact: true })).toHaveCount(0)
       }
       await expect(page.getByRole('heading', { name: 'Quelles formations veux-tu voir en priorité ?' })).toBeVisible()
-      await expect(page.locator('.choice-card .orientation-pill')).toHaveText('4 / 6')
-      await expect(page.locator('.formation-preference-option')).toHaveCount(8)
-      await expect(page.locator('.formation-preference-label')).toHaveText([
+      await expect(page.locator('.flow-step-label')).toHaveText('Préférences 4 / 6')
+      await expect(page.locator('.choice-chip')).toHaveCount(8)
+      await expect(page.locator('.choice-chip-label')).toHaveText([
         'BTS', 'BUT', 'Licence', 'Bachelor', 'Master', 'École spécialisée', 'Alternance', 'Prépa'
       ])
-      await expect(page.locator('.formation-preference-description')).toHaveText([
+      await expect(page.locator('.choice-chip-description')).toHaveText([
         'BTS, BTSA et BTS maritimes', 'Formations en IUT, en 3 ans',
         'Licences générales et professionnelles', 'Bachelors d’écoles à bac +3',
         'Masters et diplômes de grade master', 'Ingénieur, commerce, santé, social, arts…',
         'Apprentissage selon le diplôme choisi', 'CPGE scientifiques, économiques ou littéraires'
       ])
-      for (const button of await page.locator('.formation-preference-option').all()) {
+      for (const button of await page.locator('.choice-chip').all()) {
         const descriptionId = await button.getAttribute('aria-describedby')
         await expect(page.locator(`[id="${descriptionId}"]`)).toBeVisible()
       }
-      await expect(page.locator('.formation-preference-hint')).toHaveText(`${draft.includes('master') ? 1 : 0}/3 formats sélectionnés`)
+      const count = page.locator('.choice-selection-hint strong')
+      await expect(count).toHaveText(`${draft.includes('master') ? 1 : 0}/3`)
       if (draft.includes('master')) {
         await page.getByRole('button', { name: 'BTS', exact: true }).click()
         await page.getByRole('button', { name: 'BUT', exact: true }).click()
-        await expect(page.locator('.formation-preference-hint')).toHaveText('3/3 formats sélectionnés')
+        await expect(count).toHaveText('3/3')
         await page.getByRole('button', { name: 'Licence', exact: true }).click()
         await expect(page.getByRole('button', { name: 'Licence', exact: true })).toHaveAttribute('aria-pressed', 'false')
         await page.getByRole('button', { name: 'Master', exact: true }).click()
         await page.getByRole('button', { name: 'Licence', exact: true }).click()
-        await page.locator('.formation-preference-card').screenshot({ path: join(output, 'available-formation-preferences-mobile.png') })
+        await page.locator('.choice-card').screenshot({ path: join(output, 'available-formation-preferences-mobile.png') })
       }
       await page.getByRole('button', { name: 'Continuer', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Où aimerais-tu étudier ?' })).toBeVisible()
@@ -498,8 +523,8 @@ async function verifyQuestionnaire() {
       while (await page.locator('.choice-card').count()) {
         const previousTitle = await page.locator('.choice-card h1').textContent()
         if (previousTitle === 'Quelles formations veux-tu voir en priorité ?') {
-          await expect(page.locator('.formation-preference-option')).toHaveCount(8)
-          await expect(page.locator('.formation-preference-label')).toHaveText([
+          await expect(page.locator('.choice-chip')).toHaveCount(8)
+          await expect(page.locator('.choice-chip-label')).toHaveText([
             'BTS', 'BUT', 'Licence', 'Bachelor', 'Master', 'École spécialisée', 'Alternance', 'Prépa'
           ])
           await expect(page.getByRole('button', { name: 'Doctorat', exact: true })).toHaveCount(0)
@@ -574,8 +599,19 @@ async function verifyQuestionnaire() {
       const choice = await page.locator('.scale-choice').first().boundingBox()
       await page.touchscreen.tap(choice.x + choice.width / 2, choice.y + choice.height / 2)
       await expect(stepLabel).toHaveText('Question 4 / 20')
+      const prompt = page.locator('.question-content-enter')
+      const entranceX = () => prompt.evaluate((element) => {
+        const transform = element.getAnimations()[0]?.effect.getKeyframes()[0].transform
+        return transform ? new DOMMatrixReadOnly(transform).m41 : 0
+      })
+      assert.ok(await entranceX() > 0, 'The next prompt should enter from the right.')
+      await expect(prompt.getByRole('heading')).toBeFocused()
+      const labelDelays = await page.locator('.scale-choice-label').evaluateAll((labels) =>
+        labels.map((label) => label.getAnimations()[0]?.effect.getTiming().delay))
+      assert.ok(labelDelays.length > 1 && labelDelays.at(-1) > labelDelays[0], 'Answer labels should animate in a short stagger.')
       await page.getByRole('button', { name: 'Revenir en arrière' }).tap()
       await expect(stepLabel).toHaveText('Question 3 / 20')
+      assert.ok(await entranceX() < 0, 'The previous prompt should enter from the left.')
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 3 / 20')
       await expect(page.locator('.scale-choice').first()).toBeEnabled()
@@ -662,7 +698,8 @@ async function verifyQuestionnaire() {
   }
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 713, height: 357 }, { width: 693, height: 695 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
-    const { context, page, state, releaseAnalysis } = await prepareJourney(viewport)
+    const reducedMotion = viewport.width === 320 ? 'reduce' : 'no-preference'
+    const { context, page, state, releaseAnalysis } = await prepareJourney(viewport, { reducedMotion })
     try {
       await page.clock.install()
       await page.goto(`${base}/orientation`)
@@ -676,6 +713,10 @@ async function verifyQuestionnaire() {
       const questionLayout = await getStageLayout(page)
       await page.keyboard.press('ArrowRight')
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
+      if (reducedMotion === 'reduce') {
+        await expect(page.locator('.question-content-enter')).toHaveCSS('animation-name', 'none')
+        await expect(page.locator('.scale-choice-label').first()).toHaveCSS('animation-name', 'none')
+      }
       await assertStageLayout(page, questionLayout)
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers['1']), 'Pas du tout')
       assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 4)
@@ -757,6 +798,10 @@ async function verifyQuestionnaire() {
           await page.locator('.scale-choice').first().click()
         }
         await expect(page.locator('.flow-step-label')).not.toHaveText(previousQuestion)
+        if (questionNumber === 5 && [320, 390].includes(viewport.width)) {
+          const sheen = await progress.locator('.flow-progress-fill').first().evaluate((fill) => getComputedStyle(fill, '::after').animationName)
+          assert.equal(sheen === 'none', reducedMotion === 'reduce', 'A completed segment should shine only when motion is allowed.')
+        }
       }
       await expect(progress).toHaveAttribute('aria-valuenow', '100')
       await expect(page.getByRole('heading', { name: "Tu es aujourd'hui en..." })).toBeVisible()
@@ -773,12 +818,49 @@ async function verifyQuestionnaire() {
         await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${infoStep} / 6`)
         await assertStageLayout(page, questionLayout)
         const previousTitle = await page.locator('.choice-card h1').textContent()
-        await page.screenshot({ path: join(output, `info-${infoStep}-${viewport.width}.png`) })
+        const choices = page.locator('.choice-card .choice-chip')
+        await expect(choices.locator('svg[aria-hidden="true"]')).toHaveCount(await choices.count())
+        let needsScroll = false
+        if (viewport.width <= 640) {
+          const controls = page.locator('.info-stage :is(button, select)')
+          const targets = await controls.evaluateAll((elements) => elements.map((control) => {
+            const { top, bottom, left, right } = control.getBoundingClientRect()
+            const name = control.matches('select') ? control.labels[0].textContent : control.innerText
+            return { name, top, bottom, left, right, height: control.offsetHeight, choice: control.classList.contains('choice-chip') }
+          }))
+          for (const { name, top, bottom, left, right, height, choice } of targets) {
+            assert.ok(height >= (choice ? 48 : 44), `${name}: touch target is only ${height}px high`)
+            assert.ok(top >= 0 && left >= 0 && right <= viewport.width, `${previousTitle}: "${name}" overflows horizontally`)
+            if (viewport.height >= 640) {
+              assert.ok(bottom <= viewport.height, `${previousTitle}: "${name}" requires scrolling at ${viewport.width} × ${viewport.height}`)
+            }
+          }
+          const spacing = await page.locator('.choice-grid').evaluate((grid) => {
+            const { rowGap, columnGap } = getComputedStyle(grid)
+            return Math.min(parseFloat(rowGap), parseFloat(columnGap))
+          })
+          assert.ok(spacing >= 10, 'Preference cards must have at least 10px of breathing room between them.')
+          if (infoStep === 5) {
+            const options = targets.filter(({ choice }) => choice)
+            const picker = targets[options.length]
+            assert.ok(options.every(({ left, right, top }, index) =>
+              Math.abs(left - picker.left) < 1 && Math.abs(right - picker.right) < 1 &&
+              (index === 0 || top - options[index - 1].bottom >= 10)),
+            'Mobility choices must stack in full-width rows above the department picker on mobile.')
+          }
+          needsScroll = targets.some(({ bottom }) => bottom > viewport.height)
+          if (needsScroll) {
+            await controls.last().scrollIntoViewIfNeeded()
+            await expect(controls.last()).toBeInViewport({ ratio: 1 })
+          }
+        }
+        await page.screenshot({ path: join(output, `info-${infoStep}-${viewport.width}.png`), fullPage: needsScroll })
         const continueButton = page.getByRole('button', { name: 'Continuer', exact: true })
         const hasContinue = await continueButton.count()
         await page.locator('.choice-card button').first().click()
         if (hasContinue) await continueButton.click()
         await expect(page.getByRole('heading', { name: previousTitle, exact: true })).toHaveCount(0)
+        if (needsScroll && infoStep < 6) await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
       }
       await expect(page).toHaveURL(`${base}/register?after=orientation-analysis`)
       if (viewport.width === 390) {
@@ -872,6 +954,12 @@ async function verifyQuestionnaire() {
   }
 
   await verifyAnalysisWait()
+}
+
+if (process.argv.includes('--questionnaire-only')) {
+  try { await verifyQuestionnaire() }
+  finally { await browser.close() }
+  process.exit(0)
 }
 
 try {
@@ -1282,13 +1370,7 @@ try {
       await expect(barLocator.getByRole('button')).toHaveCount(1)
       await expect(barLocator.getByRole('link')).toHaveCount(0)
       assert.equal(advisorReads, 0, 'No appointment data before the saved selection.')
-      if (scenario.advisorSlots) {
-        await expect(continueCta).toHaveAccessibleDescription(/coordonnées.*questionnaire.*bilan/)
-        const notice = formationsSection.locator('.formation-sharing-details')
-        await expect(notice.locator('p').last()).toBeHidden()
-        await notice.locator('summary').click()
-        await expect(notice.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toBeVisible()
-      }
+      await expect(formationsSection.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toHaveCount(0)
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await expect(continueCta).toBeInViewport({ ratio: 1 })
       const barAtTop = await barLocator.boundingBox()

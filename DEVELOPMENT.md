@@ -21,7 +21,7 @@ Les listes, statistiques et exports partagent la meme requete SQL et les memes f
 
 ### Interface de l'espace ecoles
 
-L'arrivee apres connexion reste `/espace-ecoles/leads`. La navigation laterale regroupe **Leads**, **Statistiques**, **Mes formations**, **Equipe** et **Securite** ; sur mobile, elle s'ouvre avec le bouton de navigation. Les filtres secondaires sont repliables sur mobile. Les dossiers s'ouvrent dans un panneau lateral, plein ecran sur telephone, sans perdre la recherche ni la page courante. Le panneau regroupe les informations autorisees, le statut et la note interne ; Echap le ferme et rend le focus a son bouton d'ouverture.
+L'arrivee apres connexion reste `/espace-ecoles/leads`. La navigation laterale regroupe **Leads**, **Statistiques**, **Mes formations**, **Connecteur CRM**, **Equipe** et **Securite** ; sur mobile, elle s'ouvre avec le bouton de navigation. Le connecteur est limite a Grimp en V1 : seul le proprietaire peut enregistrer et activer son jeton, le controle verifie `leads:write`, puis un lead fictif doit etre effectivement cree dans Grimp avant que l'API n'autorise l'activation. L'activation ne traite aucun historique et un lead n'entre dans la file qu'apres sa revelation. Les filtres secondaires sont repliables sur mobile. Les dossiers s'ouvrent dans un panneau lateral, plein ecran sur telephone, sans perdre la recherche ni la page courante. Le panneau regroupe les informations autorisees, le statut et la note interne ; Echap le ferme et rend le focus a son bouton d'ouverture.
 
 Les reglages `/espace-ecoles/securite` utilisent le cadre du portail. L'activation, la recuperation et le defi `/espace-ecoles/securite?challenge=1` restent autonomes : le defi MFA n'appelle pas `/school-portal/me` avant la verification AAL2. Les formulaires d'acces partagent la meme presentation. L'edition des formations personnalisees s'ouvre sur demande dans un panneau. Les ecrans partages avec l'apercu administrateur restent en lecture seule, sans seconde sidebar.
 
@@ -34,7 +34,7 @@ npm --prefix server run verify:school-portal
 npm --prefix client run verify:school-portal
 ```
 
-La verification navigateur utilise Vite sur le port 5187 (voir ci-dessous), ou `BACKOFFICE_TEST_URL`. Auth, SMTP et les API sont simules. Les tests SQL couvrent RLS, consentement, homonymes, origine mixte, references bigint et plus de 5000 leads. La recette d'envoi reel et les reglages Supabase/Resend restent a effectuer en staging.
+La verification navigateur utilise Vite sur le port 5187 (voir ci-dessous), ou `BACKOFFICE_TEST_URL`. Auth, SMTP, Grimp et les autres API sont simules. Les tests SQL couvrent RLS, consentement, homonymes, origine mixte, references bigint, plus de 5000 leads, ainsi que la file Grimp, les doublons, le verrou de reconfiguration et les reprises historiques. Le chiffrement AES-GCM et le worker sont verifies sans appel distant. La recette du vrai tenant Grimp et les reglages Supabase/Resend restent a effectuer en staging.
 
 Le controle UI couvre les filtres combines, l'export CSV filtre, la pagination, les notes/statuts, les erreurs, les panneaux au clavier, les formations et membres, les defis MFA avant acces au portail et les etats de compte. Les largeurs verifiees sont 1920, 1440, 1024, 390 et 360 px, avec controle du debordement horizontal, des dimensions des graphiques et des champs tactiles. Definir `SCHOOL_PORTAL_SCREENSHOTS` avec un chemin de dossier local pour conserver les captures de recette ; aucune donnee distante n'est utilisee.
 

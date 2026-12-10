@@ -4,7 +4,7 @@ import { FiArrowUpRight, FiMenu, FiX } from 'react-icons/fi'
 import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import './PublicHeader.css'
 
-export default function PublicHeader({ compact = false }) {
+export default function PublicHeader({ compact = false, skipTo = '#zelia-public-content' }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const menuToggle = useRef(null)
   const location = useLocation()
@@ -16,6 +16,7 @@ export default function PublicHeader({ compact = false }) {
 
   return (
     <header className={`public-header${compact ? ' public-header--compact' : ''}`}>
+      <a className="public-header__skip" href={skipTo}>Aller au contenu</a>
       <nav
         className="public-header__nav"
         aria-label="Navigation principale"

@@ -6,6 +6,7 @@ import { chromium, expect } from '@playwright/test'
 import { getBestFormationResultKey, mixFormationResults } from '../src/lib/orientationFormationResults.js'
 import { formationHref, isPartnerFormation, recommendedFormations, selectedFormations } from '../src/lib/adminSelections.js'
 import { withZeliaUtm } from '../src/lib/outboundUrl.js'
+import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 
 const nationalFixtures = Array.from({ length: 7 }, (_, index) => ({ id: index + 1 }))
 const partnerFixtures = [
@@ -296,6 +297,7 @@ try {
   const page = desktop.page
   await page.goto(`${base}/admin`)
   await expect(page.getByRole('heading',{ name:'Vue d’ensemble',exact:true })).toBeVisible()
+  await assertSharedUX(page)
   await expect(page.locator('.bo-selections').getByRole('cell',{ name:/^BTS Informatique/ })).toBeVisible()
   const recommendedPartnerRow = page.locator('.bo-selections tbody tr').filter({ hasText:'Licence professionnelle CPMM' })
   await expect(recommendedPartnerRow).toContainText('Lycée Jean Guéhenno')

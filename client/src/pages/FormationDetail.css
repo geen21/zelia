@@ -1,0 +1,222 @@
+.formation-detail {
+  width: 100%;
+  min-width: 0;
+  color: var(--ui-ink);
+  font-family: var(--ui-font-body);
+}
+
+.formation-detail-state {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(100%, 760px);
+  margin: clamp(24px, 8vw, 90px) auto;
+  padding: 40px 24px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+.formation-detail-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--ui-rule);
+  border-top-color: var(--ui-violet);
+  border-radius: 999px;
+  animation: formation-detail-spin .8s linear infinite;
+}
+
+@keyframes formation-detail-spin {
+  to { transform: rotate(360deg); }
+}
+
+.formation-detail-alert {
+  width: 100%;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--ui-error) 35%, white);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-error-soft);
+  color: var(--ui-error);
+  line-height: 1.6;
+}
+
+.formation-detail-state .formation-detail-alert {
+  max-width: 620px;
+}
+
+.formation-detail-alert p {
+  margin: 0;
+}
+
+.formation-detail-alert button {
+  min-height: 48px;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.formation-detail-hero {
+  margin-bottom: clamp(24px, 3vw, 38px);
+}
+
+.formation-detail-back {
+  margin-bottom: 20px;
+}
+
+.formation-detail-title-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 24px);
+  max-width: 1050px;
+}
+
+.formation-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-lime);
+  box-shadow: 3px 3px 0 var(--ui-line);
+}
+
+.formation-detail-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.formation-detail-title-copy {
+  min-width: 0;
+}
+
+.formation-detail-school {
+  margin: 0 0 6px;
+  color: var(--ui-violet);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.formation-detail h1 {
+  margin: 0;
+  font-size: var(--ui-app-title);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.formation-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.formation-detail-badges > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.formation-detail-badges > .formation-detail-score {
+  background: var(--ui-lime);
+  font-weight: 850;
+}
+
+.formation-detail-badges svg {
+  width: 13px;
+  height: 13px;
+}
+
+.formation-detail-match-note {
+  max-width: 60ch;
+  margin: 13px 0 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.formation-detail-school-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-top: 5px;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 750;
+  text-underline-offset: 3px;
+}
+
+.formation-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, .7fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 38px);
+}
+
+.formation-detail-copy {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.formation-detail-section h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.formation-detail-section p {
+  max-width: 76ch;
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.formation-detail-aside {
+  position: sticky;
+  top: 20px;
+  min-width: 0;
+}
+
+.formation-detail-contact {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .formation-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formation-detail-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .formation-detail-title-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formation-detail-icon {
+    width: 54px;
+    height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formation-detail-spinner {
+    animation: none;
+  }
+}

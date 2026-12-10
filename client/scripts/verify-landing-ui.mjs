@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect as baseExpect } from '@playwright/test'
 import { blogPosts } from '../src/pages/blog/posts.js'
-import { HOME_SEO_TITLE, ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC } from '../src/lib/brandAssets.js'
+import { HOME_SEO_TITLE, ZELIA_HERO_MASCOT_MOBILE_SRC, ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC } from '../src/lib/brandAssets.js'
 import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 
 const expect = baseExpect.configure({ timeout: 15000 })
@@ -163,12 +163,16 @@ try {
         return faces.some((face) => face.family === 'Nunito' && face.status === 'loaded')
       }), 'Nunito must load locally, not just appear in the font stack')
       const avatar = page.getByRole('img', { name: /La mascotte Zélia/ })
+      const expectedHeroSource = width <= 600 ? ZELIA_HERO_MASCOT_MOBILE_SRC : ZELIA_HERO_MASCOT_SRC
       await expect(avatar).toBeVisible()
       await expect(avatar).toHaveAttribute('src', ZELIA_MASCOT_SRC)
       await expect(avatar).toHaveAttribute('fetchpriority', 'high')
-      await expect.poll(() => avatar.evaluate((image) => image.complete && image.naturalWidth === 420)).toBe(true)
-      assert.equal(await avatar.evaluate((image) => new URL(image.currentSrc).pathname), ZELIA_HERO_MASCOT_SRC)
-      assert.deepEqual(await page.evaluate(([webp, png]) => performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname).filter((path) => path === webp || path === png), [ZELIA_HERO_MASCOT_SRC, ZELIA_MASCOT_SRC]), [ZELIA_HERO_MASCOT_SRC])
+      await expect.poll(() => avatar.evaluate((image) => image.complete && image.naturalWidth === (image.currentSrc.includes('-mobile') ? 280 : 420))).toBe(true)
+      assert.equal(await avatar.evaluate((image) => new URL(image.currentSrc).pathname), expectedHeroSource)
+      assert.deepEqual(
+        await page.evaluate((sources) => performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname).filter((path) => sources.includes(path)), [ZELIA_HERO_MASCOT_SRC, ZELIA_HERO_MASCOT_MOBILE_SRC, ZELIA_MASCOT_SRC]),
+        [expectedHeroSource]
+      )
       const avatarBounds = await avatar.boundingBox()
       assert.ok(avatarBounds.width >= 140 && avatarBounds.height >= 174, 'The Zelia avatar must be prominent, not a thumbnail.')
       await expect(page.locator('.zelia-home-avatar-frame')).toHaveCSS('background-color', 'rgb(124, 58, 237)')

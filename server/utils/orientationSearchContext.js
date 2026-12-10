@@ -1,5 +1,4 @@
 import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
-import { resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
 
 const FORMAT_LABELS = {
   bts: 'BTS', but: 'BUT', licence: 'Licence', bachelor: 'Bachelor', master: 'Master',
@@ -64,18 +63,17 @@ export function buildOrientationSearchContext(orientationProfile = {}, saved = [
   if (studyDepartment) searchProfile.studyDepartment = studyDepartment
   return {
     searchProfile,
-    studyDepartmentName: resolveNationalDepartment(studyDepartment),
     formationPreference: text(orientationProfile.formationPreference, 160) || searchProfile.formationPreferences.join(', '),
     careerDomains: text(orientationProfile.careerDomains, 160) || searchProfile.careerDomains.join(', '),
     locationLabel: LOCATION_LABELS[searchProfile.studyLocation] || searchProfile.studyLocation
   }
 }
 
-export const FORMATION_RECOMMENDATION_GUIDELINES = `Les préférences explicites de diplôme et de mobilité ne doivent pas disparaître pour remplir la liste.
+export const FORMATION_RECOMMENDATION_GUIDELINES = `Les préférences explicites de diplôme ne doivent pas disparaître pour remplir la liste.
 Respecte les familles demandées, pas seulement leur niveau : un BUT n'est pas une licence. Pour le choix Master, inclue les diplômes nationaux de master et les autres diplômes dont le grade master est établi, en conservant leur intitulé exact.
 Les Cursus Master en Ingénierie (CMI) suivent les mêmes règles que les autres formations et restent sous leur intitulé exact, avec leurs conditions d'accès.
 Un mastère, MBA ou titre RNCP de niveau 7 ne confère pas automatiquement un master ; un DU/DIU n'est pas un doctorat/PhD.
 DN MADE est un diplôme bac+3, et non un master. Le PASS ou une CPGE sont des étapes d'accès, pas le diplôme final en médecine ou un diplôme d'ingénieur.
 Si le diplôme visé est une étape lointaine, nomme d'abord ce diplôme avec son domaine puis explique séparément le parcours d'accès. Ne rebaptise pas une étape préparatoire en diplôme demandé.
-Ces recommandations sont des pistes de diplômes, pas des offres vérifiées : ne prétends pas connaître une place disponible ou une formation près du domicile. Les établissements, la localisation réelle et l'offre du catalogue seront vérifiés par la recherche nationale, sans élargissement géographique silencieux.
+Suggère des diplômes cohérents avec le profil, indépendamment de leur disponibilité locale. Ce sont des pistes, pas des offres vérifiées : ne cite ni établissement ni lieu. Le catalogue applique ensuite le filtre géographique choisi par l’élève.
 Une absence dans le catalogue ne signifie pas que le diplôme n'existe pas. N'invente ni intitulé, ni établissement, ni garantie d'admission.`

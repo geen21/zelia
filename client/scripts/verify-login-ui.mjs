@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect as baseExpect } from '@playwright/test'
+import { ZELIA_LOGO_SRC } from '../src/lib/brandAssets.js'
 
 const expect = baseExpect.configure({ timeout: 15000 })
 const base = process.env.LOGIN_TEST_URL || 'http://127.0.0.1:5187'
@@ -85,8 +86,12 @@ async function fillCredentials(page) {
 }
 
 try {
-  for (const cached of [false, true]) {
-    const { context, page, state } = await prepare({ width: 390, height: 844 }, { cached })
+  for (const { cached, viewport } of [
+    { cached: false, viewport: { width: 1440, height: 1000 } },
+    { cached: false, viewport: { width: 390, height: 844 } },
+    { cached: true, viewport: { width: 320, height: 568 } }
+  ]) {
+    const { context, page, state } = await prepare(viewport, { cached })
     try {
       await page.goto(`${base}/register`)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(cached ? 'Découvre ton profil complet' : 'Créer ton espace')
@@ -94,11 +99,37 @@ try {
       await expect(page.getByText('Ton parcours est prêt, il sera rattaché à ton compte après connexion.', { exact: true })).toHaveCount(0)
       await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
       await expect(page.getByLabel('Mot de passe', { exact: true })).toBeVisible()
-      await expect(page.getByRole('button', { name: cached ? 'Voir mon profil complet' : 'Créer avec email', exact: true })).toBeEnabled()
+      const submit = page.getByRole('button', { name: cached ? 'Voir mon profil complet' : 'Créer avec email', exact: true })
+      await expect(submit).toBeEnabled()
+      await page.evaluate(() => document.fonts.ready)
+      const grid = page.locator('.register-form-grid')
+      const gridBounds = await grid.boundingBox()
+      const fields = await grid.locator('input, select').evaluateAll((controls) => controls.map((control) => {
+        const { left, right, top, bottom, height } = control.getBoundingClientRect()
+        return { left, right, top, bottom, height, fontSize: Number.parseFloat(getComputedStyle(control).fontSize) }
+      }))
+      assert.equal(fields.length, 6)
+      assert.ok(fields.every(({ height, fontSize }) => height >= 44 && height <= 46 && fontSize >= 16), `Compact, zoom-free touch targets: ${JSON.stringify(fields)}`)
+      if (viewport.width <= 600) {
+        assert.ok(fields.every(({ left, right, top }, index) =>
+          Math.abs(left - gridBounds.x) < 1 && Math.abs(right - (gridBounds.x + gridBounds.width)) < 1 &&
+          (index === 0 || top >= fields[index - 1].bottom)), `Fields must stack at full width at ${viewport.width}px`)
+      } else {
+        for (let index = 0; index < fields.length; index += 2) {
+          const [left, right] = fields.slice(index, index + 2)
+          assert.ok(left.right < right.left && Math.abs(left.top - right.top) < 1, 'Fields should remain paired on desktop.')
+        }
+      }
+      if (viewport.width === 390) await expect(submit).toBeInViewport({ ratio: 1 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Registration must not overflow horizontally.')
+      const logo = page.locator('.register-nav').getByRole('img', { name: 'Zélia', exact: true })
+      await expect(logo).toHaveAttribute('src', ZELIA_LOGO_SRC)
+      await expect(logo).toHaveCSS('filter', 'brightness(0)')
+      await expect.poll(() => logo.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true)
       if (cached) assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_cache')).answers), answers)
       assert.deepEqual(state.errors, [])
       assert.equal(state.credentials.length, 0)
-      console.log(`Registration messages removed with${cached ? '' : 'out'} an existing orientation journey.`)
+      console.log(`Registration ${viewport.width}px: compact layout, brand logo and orientation cache verified.`)
     } finally {
       await context.close()
     }

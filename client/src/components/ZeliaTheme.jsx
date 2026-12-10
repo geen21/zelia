@@ -1,29 +1,30 @@
 import React from 'react'
 import { useLocation } from 'react-router-dom'
-import PublicHeader from './PublicHeader'
-import PublicFooter from './PublicFooter'
+import SurfaceShell from '../ui/SurfaceShell'
 import '../zelia-ui.css'
+
+function getSurface(pathname) {
+  if (/^\/admin(?:\/|$)/.test(pathname)) return 'admin'
+  if (/^\/app(?:\/|$)/.test(pathname)) return 'student'
+  if (/^\/orientation(?:\/|$)/.test(pathname)) return 'orientation'
+  if (/^\/(?:login|register)(?:\/|$)/.test(pathname) || /^\/auth\/callback(?:\/|$)/.test(pathname)) return 'auth'
+  if (/^\/espace-ecoles\/.+/.test(pathname)) return 'partner'
+  return 'public'
+}
 
 export default function ZeliaTheme({ children }) {
   const { pathname } = useLocation()
-  const isSchoolLanding = /^\/espace-ecoles\/?$/.test(pathname)
-  if (/^\/admin(?:\/|$)/.test(pathname) || (/^\/espace-ecoles\//.test(pathname) && !isSchoolLanding)) return children
-
-  const isPublic = pathname === '/' || isSchoolLanding || /^\/(?:parents|equipe|blog|formations|metiers|legal)(?:\/|$)/.test(pathname)
+  const surface = getSurface(pathname)
   const isHome = pathname === '/'
-  const isLegal = pathname.startsWith('/legal/')
 
   return (
-    <div className={`zelia-ui${isPublic ? ' zelia-ui--public' : ''}${isHome ? ' zelia-ui--home' : ''}`}>
-      {isPublic ? (
-        <>
-          <div className="zelia-ui__public-content">
-            {isLegal && <PublicHeader />}
-            {children}
-          </div>
-          <PublicFooter />
-        </>
-      ) : children}
+    <div
+      className={`zelia-ui zelia-ui--${surface}${isHome ? ' zelia-ui--home' : ''}`}
+      data-ui-surface={surface}
+    >
+      <SurfaceShell surface={surface} pathname={pathname}>
+        {children}
+      </SurfaceShell>
     </div>
   )
 }

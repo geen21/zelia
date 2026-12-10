@@ -50,7 +50,17 @@ export const schoolPortalAPI = {
   deleteSchoolFormation: (id) => schoolPortalApiClient.delete(`/school-portal/school-formations/${id}`),
   getMembers: () => schoolPortalApiClient.get('/school-portal/members'),
   inviteMember: (payload) => schoolPortalApiClient.post('/school-portal/members', payload),
-  removeMember: (id) => schoolPortalApiClient.delete(`/school-portal/members/${id}`)
+  removeMember: (id) => schoolPortalApiClient.delete(`/school-portal/members/${id}`),
+  getCrmConnection: () => schoolPortalApiClient.get('/school-portal/crm'),
+  configureCrm: (payload) => schoolPortalApiClient.put('/school-portal/crm', payload),
+  testCrmConnection: () => schoolPortalApiClient.post('/school-portal/crm/test'),
+  testCrmLead: (payload) => schoolPortalApiClient.post('/school-portal/crm/test-lead', payload),
+  activateCrmConnection: () => schoolPortalApiClient.post('/school-portal/crm/activate'),
+  pauseCrmConnection: () => schoolPortalApiClient.post('/school-portal/crm/pause'),
+  disconnectCrmConnection: () => schoolPortalApiClient.delete('/school-portal/crm'),
+  previewCrmBackfill: (payload) => schoolPortalApiClient.post('/school-portal/crm/backfill/preview', payload),
+  enqueueCrmBackfill: (payload) => schoolPortalApiClient.post('/school-portal/crm/backfill', payload),
+  retryCrmDelivery: (id) => schoolPortalApiClient.post(`/school-portal/crm/deliveries/${encodeURIComponent(id)}/retry`)
 }
 
 export function createDashboardAPI(client, base) {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
+import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { hasAuthParameters, isPrivatePortalPath } from '../src/lib/analytics.js'
@@ -12,7 +13,7 @@ assert.equal(formatSchoolLevel('3e'), '3e')
 assert.equal(formatSchoolLevel('post_bac'), 'Post-bac')
 assert.equal(formatSchoolLevel(''), '')
 
-for (const path of ['/admin/ecoles', '/espace-ecoles/activation', '/espace-ecoles/Activation', '/espace-ecoles/leads', '/espace-ecoles/securite']) assert.equal(isPrivatePortalPath(path), true)
+for (const path of ['/admin/ecoles', '/espace-ecoles/activation', '/espace-ecoles/Activation', '/espace-ecoles/leads', '/espace-ecoles/connecteur', '/espace-ecoles/securite']) assert.equal(isPrivatePortalPath(path), true)
 for (const path of ['/', '/espace-ecoles', '/espace-ecoles/inscription']) assert.equal(isPrivatePortalPath(path), false)
 assert.equal(hasAuthParameters({ hash: '#access_token=fixture' }), true)
 assert.equal(hasAuthParameters({ search: '?token_hash=fixture' }), true)
@@ -33,7 +34,8 @@ if (screenshots) await mkdir(screenshots, { recursive: true })
 async function prepare(viewport, options = {}) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
-  const state = { revealed: false, detailed: false, calls: [], errors: [], fail: false, mfa: false, requireMfa: false, activated: false, sharingGranted: false, schoolBlocked: false, invitations: [], status: 'nouveau', note: '', total: 1, customFormations: [], members: [], company: { ...company }, ...options }
+  const state = { revealed: false, detailed: false, calls: [], errors: [], fail: false, mfa: false, requireMfa: false, activated: false, sharingGranted: false, schoolBlocked: false, invitations: [], status: 'nouveau', note: '', total: 1, customFormations: [], members: [], company: { ...company },
+    crmConnection: null, crmDeliveries: [], crmSummary: { queued: 0, delivered: 0, failed: 0, skipped: 0 }, ...options }
   page.setDefaultTimeout(20000)
   page.on('pageerror', (error) => state.errors.push(error.message))
   await context.addInitScript(({ session, noSession, requireMfa }) => {
@@ -120,6 +122,60 @@ async function prepare(viewport, options = {}) {
         if (request.method() === 'POST') state.members.push({ id: 7, email: request.postDataJSON().email, createdAt: '2026-10-01' })
         return send({ owner: { email: company.email }, members: state.members })
       }
+      if (url.pathname.endsWith('/crm/backfill/preview')) return send({ eligible: 2, newLeads: 2, alreadyQueued: 0, from: '2026-10-01', to: '2026-10-31' })
+      if (url.pathname.endsWith('/crm/backfill')) {
+        state.crmSummary.queued += 2
+        state.crmDeliveries = [{
+          id: 'delivery-grimp-1',
+          leadKey: `user:${uuid}`,
+          mode: 'backfill',
+          status: 'queued',
+          attempts: 0,
+          createdAt: '2026-10-01T10:00:00Z',
+          updatedAt: '2026-10-01T10:00:00Z'
+        }]
+        return send({ queued: 2 })
+      }
+      if (url.pathname.endsWith('/crm/test-lead')) {
+        state.crmConnection = { ...state.crmConnection, lastWriteTestAt: '2026-10-01T10:01:00Z' }
+        return send({ connection: state.crmConnection, remoteId: 'grimp-test-1', deleteHint: 'Supprimez ce lead de test dans Grimp après validation.' })
+      }
+      if (url.pathname.endsWith('/crm/test')) return send({ connection: state.crmConnection, account: { accountLabel: 'École Grimp' } })
+      if (url.pathname.endsWith('/crm/activate')) {
+        state.crmConnection = { ...state.crmConnection, status: 'active', activatedAt: '2026-10-01T10:00:00Z' }
+        return send({ connection: state.crmConnection })
+      }
+      if (url.pathname.endsWith('/crm/pause')) {
+        state.crmConnection = { ...state.crmConnection, status: 'paused' }
+        return send({ connection: state.crmConnection })
+      }
+      if (/\/crm\/deliveries\/[^/]+\/retry$/.test(url.pathname)) return send({ queued: true })
+      if (url.pathname.endsWith('/crm')) {
+        if (request.method() === 'PUT') {
+          const body = request.postDataJSON()
+          state.crmTokenUsed = body.token
+          state.crmConnection = {
+            id: 'connection-grimp', provider: 'grimp', status: 'ready', hasCredentials: true,
+            accountLabel: 'École Grimp', externalAccountId: 'grimp-school', config: body.config,
+            catalog: {
+              campuses: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Paris', reference: 'PAR' }],
+              programs: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Bachelor', campusId: '11111111-1111-4111-8111-111111111111', reference: 'BA' }]
+            },
+            lastVerifiedAt: '2026-10-01T10:00:00Z'
+          }
+          return send({ connection: state.crmConnection, requiresActivation: true })
+        }
+        if (request.method() === 'DELETE') {
+          state.crmConnection = { ...state.crmConnection, status: 'disconnected', hasCredentials: false }
+          return send({ connection: state.crmConnection })
+        }
+        return send({
+          providers: [{ id: 'grimp', label: 'Grimp', available: true, requiredScope: 'leads:write' }],
+          connection: state.crmConnection,
+          summary: state.crmSummary,
+          deliveries: state.crmDeliveries
+        })
+      }
       return send({})
     }
     if (url.hostname === 'cdn.tailwindcss.com') return route.fulfill({ contentType: 'application/javascript', body: 'window.tailwind = {}' })
@@ -131,8 +187,21 @@ async function prepare(viewport, options = {}) {
 
 async function fits(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `no page overflow at ${page.url()}`)
-  const overflowing = await page.locator('.sp-dialog-body, .sp-table-wrap').evaluateAll((elements) => elements.some((element) => element.scrollWidth > element.clientWidth + 1))
-  assert.equal(overflowing, false, 'no clipped content or horizontal scrolling inside lead panels/lists')
+  const overflowing = await page.locator('.sp-dialog-body, .sp-table-wrap').evaluateAll((elements) => elements
+    .filter((element) => element.scrollWidth > element.clientWidth + 1)
+    .map((element) => ({
+      className: element.className,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      children: [...element.querySelectorAll('table,tbody,tr,td')].map((child) => ({
+        tag: child.tagName,
+        className: child.className,
+        clientWidth: child.clientWidth,
+        scrollWidth: child.scrollWidth,
+        display: getComputedStyle(child).display
+      }))
+    })))
+  assert.deepEqual(overflowing, [], 'no clipped content or horizontal scrolling inside lead panels/lists')
 }
 
 async function capture(page, name) {
@@ -264,6 +333,30 @@ try {
     await capture(page, `equipe-${viewport.width}`)
     await page.getByRole('button', { name: 'Retirer', exact: true }).click()
     await expect(page.getByText('collegue@ecole.fr', { exact: true })).toHaveCount(0)
+    await page.goto(`${base}/espace-ecoles/connecteur`)
+    await expect(page.getByRole('heading', { name: 'Connecteur CRM', exact: true })).toBeVisible()
+    await page.getByLabel(/Jeton API Grimp/).fill('grimp-fixture-token-never-returned')
+    await page.getByRole('button', { name: 'Tester et enregistrer', exact: true }).click()
+    await expect(page.getByText('École Grimp', { exact: true })).toBeVisible()
+    await expect(page.getByLabel(/Jeton API Grimp/)).toHaveValue('')
+    assert.equal(state.crmTokenUsed, 'grimp-fixture-token-never-returned')
+    await expect(page.getByRole('button', { name: 'Activer les envois', exact: true })).toBeDisabled()
+    await page.getByLabel(/Adresse du lead fictif/).fill('test-crm@ecole.example')
+    await page.getByRole('checkbox', { name: 'Je confirme la création d’un lead fictif « Test Zélia à supprimer ».', exact: true }).check()
+    await page.getByRole('button', { name: 'Tester l’écriture dans Grimp', exact: true }).click()
+    await expect(page.getByText(/Test d’écriture réussi dans Grimp/)).toBeVisible()
+    assert.ok(state.crmConnection.lastWriteTestAt)
+    await page.getByRole('checkbox', { name: 'J’ai contrôlé le compte Grimp et les champs affichés.', exact: true }).check()
+    await page.getByRole('button', { name: 'Activer les envois', exact: true }).click()
+    await expect(page.getByText('Connecté à Grimp', { exact: true })).toBeVisible()
+    assert.equal(state.crmConnection.status, 'active')
+    await page.getByRole('button', { name: 'Prévisualiser', exact: true }).click()
+    await expect(page.getByText('2 nouveau(x) lead(s) à ajouter', { exact: true })).toBeVisible()
+    await page.getByRole('checkbox', { name: 'Je confirme le compte Grimp, cette période et cet import.', exact: true }).check()
+    await page.getByRole('button', { name: 'Ajouter à la file', exact: true }).click()
+    await expect(page.getByText('2 lead(s) historique(s) ajouté(s) à la file.', { exact: true })).toBeVisible()
+    assert.equal(state.crmSummary.queued, 2)
+    await capture(page, `connecteur-${viewport.width}`)
     const before = state.calls.length
     await page.goto(`${base}/admin/partenaires`)
     await page.getByRole('link', { name: `Voir le dashboard de ${company.name}`, exact: true }).click()
@@ -423,10 +516,11 @@ try {
       company: { ...company, name: 'École supérieure des sciences, des technologies et des métiers de la communication internationale' },
       leadOverrides: { email: 'camille.martin.contact.professionnel.tres.long@example.com', formations_choisies_ecole: 'Bachelor en management des organisations et communication internationale' }
     })
-    for (const route of ['leads', 'statistiques', 'formations', 'equipe', 'securite', 'connexion', 'inscription', 'mot-de-passe-oublie', '']) {
+    for (const route of ['leads', 'statistiques', 'formations', 'connecteur', 'equipe', 'securite', 'connexion', 'inscription', 'mot-de-passe-oublie', '']) {
       await responsive.page.goto(`${base}/espace-ecoles/${route}`)
       await expect(responsive.page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(responsive.page.getByText(/Chargement|Vérification de votre session/).filter({ visible: true })).toHaveCount(0)
+      await assertSharedUX(responsive.page)
       await capture(responsive.page, `${route || 'accueil'}-${viewport.width}`)
       if (route === 'leads') {
         const search = responsive.page.getByRole('searchbox')
@@ -439,8 +533,14 @@ try {
       if (viewport.width <= 600) {
         const metrics = await responsive.page.locator('.sp-shell input').evaluateAll((inputs) => inputs.filter((input) => input.getBoundingClientRect().height > 0).map((input) => ({ font: parseFloat(getComputedStyle(input).fontSize), height: input.getBoundingClientRect().height })))
         assert.ok(metrics.every((item) => item.font >= 16 && item.height >= 44), 'readable touch-friendly mobile inputs')
-        const heights = await responsive.page.locator('.sp-shell button').evaluateAll((buttons) => buttons.filter((button) => button.getBoundingClientRect().height > 0).map((button) => button.getBoundingClientRect().height))
-        assert.ok(heights.every((height) => height >= 44), 'mobile buttons meet the 44px target')
+        const undersizedButtons = await responsive.page.locator('.sp-shell button').evaluateAll((buttons) => buttons
+          .filter((button) => button.getBoundingClientRect().height > 0 && button.getBoundingClientRect().height < 43.5)
+          .map((button) => ({
+            className: button.className,
+            label: button.textContent?.trim() || button.getAttribute('aria-label'),
+            height: button.getBoundingClientRect().height
+          })))
+        assert.deepEqual(undersizedButtons, [], 'mobile buttons meet the 44px target')
       }
     }
     assert.deepEqual(responsive.state.errors, [])

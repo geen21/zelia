@@ -511,7 +511,7 @@ export default function Profile() {
 
   if (loading || error) {
     return (
-      <div className="zelia-profile">
+      <div className="zelia-profile ui-enter">
         <header className="zp-intro">
           <p className="zp-eyebrow">Mon espace Zélia</p>
           <h1>Mon profil,<span> tout moi.</span></h1>
@@ -531,7 +531,7 @@ export default function Profile() {
   const displayName = [savedDetails.firstName, savedDetails.lastName].filter(Boolean).join(' ') || 'Ton profil Zélia'
 
   return (
-    <div className="zelia-profile">
+    <div className="zelia-profile ui-enter">
       <header className="zp-intro">
         <div>
           <p className="zp-eyebrow">Mon espace Zélia</p>

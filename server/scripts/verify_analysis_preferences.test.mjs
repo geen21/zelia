@@ -96,7 +96,7 @@ async function routeFixture(t, {
   reply = () => analysisFixture
 } = {}) {
   const userId = 'orientation-analysis-fixture'
-  const state = { prompts: [], writes: [], requests: [], signals: [] }
+  const state = { prompts: [], writes: [], requests: [], signals: [], schemas: [], tokenBudgets: [] }
   const db = createClient('http://analysis.fixture', 'fixture-key', {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: async (input, options) => {
@@ -153,10 +153,10 @@ async function routeFixture(t, {
     assert.ok(options.signal instanceof AbortSignal)
     state.signals.push(options.signal)
     const payload = JSON.parse(options.body)
-    assert.equal(payload.generationConfig.maxOutputTokens, 4096)
     assert.deepEqual(payload.generationConfig.thinkingConfig, model === 'gemini-4-hydrogen' ? { thinkingLevel: 'low' } : { thinkingBudget: 512 })
     assert.equal(payload.generationConfig.responseMimeType, 'application/json')
-    assert.deepEqual(payload.generationConfig.responseSchema.properties.personalitySections.required, ['motivation', 'learning', 'environment', 'nextSteps'])
+    state.schemas.push(payload.generationConfig.responseSchema)
+    state.tokenBudgets.push(payload.generationConfig.maxOutputTokens)
     state.prompts.push(payload.contents[0].parts[0].text)
     if (generationTimeout) throw new DOMException('Fixture generation timeout', 'TimeoutError')
     const value = reply(state.prompts.length)
@@ -185,7 +185,7 @@ async function routeFixture(t, {
     `import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '${new URL('../utils/orientationQuestionnaireContext.js', import.meta.url).href}';`,
     `import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '${new URL('../utils/orientationSearchContext.js', import.meta.url).href}';`,
     `import { requestZeliaGemini, zeliaGeminiText } from '${new URL('../utils/zeliaGemini.js', import.meta.url).href}';`,
-    `import { ORIENTATION_ANALYSIS_SCHEMA, ORIENTATION_ANALYSIS_SECTION_GUIDE, readOrientationAnalysis } from '${new URL('../utils/orientationAnalysisFormat.js', import.meta.url).href}';`,
+    `import { ORIENTATION_ANALYSIS_SECTION_GUIDE, orientationAnalysisSchema, readOrientationAnalysis } from '${new URL('../utils/orientationAnalysisFormat.js', import.meta.url).href}';`,
     `import { readPersonalitySummary } from '${new URL('../../client/src/lib/orientationPersonality.js', import.meta.url).href}';`,
     source.slice(offset)
   ].join('\n')
@@ -214,8 +214,9 @@ test('real analysis route persists structured personality and degree/location ch
   assert.equal(state.prompts.length, 1)
   assert.ok(state.prompts[0].includes('Master, Doctorat'))
   assert.ok(state.prompts[0].includes('Près de chez moi'))
-  assert.ok(state.prompts[0].includes('Alpes-Maritimes'))
+  assert.doesNotMatch(state.prompts[0], /Alpes-Maritimes/)
   assert.ok(state.prompts[0].includes(FORMATION_RECOMMENDATION_GUIDELINES))
+  assert.deepEqual(state.schemas[0].properties.personalitySections.required, ['motivation', 'learning', 'environment', 'nextSteps'])
   assert.equal(state.writes.length, 1)
   const written = state.writes[0]
   assert.deepEqual(written.skills_data.personalitySummary, personalitySummary)
@@ -247,6 +248,7 @@ test('a short personality analysis is retried and never persisted as a complete 
   assert.equal((await response.json()).code, 'ORIENTATION_ANALYSIS_INCOMPLETE')
   assert.equal(state.prompts.length, 3)
   assert.match(state.prompts[1], /3 mots \(motivation: 3, learning: 0, environment: 0, nextSteps: 0\)/)
+  assert.deepEqual(state.schemas.slice(1).map((schema) => schema.required), [['personalitySections'], ['personalitySections']])
   assert.equal(new Set(state.signals).size, 1, 'Retries must share the same deadline')
   assert.equal(state.writes.length, 0)
 })
@@ -259,6 +261,7 @@ test('the next complete response recovers from a truncated attempt', async (t) =
   assert.equal(response.status, 200)
   assert.equal(state.prompts.length, 2)
   assert.match(state.prompts[1], /tronquée/)
+  assert.ok(state.tokenBudgets[1] > state.tokenBudgets[0], 'A truncated response gets more room to finish')
   assert.equal(state.writes.length, 1)
 })
 
@@ -303,14 +306,51 @@ test('a transient provider 503 recovers within the existing generation deadline'
   assert.equal(state.writes.length, 1)
 })
 
-test('Hydrogen analyzes with the explicit study destination instead of the residence', async (t) => {
-  const { state, request } = await routeFixture(t, { model: 'gemini-4-hydrogen' })
+test('one study department preserves its scope while a 449-word analysis is repaired', async (t) => {
+  const [first, second] = analysisFixture.personalitySections.motivation
+  const { state, request } = await routeFixture(t, {
+    model: 'gemini-4-hydrogen',
+    reply: (attempt) => attempt === 1
+      ? { ...analysisFixture, personalitySections: {
+        ...analysisFixture.personalitySections,
+        motivation: [first.split(' ').slice(0, 29).join(' '), second]
+      } }
+      : { personalitySections: analysisFixture.personalitySections, personalitySummary: ['Réponse hors schéma.'] }
+  })
   const response = await request({ orientationProfile: { searchProfile: { studyDepartment: '75', studyLocation: 'move_city' } } })
   assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
-  assert.match(state.prompts[0], /Département souhaité pour les études \(sans élargir\) : Paris/)
-  assert.doesNotMatch(state.prompts[0], /Département de référence : Alpes-Maritimes/)
-  assert.doesNotMatch(state.prompts[0], /Changer de ville/)
+  assert.equal(state.prompts.length, 2)
+  assert.match(state.prompts[0], /un seul département/)
+  assert.doesNotMatch(state.prompts[0], /Paris|Alpes-Maritimes|Changer de ville/)
+  assert.match(state.prompts[1], /449 mots/)
+  assert.deepEqual(state.schemas[1].required, ['personalitySections'])
+  assert.equal(state.writes.length, 1)
   assert.equal(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartment, '75')
+  const { analysis } = await response.json()
+  assert.deepEqual(analysis.personalitySummary, personalitySummary)
+  assert.deepEqual(analysis.jobRecommendations, analysisFixture.jobRecommendations)
+  const sections = readPersonalitySections(analysis.personalityAnalysis)
+  assert.deepEqual(sections.map(({ title }) => title), PERSONALITY_SECTION_TITLES)
+  assert.equal(sections.flatMap(({ paragraphs }) => paragraphs).join(' ').split(/\s+/).length, 480)
+})
+
+test('successive partial replies fill only the fields that still fail validation', async (t) => {
+  const { state, request } = await routeFixture(t, {
+    reply: (attempt) => [
+      { ...analysisFixture, personalitySummary: [], studyRecommendations: [] },
+      { personalitySummary },
+      { studyRecommendations: analysisFixture.studyRecommendations }
+    ][attempt - 1]
+  })
+  const response = await request()
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
+  assert.deepEqual(state.schemas.slice(1).map((schema) => schema.required), [
+    ['personalitySummary', 'studyRecommendations'], ['studyRecommendations']
+  ])
+  assert.equal(state.writes.length, 1)
+  const { analysis } = await response.json()
+  assert.deepEqual(analysis.personalitySummary, personalitySummary)
+  assert.deepEqual(analysis.studyRecommendations.slice(0, 2).map(({ degree }) => degree), ['Master informatique', 'Doctorat informatique'])
 })
 
 test('structured model parts reconstruct a JSON reply without thoughts or partial results', () => {

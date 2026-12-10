@@ -8,7 +8,7 @@
   font-family: var(--ui-font-body);
   font-size: 14px;
   line-height: 1.5;
-  padding: 8px 0 24px;
+  padding: 4px 0 24px;
   min-width: 0;
 }
 .zelia-profile * { box-sizing: border-box; }
@@ -19,11 +19,11 @@
 .zp-intro h1 { color: var(--zp-ink); font-size: clamp(32px, 3.8vw, 48px); line-height: 1.08; letter-spacing: -.045em; font-weight: 800; }
 .zp-intro h1 span { position: relative; white-space: nowrap; background: linear-gradient(transparent 65%, var(--zp-pink) 65% 92%, transparent 92%); }
 .zp-intro h1 + p { color: var(--zp-muted); margin-top: 14px; font-size: 15px; }
-.zp-intro-sticker { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; margin-right: 8px; border-radius: 999px; background: var(--zp-lime); font-weight: 750; transform: rotate(5deg); flex-shrink: 0; }
+.zp-intro-sticker { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; margin-right: 8px; border: 2px solid var(--zp-line); border-radius: 999px; background: var(--zp-lime); box-shadow: 3px 3px 0 var(--zp-line); font-weight: 750; transform: rotate(5deg); flex-shrink: 0; }
 .zp-intro-sticker i { font-size: 26px; }
-.zp-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 28px; }
+.zp-layout { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); align-items: start; gap: clamp(24px, 3vw, 44px); }
 .zp-sidebar { position: sticky; top: 16px; min-width: 0; }
-.zp-identity { border: 1px solid var(--zp-line); border-radius: 28px; background: #fff; overflow: hidden; }
+.zp-identity { border: 2px solid var(--zp-line); border-radius: var(--ui-radius); background: #fff; box-shadow: var(--ui-shadow); overflow: hidden; }
 .zp-identity-art { position: relative; display: flex; justify-content: center; align-items: end; padding: 48px 24px 24px; background: var(--zp-lime); overflow: hidden; }
 .zp-identity-art::before { content: ""; position: absolute; width: 240px; height: 240px; border: 1px solid #a6db62; border-radius: 50%; left: -90px; top: -110px; box-shadow: 0 0 0 28px #b6ef6d, 0 0 0 29px #a6db62; }
 .zp-avatar { position: relative; width: 138px; height: 138px; object-fit: contain; border-radius: 42px; background: #fff7fa; border: 5px solid #fff; transform: rotate(-4deg); box-shadow: 0 8px 0 #9dc95f; }
@@ -31,8 +31,8 @@
 .zp-identity-sticker { position: absolute; right: 16px; top: 16px; font-size: 11px; font-weight: 700; padding: 5px 10px; background: #fff; border: 1px solid #b1db84; border-radius: 999px; transform: rotate(5deg); }
 .zp-identity-star { position: absolute; font-size: 44px; bottom: 24px; right: 16px; z-index: 1; }
 .zp-identity-body { padding: 24px; text-align: center; }
-.zp-pill { display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border-radius: 999px; background: #f2f4ee; color: #4b5146; font-size: 11px; line-height: 1.5; font-weight: 700; overflow-wrap: anywhere; }
-.zp-pill--pink { background: #fbe0fd; color: #613168; }
+.zp-pill { display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border: 1px solid var(--ui-rule); border-radius: 999px; background: var(--ui-cream); color: var(--ui-muted); font-size: 11px; line-height: 1.5; font-weight: 750; overflow-wrap: anywhere; }
+.zp-pill--pink { background: var(--zp-pink); color: var(--zp-ink); }
 .zp-identity h2 { font-family: inherit; font-size: 23px; letter-spacing: -.03em; font-weight: 800; line-height: 1.2; margin-top: 12px; overflow-wrap: anywhere; }
 .zelia-profile .zp-identity-email { color: var(--zp-muted); font-size: 12px; margin-top: 8px; overflow-wrap: anywhere; }
 .zp-personality { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--zp-line); }
@@ -52,22 +52,22 @@
 .zp-sidebar-note p { font-size: 12px; line-height: 1.6; }
 .zp-content { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .zp-content > section { scroll-margin-top: 24px; min-width: 0; }
-.zp-card { min-width: 0; border: 1px solid var(--zp-line); border-radius: 26px; background: #fff; padding: 28px; box-shadow: 0 5px 20px -18px #3d4632; }
+.zp-card { min-width: 0; border: 2px solid var(--zp-line); border-radius: var(--ui-radius); background: #fff; padding: clamp(22px, 3vw, 32px); box-shadow: var(--ui-shadow); }
 .zp-section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
 .zp-section-head h2, .zp-state h2 { font-family: inherit; font-size: 23px; font-weight: 750; line-height: 1.2; letter-spacing: -.035em; color: var(--zp-ink); }
 .zp-section-head h2 + p { color: var(--zp-muted); font-size: 13px; margin-top: 8px; }
 .zp-section-head--outside { align-items: center; padding: 4px 4px 0; margin-bottom: 16px; }
 .zp-section-symbol { font-size: 32px; color: #7d8277; }
-.zp-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 11px 17px; border: 1px solid #dfe3d8; border-radius: 999px; background: #fff; color: var(--zp-ink); font-size: 12px; line-height: 1.4; font-weight: 700; text-decoration: none; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.zelia-profile .zp-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; max-width: 100%; padding: 11px 18px; border: 2px solid var(--zp-line); border-radius: 999px; background: #fff; color: var(--zp-ink); box-shadow: var(--ui-button-shadow); font-size: 13px; line-height: 1.4; font-weight: 750; text-decoration: none; text-align: center; cursor: pointer; transition: background var(--ui-motion-fast), transform var(--ui-motion-fast) var(--ui-ease); }
 .zp-button i { font-size: 18px; flex-shrink: 0; }
 .zp-button svg { width: 18px; height: 18px; flex-shrink: 0; }
-.zp-button--ink { background: var(--zp-ink); color: #fff; border-color: var(--zp-ink); }
-.zp-button--lime { background: var(--zp-lime); border-color: var(--zp-lime); }
-.zp-button--pink { background: var(--zp-pink); border-color: var(--zp-pink); }
-.zp-button:hover:not(:disabled) { background: #f0f3eb; border-color: #b6c4a4; color: var(--zp-ink); }
-.zp-button--ink:hover:not(:disabled) { background: #353c2e; border-color: #353c2e; color: #fff; }
-.zp-button--lime:hover:not(:disabled) { background: #b2ef62; }
-.zp-button--pink:hover:not(:disabled) { background: #ed7af7; border-color: #ed7af7; }
+.zp-button--ink { background: var(--zp-ink) !important; color: #fff !important; border-color: var(--zp-ink) !important; }
+.zp-button--lime { background: var(--zp-lime) !important; border-color: var(--zp-line) !important; }
+.zp-button--pink { background: var(--zp-pink) !important; border-color: var(--zp-line) !important; }
+.zelia-profile .zp-button:hover:not(:disabled) { transform: translate(-2px, -2px); background: var(--ui-cream); border-color: var(--zp-line); color: var(--zp-ink); }
+.zp-button--ink:hover:not(:disabled) { background: var(--ui-dark-hover) !important; color: #fff !important; }
+.zp-button--lime:hover:not(:disabled) { background: var(--ui-lime-hover) !important; }
+.zp-button--pink:hover:not(:disabled) { background: var(--ui-pink-hover) !important; }
 .zelia-profile :is(button, input):disabled { opacity: .6; cursor: not-allowed; }
 .zp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
 .zp-field { min-width: 0; padding: 15px 0; border-top: 1px solid #eef0e9; }
@@ -77,14 +77,14 @@
 .zp-field-value.is-empty { color: #7c8175; font-weight: 400; }
 .zp-field small { display: block; font-size: 11px; line-height: 1.5; color: var(--zp-muted); margin-top: 6px; }
 .zelia-profile .zp-field input { display: block; width: 100%; height: 46px; min-width: 0; border: 1px solid #cdd3c4 !important; border-radius: 12px; padding: 10px 12px !important; background: #fff; color: var(--zp-ink); font-size: 16px; line-height: 1.5; margin: 0; box-shadow: none; }
-.zelia-profile .zp-field input:focus { border-color: var(--ui-focus) !important; outline: 2px solid var(--ui-violet); outline-offset: 2px; }
+.zelia-profile .zp-field input:focus { border-color: var(--ui-focus) !important; outline: 3px solid var(--ui-lilac); outline-offset: 2px; }
 .zp-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--zp-line); }
 .zp-account-details { margin-top: 8px; border-top: 1px solid var(--zp-line); font-size: 11px; color: var(--zp-muted); }
 .zp-account-details summary { padding: 16px 0 0; cursor: pointer; width: fit-content; }
 .zp-account-details p { padding-top: 12px; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
-.zp-notice { padding: 12px 14px; margin-bottom: 16px; border-radius: 12px; border: 1px solid #dfd6a5; background: #fffbed; font-size: 12px; line-height: 1.6; color: #6b581f; }
-.zp-notice--success { border-color: #c8dfb2; color: #345520; background: #f1fae9; }
-.zp-notice--error { border-color: #edc8c0; color: #973a2b; background: #fff4f1; }
+.zp-notice { padding: 12px 14px; margin-bottom: 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ui-warning) 30%, white); background: var(--ui-warning-soft); font-size: 12px; line-height: 1.6; color: var(--ui-warning); }
+.zp-notice--success { border-color: color-mix(in srgb, var(--ui-success) 30%, white); color: var(--ui-success); background: var(--ui-success-soft); }
+.zp-notice--error { border-color: color-mix(in srgb, var(--ui-error) 35%, white); color: var(--ui-error); background: var(--ui-error-soft); }
 .zp-documents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .zp-document { display: flex; flex-direction: column; padding: 24px; }
 .zp-document-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
@@ -117,10 +117,14 @@
 .zp-state .zp-button { margin-top: 12px; }
 .zp-footer-note { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--zp-muted); font-size: 11px; text-align: center; }
 .zp-footer-note i { font-size: 20px; flex-shrink: 0; }
+.zp-diploma { display: grid; gap: 16px; }
+.zp-diploma-actions { display: flex; justify-content: center; }
+.zp-diploma-actions .zp-button { width: 100%; }
+.zp-diploma-download-icon { width: 20px; height: 20px; }
 .zp-spin { animation: zp-spin 1s linear infinite; }
 @keyframes zp-spin { to { transform: rotate(360deg); } }
 @media (max-width: 1050px) {
-  .zp-layout { grid-template-columns: 240px minmax(0, 1fr); gap: 20px; }
+  .zp-layout { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 24px; }
   .zp-card { padding: 22px; }
   .zp-document { padding: 20px; }
   .zp-documents { gap: 12px; }

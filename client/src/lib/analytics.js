@@ -30,7 +30,7 @@ let pendingAuthEvent = null
 
 export function isPrivatePortalPath(pathname) {
   return /^\/(?:admin|auth\/callback)(?:\/|$)/i.test(pathname)
-    || /^\/espace-ecoles\/(?:admin|activation|connexion|mot-de-passe-oublie|securite|leads|statistiques|formations|equipe)(?:\/|$)/i.test(pathname)
+    || /^\/espace-ecoles\/(?:admin|activation|connexion|mot-de-passe-oublie|securite|leads|statistiques|formations|connecteur|equipe)(?:\/|$)/i.test(pathname)
 }
 
 export function hasAuthParameters(location) {

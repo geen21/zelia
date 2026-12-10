@@ -79,6 +79,7 @@ try {
               for (const entry of list.getEntries()) {
                 window.webVitals.lcp = entry.startTime
                 window.webVitals.element = entry.element?.tagName
+                window.webVitals.className = typeof entry.element?.className === 'string' ? entry.element.className : ''
                 window.webVitals.role = entry.element?.getAttribute('role')
               }
             }).observe({ type: 'largest-contentful-paint', buffered: true })
@@ -133,7 +134,8 @@ try {
       const lcp = measurements.map((measurement) => measurement.lcp).sort((a, b) => a - b)[1]
       const cls = Math.max(...measurements.map((measurement) => measurement.cls))
       const js = Math.max(...measurements.map((measurement) => measurement.jsGzip))
-      console.log(`${width}px ${path}: median LCP ${Math.round(lcp)} ms; max CLS ${cls.toFixed(3)}; JS gzip ${(js / 1024).toFixed(1)} KiB`)
+      const lcpElement = measurements.sort((a, b) => Math.abs(a.lcp - lcp) - Math.abs(b.lcp - lcp))[0]
+      console.log(`${width}px ${path}: median LCP ${Math.round(lcp)} ms (${lcpElement?.element || 'unknown'}${lcpElement?.className ? `.${lcpElement.className.split(/\s+/).filter(Boolean).join('.')}` : ''}); max CLS ${cls.toFixed(3)}; JS gzip ${(js / 1024).toFixed(1)} KiB`)
       if (lcp > 2500) failures.push(`${width}px ${path}: LCP ${Math.round(lcp)} ms exceeds 2500 ms`)
     }
   }

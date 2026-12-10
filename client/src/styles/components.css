@@ -1,0 +1,178 @@
+.zelia-ui .ui-container {
+  width: min(calc(100% - var(--ui-gutter) * 2), 100%);
+  margin-inline: auto;
+}
+
+.zelia-ui .ui-container--readable {
+  max-width: var(--ui-readable);
+}
+
+.zelia-ui .ui-container--task {
+  max-width: var(--ui-task);
+}
+
+.zelia-ui .ui-section {
+  padding-block: clamp(48px, 6vw, 88px);
+}
+
+.zelia-ui .ui-section--compact {
+  padding-block: clamp(32px, 4vw, 56px);
+}
+
+.zelia-ui .ui-page-intro {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.zelia-ui .ui-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.zelia-ui .ui-page-intro h1 {
+  margin: 0;
+  font-size: var(--ui-title);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+
+.zelia-ui .ui-page-intro > p {
+  max-width: var(--ui-readable);
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.65;
+}
+
+.zelia-ui .ui-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.zelia-ui .ui-card--quiet {
+  box-shadow: none;
+}
+
+.zelia-ui .ui-card--lime {
+  background: var(--ui-lime);
+}
+
+.zelia-ui .ui-card--pink {
+  background: var(--ui-pink);
+}
+
+.zelia-ui .ui-card--lilac {
+  background: var(--ui-lilac);
+}
+
+.zelia-ui .ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.zelia-ui .ui-badge--lime { background: var(--ui-lime); }
+.zelia-ui .ui-badge--pink { background: var(--ui-pink); }
+.zelia-ui .ui-badge--lilac { background: var(--ui-lilac); }
+
+.zelia-ui .ui-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.zelia-ui .ui-field__hint {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.zelia-ui .ui-field__error {
+  color: var(--ui-error);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.zelia-ui .ui-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+.zelia-ui .ui-feedback--error {
+  border-color: color-mix(in srgb, var(--ui-error) 35%, white);
+  background: var(--ui-error-soft);
+  color: var(--ui-error);
+}
+
+.zelia-ui .ui-feedback--success {
+  border-color: color-mix(in srgb, var(--ui-success) 30%, white);
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+}
+
+.zelia-ui .ui-feedback--warning {
+  border-color: color-mix(in srgb, var(--ui-warning) 30%, white);
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+}
+
+.zelia-ui .ui-state {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(36px, 6vw, 72px) 20px;
+  text-align: center;
+}
+
+.zelia-ui .ui-state p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ui-muted);
+}
+
+.zelia-ui .ui-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--ui-rule);
+  border-top-color: var(--ui-violet);
+  border-radius: 50%;
+  animation: ui-spin .8s linear infinite;
+}
+
+@keyframes ui-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 600px) {
+  .zelia-ui .ui-actions { align-items: stretch; }
+  .zelia-ui .ui-actions > * { width: 100%; }
+}

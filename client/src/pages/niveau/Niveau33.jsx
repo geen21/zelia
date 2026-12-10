@@ -84,44 +84,42 @@ export default function Niveau33() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement...</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement...</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
   return (
     <div className="tool-stack">
-      <section className="tool-panel tool-panel-flush grid lg:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.3fr)]">
-        <aside className="space-y-4 bg-black p-5 text-white">
+      <section className="tool-panel tool-panel-flush tool-letter-layout">
+        <aside className="tool-letter-aside">
           <div>
-            <p className="text-xs font-semibold uppercase text-gray-300">Envoi prévu</p>
-            <p className="mt-2 text-xl font-semibold text-[#c1ff72]">{futureDateLabel}</p>
+            <p className="tool-kicker">Envoi prévu</p>
+            <p><strong>{futureDateLabel}</strong></p>
           </div>
-          <div className="border-t border-white/20 pt-4">
-            <p className="text-xs font-semibold uppercase text-gray-300">Adresse du compte</p>
-            <p className="mt-2 break-words text-sm text-white">{authEmail || 'Chargement...'}</p>
+          <div>
+            <p className="tool-kicker">Adresse du compte</p>
+            <p>{authEmail || 'Chargement...'}</p>
           </div>
         </aside>
 
         <form
-          className="space-y-4 p-5 md:p-6"
+          className="tool-letter-form"
           onSubmit={(event) => {
             event.preventDefault()
             handleSend()
           }}
         >
           <div>
-            <label htmlFor="future-letter-content" className="text-sm font-semibold text-gray-950">Ta lettre</label>
+            <label htmlFor="future-letter-content">Ta lettre</label>
             <textarea
               id="future-letter-content"
               value={letter}
@@ -129,20 +127,19 @@ export default function Niveau33() {
               rows={11}
               maxLength={5000}
               disabled={completed}
-              className="mt-2 w-full resize-y rounded-lg border border-gray-200 p-3 text-sm text-gray-950 outline-none transition focus:border-black disabled:bg-gray-50"
               placeholder="Ce que tu aimerais te rappeler, tes envies, tes objectifs..."
             />
-            <p className="mt-1 text-right text-xs text-gray-500">{letter.length}/5000</p>
+            <p className="tool-letter-count">{letter.length}/5000</p>
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+            <div className="tool-error" role="alert">
               {formError}
             </div>
           )}
 
           {!completed && (
-            <button type="submit" disabled={sending || !letter.trim()} className="tool-primary w-full">
+            <button type="submit" disabled={sending || !letter.trim()} className="tool-primary">
               {sending ? 'Programmation...' : 'Programmer ma lettre'}
             </button>
           )}
@@ -150,15 +147,15 @@ export default function Niveau33() {
       </section>
 
       {completed && (
-        <section className="flex flex-col gap-4 rounded-lg border border-[#c1ff72] bg-[#f8fff0] p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
-          <div className="flex items-start gap-3">
-            <i className="ph ph-check-circle mt-0.5 text-xl text-green-700" aria-hidden="true" />
+        <section className="tool-success tool-panel-heading" role="status">
+          <div>
+            <i className="ph ph-check-circle" aria-hidden="true" />
             <div>
-              <h2 className="font-semibold text-gray-950">Ta lettre est programmée</h2>
-              <p className="mt-1 text-sm text-gray-600">Elle sera envoyée le {futureDateLabel}.</p>
+              <h2>Ta lettre est programmée</h2>
+              <p>Elle sera envoyée le {futureDateLabel}.</p>
             </div>
           </div>
-          <Link to="/app" className="tool-primary shrink-0">
+          <Link to="/app" className="tool-primary">
             Retour à l'accueil
           </Link>
         </section>

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiArrowUpRight, FiCompass, FiUsers } from 'react-icons/fi'
 import SEO from '../components/SEO.jsx'
-import PublicHeader from '../components/PublicHeader.jsx'
+import { Container } from '../ui/Primitives.jsx'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import './Equipe.css'
 
@@ -70,10 +70,8 @@ export default function Equipe() {
         type="website"
       />
 
-      <PublicHeader />
-
-      <div className="equipe-container">
-        <section className="equipe-hero" aria-labelledby="equipe-title">
+      <Container className="equipe-container">
+        <section className="equipe-hero ui-enter" aria-labelledby="equipe-title">
           <div className="equipe-hero-copy">
             <span className="equipe-hero-pill">L'équipe derrière zélia</span>
             <h1 id="equipe-title">
@@ -128,7 +126,7 @@ export default function Equipe() {
             {FOUNDERS.map((founder) => (
               <article
                 key={founder.name}
-                className={`zelia-card equipe-founder-card equipe-founder-card--${founder.tone}`}
+                className={`zelia-card equipe-founder-card equipe-founder-card--${founder.tone} ui-hover-lift`}
               >
                 <div className="equipe-founder-top">
                   <div className="equipe-founder-identity">
@@ -182,7 +180,7 @@ export default function Equipe() {
         </section>
 
         <section className="equipe-more-ctas" aria-label="Autres espaces Zélia">
-          <div className="zelia-card equipe-more-card">
+          <div className="zelia-card equipe-more-card ui-hover-lift">
             <FiUsers className="equipe-more-icon" aria-hidden="true" />
             <div>
               <h3>Vous êtes parent de lycéen ?</h3>
@@ -192,7 +190,7 @@ export default function Equipe() {
               Espace parents <FiArrowUpRight aria-hidden="true" />
             </Link>
           </div>
-          <div className="zelia-card equipe-more-card">
+          <div className="zelia-card equipe-more-card ui-hover-lift">
             <FiCompass className="equipe-more-icon" aria-hidden="true" />
             <div>
               <h3>Vous représentez une école ?</h3>
@@ -203,7 +201,7 @@ export default function Equipe() {
             </Link>
           </div>
         </section>
-      </div>
+      </Container>
     </main>
   )
 }

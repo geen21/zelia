@@ -4,7 +4,8 @@ export const partnerPortalMessages = {
   PARTNER_PORTAL_CONFLICT: 'Plusieurs espaces sont possibles pour ce partenaire. Vérifiez les rattachements existants avant de poursuivre.',
   PARTNER_PORTAL_ALREADY_EXISTS: 'Ce partenaire possède déjà son espace. Retrouvez-le dans Écoles et utilisez « Gérer les accès ».',
   PARTNER_PORTAL_LINK_REQUIRED: 'Les formations partenaires sont rattachées automatiquement à leur dashboard. Ce rattachement ne peut pas être retiré ou transféré.',
-  PARTNER_SCHOOL_CHANGE_REQUIRES_REVIEW: 'Le changement d’école d’une formation partenaire nécessite une vérification de ses accès et consentements.'
+  PARTNER_SCHOOL_CHANGE_REQUIRES_REVIEW: 'Le changement d’école d’une formation partenaire nécessite une vérification de ses accès et consentements.',
+  CRM_DELIVERY_IN_PROGRESS: 'Un envoi Grimp est déjà en cours. Attendez qu’il se termine avant de reconfigurer ou déconnecter le compte.'
 }
 
 export function portalError(message, status = 400) {
@@ -25,15 +26,18 @@ export function portalHandler(handler) {
     } catch (error) {
       const missing = ['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)
       const missingInvitationLinks = missing && /invite_token_hash|invite_expires_at/i.test(`${error.message || ''} ${error.details || ''}`)
+      const missingCrmConnector = missing && /school_crm_|CRM_CONNECTOR/i.test(`${error.message || ''} ${error.details || ''}`)
       const status = error.status || (missing ? 503 : error.code === '23505' ? 409
-        : ['22P02', '22023', '23503', '23514'].includes(error.code) ? 400
+        : error.message === 'CRM_DELIVERY_IN_PROGRESS' ? 409
+          : ['22P02', '22023', '23503', '23514'].includes(error.code) ? 400
           : ['PGRST116', 'P0002'].includes(error.code) ? 404 : 500)
       if (status >= 500) console.error('School dashboard request failed:', error.code || error.message)
       res.status(status).json({
         error: missing ? 'PORTAL_MIGRATION_REQUIRED' : 'PORTAL_REQUEST_FAILED',
         message: partnerPortalMessages[error.message] || (missingInvitationLinks
           ? 'Appliquez la migration migration_school_invitation_links.sql avant d’utiliser cette fonctionnalité.'
-          : missing ? 'Appliquez la migration migration_partner_dashboards.sql avant d’utiliser cette fonctionnalité.'
+          : missingCrmConnector ? 'Appliquez la migration migration_school_crm_grimp.sql avant d’utiliser cette fonctionnalité.'
+            : missing ? 'Appliquez la migration migration_partner_dashboards.sql avant d’utiliser cette fonctionnalité.'
             : error.status ? error.message : status === 409 ? 'Ce rattachement ou ce compte existe déjà.' : 'Impossible de terminer cette opération.')
       })
     }

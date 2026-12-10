@@ -135,9 +135,9 @@
   align-items: flex-start;
   gap: 14px;
   padding: 14px;
-  border: 1px solid #d7d2ca;
+  border: 1.5px solid var(--ui-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--ui-surface);
 }
 .school-hero-step-num {
   display: grid;
@@ -214,8 +214,10 @@
   border-radius: 14px;
   background: var(--ui-lime);
   color: var(--ui-ink);
+  transition: transform var(--ui-motion-fast) var(--ui-ease);
 }
 .school-benefit-card:nth-child(even) .school-benefit-icon { background: var(--ui-lilac); }
+.school-benefit-card:hover .school-benefit-icon { transform: rotate(-4deg) scale(1.04); }
 .school-benefit-card h3 { font-size: 20px; font-weight: 800; }
 .school-benefit-card p { font-size: 14px; }
 
@@ -260,11 +262,11 @@
   color: var(--ui-ink);
   font-weight: 500;
 }
-.school-demo-points svg { margin-top: 3px; width: 18px; height: 18px; color: #345520; }
+.school-demo-points svg { margin-top: 3px; width: 18px; height: 18px; color: var(--ui-success); }
 .school-demo-direct {
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid #ded9d3;
+  border-top: 1px solid var(--ui-rule);
   font-size: 14px;
 }
 .school-demo-direct a {
@@ -302,7 +304,7 @@
   width: 100%;
   min-width: 0;
   padding: 12px 14px !important;
-  border: 1px solid #777580 !important;
+  border: 1.5px solid var(--ui-control-line) !important;
   border-radius: 12px !important;
   background: #fff !important;
   color: var(--ui-ink) !important;
@@ -352,4 +354,14 @@
   .school-hero-actions > * { width: 100%; }
   .school-benefits-grid,
   .school-demo-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .school-benefit-icon {
+    transition: none;
+  }
+
+  .school-benefit-card:hover .school-benefit-icon {
+    transform: none;
+  }
 }

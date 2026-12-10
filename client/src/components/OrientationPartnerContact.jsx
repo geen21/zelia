@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react'
 import { PiArrowRight } from 'react-icons/pi'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
-import { SCHOOL_SHARING_NOTICE } from '../lib/schoolSharing.js'
 
 export default function OrientationPartnerContact({ schools, saving, error, onContinue, onBack }) {
   const headingRef = useRef(null)
@@ -29,17 +28,16 @@ export default function OrientationPartnerContact({ schools, saving, error, onCo
         <img src={ZELIA_MASCOT_SRC} width="72" height="72" alt="" />
         <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-partner-contact-title">On fait le lien avec les écoles</h1>
       </div>
-      <p>{plural ? 'Les écoles' : 'L’école'} <strong>{names}</strong> {plural ? 'vont' : 'va'} te contacter pour aller de l’avant avec toi. Est-ce que tu veux bien renseigner ton numéro de téléphone ?</p>
+      <p id="orientation-partner-phone-context">{plural ? 'Les écoles' : 'L’école'} <strong>{names}</strong> {plural ? 'vont' : 'va'} te contacter pour aller de l’avant avec toi. Est-ce que tu veux bien renseigner ton numéro de téléphone ?</p>
       <form onSubmit={submit} className="orientation-partner-contact-form">
         <label htmlFor="orientation-partner-phone">Numéro de téléphone</label>
         <input id="orientation-partner-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32}
           value={phone} placeholder="06 12 34 56 78" required disabled={saving}
-          aria-describedby="orientation-partner-phone-hint" aria-invalid={Boolean(phoneError)}
+          aria-describedby="orientation-partner-phone-context" aria-invalid={Boolean(phoneError)}
           onChange={(event) => { setPhone(event.target.value); setPhoneError('') }} />
-        <p id="orientation-partner-phone-hint">{SCHOOL_SHARING_NOTICE}</p>
-        {(phoneError || error) && <p className="orientation-selection-error" role="alert">{phoneError || error}</p>}
+        {(phoneError || error) && <p className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">{phoneError || error}</p>}
         <div className="orientation-partner-contact-actions">
-          <button type="submit" className="zelia-button zelia-button--lime" disabled={saving} aria-describedby="orientation-partner-phone-hint">
+          <button type="submit" className="zelia-button zelia-button--lime" disabled={saving}>
             {saving ? 'Enregistrement…' : 'Continuer'} <PiArrowRight aria-hidden="true" />
           </button>
           <button type="button" className="zelia-button zelia-button--secondary" disabled={saving} onClick={onBack}>Revenir à mes choix</button>

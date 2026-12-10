@@ -4,6 +4,11 @@ import Chart from 'react-apexcharts'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
 import SchoolPortalFilters, { ORIGIN_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
+function uiToken(name) {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return `var(${name})`
+  return window.getComputedStyle(document.documentElement).getPropertyValue(name).trim() || `var(${name})`
+}
+
 export default function SchoolPortalStats() {
   const { api = schoolPortalAPI } = useOutletContext()
   const [filters, setFilters] = useState({})
@@ -70,10 +75,10 @@ export default function SchoolPortalStats() {
                 height={260}
                 series={[{ name: 'Leads', data: stats.leadsPerWeek.map((point) => point.count) }]}
                 options={{
-                  chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
-                  colors: ['#111827'],
+                  chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
+                  colors: [uiToken('--ui-violet')],
                   stroke: { curve: 'smooth', width: 3 },
-                  grid: { borderColor: '#e5e7eb' },
+                  grid: { borderColor: uiToken('--ui-rule') },
                   xaxis: {
                     categories: stats.leadsPerWeek.map((point) => new Date(point.week).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })),
                     labels: { style: { fontSize: '11px' } }
@@ -95,12 +100,12 @@ export default function SchoolPortalStats() {
                     height={Math.max(220, stats.topFormations.length * 34)}
                     series={[{ name: 'Demandes', data: stats.topFormations.map((item) => item.count) }]}
                     options={{
-                      chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
-                      colors: ['#c1ff72'],
+                      chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
+                      colors: [uiToken('--ui-lime')],
                       plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '55%' } },
                       xaxis: { categories: stats.topFormations.map((item) => item.name) },
                       dataLabels: { enabled: false },
-                      grid: { borderColor: '#e5e7eb' }
+                      grid: { borderColor: uiToken('--ui-rule') }
                     }}
                   />
                 )}
@@ -113,9 +118,15 @@ export default function SchoolPortalStats() {
                   height={280}
                   series={Object.values(stats.byStatus)}
                   options={{
-                    chart: { animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
+                    chart: { animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
                     labels: Object.keys(stats.byStatus).map((key) => STATUS_LABELS[key] || key),
-                    colors: ['#f3f4f6', '#fde68a', '#93c5fd', '#86efac', '#d1d5db'],
+                    colors: [
+                      uiToken('--ui-soft'),
+                      uiToken('--ui-warning-soft'),
+                      uiToken('--ui-lilac'),
+                      uiToken('--ui-lime'),
+                      uiToken('--ui-pink')
+                    ],
                     legend: { position: 'bottom', fontSize: '12px' },
                     dataLabels: { enabled: false }
                   }}

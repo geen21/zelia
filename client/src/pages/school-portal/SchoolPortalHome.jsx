@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { FiArrowLeft, FiArrowUpRight, FiCalendar, FiCheck, FiCheckCircle, FiMail } from 'react-icons/fi'
 import { PiTarget, PiChartBar, PiGraduationCap, PiUsers, PiShieldCheck, PiCheckCircle } from 'react-icons/pi'
 import SEO from '../../components/SEO'
-import PublicHeader from '../../components/PublicHeader'
+import { Container } from '../../ui/Primitives.jsx'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
 import './SchoolPublicLanding.css'
 
@@ -130,9 +130,7 @@ export default function SchoolPortalHome() {
         noindex
       />
 
-      <PublicHeader />
-
-      <section className="school-hero" aria-labelledby="school-hero-title">
+      <Container as="section" className="school-hero ui-enter" aria-labelledby="school-hero-title">
         <div className="school-hero-copy">
           <span className="school-eyebrow">
             <PiGraduationCap aria-hidden="true" /> Espace écoles partenaires
@@ -186,9 +184,9 @@ export default function SchoolPortalHome() {
             ))}
           </ol>
         </aside>
-      </section>
+      </Container>
 
-      <nav className="school-section school-page-nav" aria-label="Sur cette page">
+      <Container as="nav" className="school-section school-page-nav" aria-label="Sur cette page">
         <div className="school-page-nav-links">
           <a href="#avantages">Les avantages</a>
           <a href="#demander-une-demo">Demander une démo</a>
@@ -198,9 +196,9 @@ export default function SchoolPortalHome() {
         <Link to="/">
           <FiArrowLeft aria-hidden="true" /> Retour au site Zélia
         </Link>
-      </nav>
+      </Container>
 
-      <section className="school-section" id="avantages" aria-labelledby="school-benefits-title">
+      <Container as="section" className="school-section" id="avantages" aria-labelledby="school-benefits-title">
         <div className="school-section-head">
           <span className="school-eyebrow">Pensé pour vos équipes admissions</span>
           <h2 className="school-section-title" id="school-benefits-title">
@@ -213,7 +211,7 @@ export default function SchoolPortalHome() {
         </div>
         <div className="school-benefits-grid">
           {BENEFITS.map((benefit) => (
-            <article key={benefit.title} className="zelia-card school-benefit-card">
+            <article key={benefit.title} className="zelia-card school-benefit-card ui-hover-lift">
               <span className="school-benefit-icon">
                 <benefit.icon aria-hidden="true" />
               </span>
@@ -222,10 +220,10 @@ export default function SchoolPortalHome() {
             </article>
           ))}
         </div>
-      </section>
+      </Container>
 
       <section className="school-cta-band" aria-labelledby="school-cta-title">
-        <div className="school-section school-cta-inner">
+        <Container className="school-section school-cta-inner">
           <div>
             <span className="school-eyebrow">Prêt à rejoindre Zélia ?</span>
             <h2 className="school-section-title" id="school-cta-title">
@@ -248,10 +246,10 @@ export default function SchoolPortalHome() {
               <FiCalendar aria-hidden="true" /> Demander une démo
             </button>
           </div>
-        </div>
+        </Container>
       </section>
 
-      <section className="school-section" id="demander-une-demo" aria-labelledby="school-demo-title">
+      <Container as="section" className="school-section" id="demander-une-demo" aria-labelledby="school-demo-title">
         <div className="school-demo-grid">
           <div>
             <span className="school-eyebrow">
@@ -380,7 +378,7 @@ export default function SchoolPortalHome() {
             )}
           </div>
         </div>
-      </section>
+      </Container>
     </main>
   )
 }

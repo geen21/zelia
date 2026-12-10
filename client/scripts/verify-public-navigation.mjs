@@ -160,7 +160,8 @@ try {
       assert.deepEqual(errors, [])
       await page.goto(`${base}/espace-ecoles/connexion`, { waitUntil: 'domcontentloaded' })
       await expect(page).toHaveURL(`${base}/espace-ecoles/connexion`)
-      await expect(page.locator('.zelia-ui, .public-footer')).toHaveCount(0)
+      await expect(page.locator('.zelia-ui[data-ui-surface="partner"]')).toHaveCount(1)
+      await expect(page.locator('.public-header, .public-footer')).toHaveCount(0)
     } finally {
       await context.close()
     }

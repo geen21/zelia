@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { PiBuildings, PiChartBar, PiGraduationCap, PiList, PiLockKey, PiShieldCheck, PiSignOut, PiUsers, PiUsersThree } from 'react-icons/pi'
+import { PiBuildings, PiChartBar, PiGraduationCap, PiList, PiLockKey, PiPlug, PiShieldCheck, PiSignOut, PiUsers, PiUsersThree } from 'react-icons/pi'
 import SEO from '../../components/SEO'
 import SchoolPortalDialog from './SchoolPortalDialog'
 import './SchoolPortal.css'
@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   ['leads', 'Leads', PiUsersThree],
   ['statistiques', 'Statistiques', PiChartBar],
   ['formations', 'Mes formations', PiGraduationCap],
+  ['connecteur', 'Connecteur CRM', PiPlug],
   ['equipe', 'Équipe', PiUsers],
   ['securite', 'Sécurité', PiLockKey]
 ]

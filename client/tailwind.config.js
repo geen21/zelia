@@ -3,16 +3,23 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Bricolage Grotesque', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif']
+        sans: ['Nunito', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
+        display: ['Bricolage Grotesque', 'system-ui', 'sans-serif']
       },
       colors: {
         surface: '#ffffff',
-        line: '#E5E7EB',
-        text: { primary: '#1F2937', secondary: '#6B7280' },
-        status: { green: '#10B981', amber: '#F59E0B', red: '#EF4444' }
+        cream: '#fbf8f3',
+        ink: '#141414',
+        line: '#e6e1d8',
+        violet: '#7c3aed',
+        lilac: '#e9dcff',
+        lime: '#d6fb8c',
+        pink: '#f7c6ee',
+        text: { primary: '#141414', secondary: '#6b6660' },
+        status: { green: '#345520', amber: '#8a5a00', red: '#93261c' }
       },
-      boxShadow: { card: '0 1px 2px rgba(0,0,0,0.04)' },
-      borderRadius: { xl: '14px' }
+      boxShadow: { card: '4px 4px 0 #141414' },
+      borderRadius: { xl: '24px' }
     }
   }
 }

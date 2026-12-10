@@ -16,12 +16,18 @@ const source = await (await fetch(`${base}/src/lib/supabase.js`)).text()
 const supabaseUrl = source.match(/"VITE_SUPABASE_URL"\s*:\s*"([^"]+)"/)?.[1]
 assert.ok(supabaseUrl, 'Run these checks against the Vite development server.')
 const storageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
-const tailwindResponse = await fetch('https://cdn.tailwindcss.com')
-assert.ok(tailwindResponse.ok, 'The dashboard Tailwind runtime must be available.')
-const tailwindRuntime = await tailwindResponse.text()
 const user = { id: 'tool-fixture', email: 'camille@example.com', aud: 'authenticated', first_name: 'Camille' }
 const profile = { ...user, home_preference: 'questionnaire', department: '75' }
 const jobs = ['UX designer', 'Infirmier', 'Journaliste', 'Comptable', 'Architecte', 'Technicien']
+const mapJob = {
+  id: 'map-job',
+  intitule: 'Chargé de communication junior',
+  type_contrat: 'Alternance',
+  lieu_travail_libelle: 'Paris',
+  entreprise_nom: 'Collectif Zélia',
+  lieu_travail_latitude: '48.8566',
+  lieu_travail_longitude: '2.3522'
+}
 const results = {
   personalityType: 'Explorateur', personalityAnalysis: 'Tu apprécies comprendre et créer.',
   skillsAssessment: 'Créativité : imaginer des solutions.\nÉcoute : comprendre les autres.',
@@ -46,7 +52,6 @@ async function prepare(viewport, reducedMotion = 'no-preference') {
   page.on('pageerror', (error) => state.errors.push(error.message))
   await context.addInitScript(({ storageKey, user }) => {
     if (window !== window.top) return
-    window.tailwind = { config: {} }
     localStorage.setItem('token', 'tool-fixture-token')
     localStorage.setItem(storageKey, JSON.stringify({
       access_token: 'tool-fixture-token', refresh_token: 'tool-fixture-refresh',
@@ -56,10 +61,9 @@ async function prepare(viewport, reducedMotion = 'no-preference') {
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
-    if (url.hostname === 'cdn.tailwindcss.com') return route.fulfill({ contentType: 'application/javascript', body: tailwindRuntime })
     if (url.pathname.includes('/auth/v1/')) return route.fulfill({ json: user })
     if (url.pathname.includes('/rest/v1/')) {
-      if (url.pathname.endsWith('/rpc/search_metiers')) return route.fulfill({ json: [] })
+      if (url.pathname.endsWith('/rpc/search_metiers')) return route.fulfill({ json: [mapJob] })
       if (url.pathname.endsWith('/user_results')) {
         const row = { job_recommendations: results.jobRecommendations, skills_assessment: results.skillsAssessment, questionnaire_type: 'inscription' }
         return route.fulfill({ json: request.headers().accept?.includes('object') ? row : [row] })
@@ -242,6 +246,20 @@ try {
             await expect(page.locator('.dz-message.user')).toContainText('Comment préparer mon orientation ?')
             const box = await input.boundingBox()
             assert.ok(box && box.y + box.height <= viewport.height, 'Chat composer must remain visible.')
+          }
+          if (path === '/app/emplois') {
+            await page.getByRole('button', { name: 'Actions', exact: true }).click()
+            const mapTrigger = page.getByRole('button', { name: 'Voir sur la carte', exact: true })
+            await mapTrigger.click()
+            const dialog = page.getByRole('dialog', { name: mapJob.intitule })
+            await expect(dialog).toBeVisible()
+            await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused()
+            const bounds = await dialog.evaluate((element) => element.getBoundingClientRect().toJSON())
+            assert.ok(Math.abs(bounds.top) <= 1 && Math.abs(bounds.left) <= 1, `Map dialog must be viewport-fixed: ${JSON.stringify(bounds)}`)
+            assert.ok(Math.abs(bounds.width - viewport.width) <= 1 && Math.abs(bounds.height - viewport.height) <= 1, `Map dialog backdrop must cover the viewport: ${JSON.stringify(bounds)}`)
+            await page.keyboard.press('Escape')
+            await expect(dialog).toHaveCount(0)
+            await expect(mapTrigger).toBeFocused()
           }
           await assertSharedUX(page)
         }

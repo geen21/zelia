@@ -5,6 +5,7 @@ import { TOOLBOX_ITEMS, TOOLBOX_CATEGORIES, TOOLBOX_CATEGORY_DETAILS } from '../
 import { fetchProgression } from '../lib/progression'
 import { PiArrowUpRight, PiCheckCircle, PiToolbox } from 'react-icons/pi'
 import { ToolIcon } from '../components/ToolExperience'
+import './BoiteAOutils.css'
 
 function normalizeExtraInfoEntries(response) {
   if (Array.isArray(response?.data?.entries)) return response.data.entries
@@ -74,8 +75,7 @@ export default function BoiteAOutils() {
   ), [])
 
   return (
-    <div className="outils-page">
-      <style>{outilsStyles}</style>
+    <div className="outils-page ui-enter">
       <section className="tool-header outils-header">
         <span className="tool-header-icon"><PiToolbox size={30} aria-hidden="true" /></span>
         <div className="outils-header-copy">
@@ -130,31 +130,3 @@ export default function BoiteAOutils() {
     </div>
   )
 }
-
-const outilsStyles = `
-.outils-page { padding-bottom: 28px; }
-.outils-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
-.outils-category { display: inline-flex; align-items: center; min-height: 44px; padding: 9px 16px; border: 1px solid #dfe4d8; border-radius: 999px; background: #fff; color: #46513e; font-size: 13px; font-weight: 700; text-decoration: none; }
-.outils-category:hover { color: #111827; border-color: #111827; background: #f0f8e6; }
-.outils-groups { display: grid; gap: 34px; }
-.outils-group { scroll-margin-top: 20px; }
-.outils-group-head { margin-bottom: 16px; }
-.outils-group-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.outils-group-head p { margin: 6px 0 0; color: #566071; font-size: 14px; line-height: 1.5; }
-.outils-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
-.outils-tile { display: flex; flex-direction: column; min-width: 0; padding: 22px; border: 1px solid #e6e8e2; border-radius: 24px; background: #fff; color: #111827; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
-.outils-tile:hover { border-color: #92b76b; color: #111827; box-shadow: 0 12px 26px -22px rgba(0,0,0,.35); }
-.outils-tile.is-completed { border-color: #c9dfaF; }
-.outils-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
-.outils-tile-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #edf7e2; color: #354d23; }
-.outils-group:nth-child(2) .outils-tile-icon { background: #fbeaf8; color: #71436a; }
-.outils-group:nth-child(3) .outils-tile-icon { background: #f4eedf; color: #6f5930; }
-.outils-completed { display: inline-flex; align-items: center; gap: 4px; color: #4a6535; font-size: 11px; font-weight: 700; }
-.outils-tile h3 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
-.outils-tile p { margin: 8px 0 20px; color: #566071; font-size: 14px; line-height: 1.5; }
-.outils-tile-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid #edf0e7; color: #334127; font-size: 13px; font-weight: 800; }
-@media (max-width: 640px) {
-  .outils-tile { padding: 20px; border-radius: 20px; }
-  .outils-group-head h2 { font-size: 20px; }
-}
-`

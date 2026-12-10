@@ -1,0 +1,59 @@
+@font-face {
+  font-family: Nunito;
+  src: url('/static/fonts/nunito-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  --ui-font: "Bricolage Grotesque", system-ui, sans-serif;
+  --ui-font-body: Nunito, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-ink: #141414;
+  --ui-muted: #6b6660;
+  --ui-line: var(--ui-ink);
+  --ui-rule: #e6e1d8;
+  --ui-cream: #fbf8f3;
+  --ui-soft: #f1ede6;
+  --ui-violet: #7c3aed;
+  --ui-lilac: #e9dcff;
+  --ui-lime: #d6fb8c;
+  --ui-lime-soft: color-mix(in srgb, var(--ui-lime) 28%, var(--ui-surface));
+  --ui-lime-hover: #c6ee79;
+  --ui-pink: #f7c6ee;
+  --ui-pink-hover: #f5b4e8;
+  --ui-dark-hover: #29262d;
+  --ui-surface: #fff;
+  --ui-control-line: #777580;
+  --ui-focus: #6d28d9;
+  --ui-error: #93261c;
+  --ui-error-soft: #fff3ef;
+  --ui-success: #345520;
+  --ui-success-soft: #f1fae8;
+  --ui-warning: #8a5a00;
+  --ui-warning-soft: #fff8dc;
+  --ui-radius-sm: 14px;
+  --ui-radius: 24px;
+  --ui-radius-lg: 32px;
+  --ui-shadow: 4px 4px 0 var(--ui-ink);
+  --ui-button-shadow: 3px 3px 0 var(--ui-ink);
+  --ui-gutter: 20px;
+  --ui-wide: 100%;
+  --ui-readable: 78ch;
+  --ui-task: 640px;
+  --ui-title: clamp(34px, 3.8vw, 52px);
+  --ui-app-title: clamp(28px, 3.4vw, 42px);
+  --ui-section-title: clamp(24px, 2.8vw, 34px);
+  --ui-motion-fast: 140ms;
+  --ui-motion: 220ms;
+  --ui-motion-slow: 420ms;
+  --ui-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+@media (min-width: 1024px) {
+  :root { --ui-gutter: 5vw; }
+}
+
+@media (max-width: 360px) {
+  :root { --ui-gutter: 16px; }
+}

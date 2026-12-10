@@ -36,6 +36,7 @@ import { createApiRateLimiters } from './middleware/rateLimit.js'
 import { requirePlatformAdmin } from './middleware/admin.js'
 import { isProtectedAdmin } from './config/backoffice.js'
 import { supabase, supabaseAdmin } from './config/supabase.js'
+import { startSchoolCrmWorker } from './utils/schoolCrm.js'
 
 // Load environment variables
 dotenv.config()
@@ -273,6 +274,7 @@ app.use((error, req, res, next) => {
   })
 })
 
+let crmWorker
 const server = app.listen(PORT, HOST, () => {
   const displayHost = HOST === '0.0.0.0' ? 'all interfaces (0.0.0.0)' : HOST
   console.log(`🚀 Server is running on ${displayHost}:${PORT}`)
@@ -280,6 +282,11 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`🏥 Health check available at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/health`)
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`)
   formationSeoIndex.warmUp()
+  if (supabaseAdmin && process.env.CRM_CONNECTOR_ENCRYPTION_KEY) {
+    crmWorker = startSchoolCrmWorker(supabaseAdmin)
+  } else {
+    console.warn('CRM connector worker disabled: configure SUPABASE_SERVICE_ROLE_KEY and CRM_CONNECTOR_ENCRYPTION_KEY before enabling Grimp.')
+  }
 })
 
 server.on('error', (error) => {
@@ -293,6 +300,7 @@ server.on('error', (error) => {
 
 function shutdown(signal, done = () => process.exit(0)) {
   console.log(`${signal} received, shutting down gracefully`)
+  crmWorker?.stop()
   server.close((error) => {
     if (error) {
       console.error('Error while closing server:', error)

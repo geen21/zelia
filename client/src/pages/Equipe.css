@@ -114,12 +114,24 @@
   background: var(--ui-lime);
   transform: translateY(-14px);
   z-index: 1;
+  animation: equipe-float-nw 5s var(--ui-ease) infinite;
 }
 .equipe-hero-circle--jg {
   background: var(--ui-cream);
   margin-left: -34px;
   transform: translateY(18px);
   z-index: 2;
+  animation: equipe-float-jg 5s var(--ui-ease) .4s infinite;
+}
+
+@keyframes equipe-float-nw {
+  0%, 100% { transform: translateY(-14px); }
+  50% { transform: translateY(-20px); }
+}
+
+@keyframes equipe-float-jg {
+  0%, 100% { transform: translateY(18px); }
+  50% { transform: translateY(12px); }
 }
 
 .equipe-hero-friends {
@@ -300,6 +312,7 @@
 
 .equipe-page .equipe-cta-button {
   box-shadow: 3px 3px 0 var(--ui-pink);
+  transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease;
 }
 
 .equipe-more-ctas {
@@ -352,5 +365,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .equipe-hero-circle--nw,
+  .equipe-hero-circle--jg { animation: none; }
   .equipe-hero-friends { transform: none; }
 }

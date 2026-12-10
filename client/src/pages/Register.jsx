@@ -10,8 +10,9 @@ import {
   persistAuthSessionAndOnboarding,
   rememberRegistrationConsent
 } from '../lib/authFlow'
-import './OrientationFlow.css'
+import './Login.css'
 import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
+import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import { DEPARTMENTS } from '../lib/departments.js'
 import { queueAuthAnalyticsEvent, trackSiteEvent } from '../lib/analytics.js'
 
@@ -188,29 +189,27 @@ export default function Register() {
   }
 
   return (
-    <main className="orientation-flow">
+    <main className="auth-page register-page">
       <SEO
         title="Inscription gratuite - Crée ton espace Zélia"
         description="Crée gratuitement ton compte Zélia pour sauvegarder ton test d'orientation, découvrir ton profil complet et explorer tes formations."
         url="https://zelia.io/register"
       />
-      <header className="orientation-topbar">
-        <div className="topbar-row">
-          <div className="topbar-lead">
-            <Link to="/" className="back-button" aria-label="Accueil Zelia" title="Accueil Zelia">
+      <div className="auth-shell register-shell">
+        <header className="auth-nav register-nav">
+          <div className="auth-nav-lead">
+            <Link to="/" className="auth-back-button" aria-label="Accueil Zélia" title="Accueil Zélia">
               <PiArrowLeft aria-hidden="true" />
             </Link>
-            <img src="/static/images/logo-dark.png" alt="Zélia" />
+            <img src={ZELIA_LOGO_SRC} alt="Zélia" width="581" height="188" />
           </div>
-          <span className="flow-step-label">Inscription</span>
-        </div>
-      </header>
+          <span className="auth-step-label">Inscription</span>
+        </header>
 
-      <div className="orientation-stage compact identity-stage">
-        <form className="orientation-card identity-card" onSubmit={handleEmailRegister}>
-          <h1>{hasOrientationCache ? 'Découvre ton profil complet' : 'Créer ton espace'}</h1>
+        <form className="auth-card register-card" onSubmit={handleEmailRegister} aria-busy={Boolean(loading)}>
+          <h1 className="register-heading">{hasOrientationCache ? 'Découvre ton profil complet' : 'Créer ton espace'}</h1>
 
-          <div className="identity-form-grid">
+          <div className="register-form-grid">
             <label>
               <span>Prénom</span>
               <input
@@ -282,28 +281,28 @@ export default function Register() {
             </label>
           </div>
 
-          <div className="identity-consent">
-            <label className="identity-consent-row">
+          <div className="register-consent">
+            <label className="register-consent-row">
               <input type="checkbox" required checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
               <span>
                 J'accepte les <Link to="/legal/conditions">conditions du service et la politique de confidentialité</Link> (obligatoire).
                 <small>J'autorise les écoles que je sollicite à recevoir mes coordonnées, mon profil scolaire, mes réponses au questionnaire et mon bilan d’orientation pour me recontacter. Je peux retirer cet accord depuis mon profil.</small>
               </span>
             </label>
-            <label className="identity-consent-row">
+            <label className="register-consent-row">
               <input type="checkbox" checked={newsletterOptIn} onChange={(event) => setNewsletterOptIn(event.target.checked)} />
               <span>Je souhaite recevoir les nouveautés Zélia par email (facultatif).</span>
             </label>
           </div>
 
-          {error && <p className="identity-error" role="alert">{error}</p>}
+          {error && <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>}
 
-          <button className="primary-action identity-submit" type="submit" disabled={Boolean(loading)}>
+          <button className="primary-action register-submit" type="submit" disabled={Boolean(loading)}>
             {loading === 'email' ? 'Enregistrement…' : createdAccountEmail && createdAccountEmail === email.trim().toLowerCase() ? 'Réessayer et continuer' : hasOrientationCache ? 'Voir mon profil complet' : 'Créer avec email'}
           </button>
         </form>
 
-        <p className="identity-switch">
+        <p className="auth-switch">
           Déjà un compte ? <Link to={`/login${after ? `?after=${after}` : ''}`}>Se connecter</Link>
         </p>
       </div>

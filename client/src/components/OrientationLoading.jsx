@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { PiCompass, PiGraduationCap } from 'react-icons/pi'
+import { PiCompass, PiGraduationCap, PiStarFourFill } from 'react-icons/pi'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 
 const waitingTips = [
@@ -7,6 +7,7 @@ const waitingTips = [
   'Un même métier peut s’explorer par plusieurs chemins.',
   'Tu pourras garder les formations qui t’intéressent, sans t’engager.'
 ]
+const waitingBeatMs = 2200
 
 export default function OrientationLoading({ label, illustrated = false }) {
   const [tipIndex, setTipIndex] = useState(0)
@@ -22,17 +23,19 @@ export default function OrientationLoading({ label, illustrated = false }) {
 
   useEffect(() => {
     if (!illustrated || reducedMotion) return
-    const timers = waitingTips.slice(1).map((_, index) => window.setTimeout(() => setTipIndex(index + 1), (index + 1) * 2200))
+    const timers = waitingTips.slice(1).map((_, index) => window.setTimeout(() => setTipIndex(index + 1), (index + 1) * waitingBeatMs))
     return () => timers.forEach((timer) => window.clearTimeout(timer))
   }, [illustrated, reducedMotion])
 
   return (
     <div className={`orientation-loading${illustrated ? ' orientation-loading--illustrated' : ''}`}>
       {illustrated && (
-        <div className="loading-scene" aria-hidden="true">
+        <div className="loading-scene" aria-hidden="true" style={{ '--loading-beat': `${waitingBeatMs}ms` }}>
           <span className="loading-sticker loading-sticker--compass"><PiCompass /></span>
           <img className="loading-mascot" src={ZELIA_MASCOT_SRC} width="420" height="520" alt="" />
           <span className="loading-sticker loading-sticker--study"><PiGraduationCap /></span>
+          <PiStarFourFill className="loading-spark loading-spark--top" />
+          <PiStarFourFill className="loading-spark loading-spark--bottom" />
         </div>
       )}
       <p className="loading-label" role="status">{label}</p>

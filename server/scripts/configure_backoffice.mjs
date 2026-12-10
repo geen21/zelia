@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import dotenv from 'dotenv'
 import { createClient } from '@supabase/supabase-js'
 import { ADMIN_EMAILS, getAdminIdentities } from '../config/backoffice.js'
+import { crmEncryptionKey } from '../utils/crmSecrets.js'
 
 const variables = ['BACKOFFICE_JORIS_USER_ID', 'BACKOFFICE_NICOLAS_USER_ID']
 
@@ -58,6 +59,8 @@ async function main() {
   const source = await readFile(envPath, 'utf8')
   const environment = dotenv.parse(source)
   if (!environment.SUPABASE_URL || !environment.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont requis dans server/.env.')
+  try { crmEncryptionKey(environment.CRM_CONNECTOR_ENCRYPTION_KEY) }
+  catch { throw new Error('CRM_CONNECTOR_ENCRYPTION_KEY doit contenir 32 octets (base64 ou hex). Aucun deploiement autorise sans cle de chiffrement CRM.') }
   const client = createClient(environment.SUPABASE_URL, environment.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false }
   })
@@ -70,10 +73,15 @@ async function main() {
   const recommendationsCheck = await client.rpc('backoffice_recommendations', { p_source:'partner',p_limit:1 })
   const campusesCheck = await client.rpc('backoffice_create_partner_campuses_with_departments', { p_actor:identities[0].id,p_patch:{},p_campuses:[] })
   const registrationsCheck = await client.from('school_registration_requests').select('id,school_name,email,contact_first_name,contact_last_name,created_at').limit(1)
+  const crmCheck = await client.rpc('school_crm_summary', {
+    p_company: 0,
+    p_connection: '00000000-0000-4000-8000-000000000000'
+  })
   if (partnerCheck.error && String(partnerCheck.error.message).includes('department')) throw new Error('Migration migration_partner_departments.sql requise. Aucun deploiement autorise.')
   if (growthCheck.error || usersStatsCheck.error) throw new Error('Migration migration_backoffice_user_stats_filters.sql requise. Aucun deploiement autorise.')
   if (partnerCheck.error || resultCheck.error || selectionsCheck.error || registrationsCheck.error || recommendationsCheck.error) throw new Error('Migration back-office incomplete. Aucun deploiement autorise.')
   if (campusesCheck.error?.code !== '22023') throw new Error('Migration migration_partner_departments.sql requise. Aucun deploiement autorise.')
+  if (crmCheck.error) throw new Error('Migration migration_school_crm_grimp.sql requise. Aucun deploiement autorise.')
   const unresolvedDepartments = await client.from('ecoles_partenaires').select('id', { count:'exact',head:true }).is('department',null)
   if (unresolvedDepartments.error) throw new Error(unresolvedDepartments.error.message)
   if (unresolvedDepartments.count) throw new Error(`${unresolvedDepartments.count} formations partenaires sans département. Les renseigner dans le back-office avant déploiement.`)

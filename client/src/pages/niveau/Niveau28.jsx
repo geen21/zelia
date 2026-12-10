@@ -129,18 +129,16 @@ export default function Niveau28() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -148,28 +146,28 @@ export default function Niveau28() {
     <div className="tool-stack">
       <div className="tool-stack">
         <div className="tool-panel">
-          <p className="text-text-secondary">
+          <p className="tool-muted">
             Prépare-toi à te présenter en 1 minute. Lis (ou adapte) le texte d'exemple ci-dessous, enregistre-toi, puis note ta prestation.
           </p>
         </div>
 
         <div className="tool-panel">
-          <h2 className="text-lg font-bold mb-3">Texte d'exemple</h2>
-          <div className="text-text-primary whitespace-pre-wrap">{pitchText}</div>
+          <h2>Texte d'exemple</h2>
+          <div className="tool-section-copy">{pitchText}</div>
         </div>
 
         <div className="tool-panel">
-          <h2 className="text-lg font-bold mb-4">Enregistre-toi</h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <h2>Enregistre-toi</h2>
+          <div className="tool-actions">
             {!recording && (
               <button onClick={startRecording} className="tool-primary">S'enregistrer</button>
             )}
             {recording && (
-              <button onClick={stopRecording} className="px-4 py-2 rounded-lg bg-red-500 text-white border border-red-600">Arrêter</button>
+              <button onClick={stopRecording} className="tool-danger">Arrêter</button>
             )}
             {audioUrl && !recording && (
               <>
-                <audio controls src={audioUrl} className="w-full max-w-md" />
+                <audio controls src={audioUrl} />
                 <button onClick={resetPractice} className="tool-secondary">Réenregistrer</button>
               </>
             )}
@@ -177,8 +175,8 @@ export default function Niveau28() {
         </div>
 
         <div className="tool-panel">
-          <h2 className="text-lg font-bold mb-4">Note ta prestation</h2>
-          <div className="flex flex-wrap justify-center gap-2 mb-3">
+          <h2>Note ta prestation</h2>
+          <div className="tool-rating-grid">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
               <button
                 key={val}
@@ -186,19 +184,14 @@ export default function Niveau28() {
                 aria-label={`Note ${val} sur 10`}
                 aria-pressed={rating === val}
                 onClick={() => { setRating(val); setSaved(false) }}
-                className={`w-9 h-9 md:w-10 md:h-10 rounded-full font-bold text-sm md:text-base transition-all border ${
-                  rating === val
-                    ? (val >= 8 ? 'bg-[#F68FFF] border-black' : 'bg-[#c1ff72] border-black')
-                    : 'bg-white border-gray-300 hover:border-black'
-                }`}
+                className={`tool-rating-button${val >= 8 ? ' is-high' : ''}`}
               >
                 {val}
               </button>
             ))}
           </div>
-          <div className="relative h-2 bg-gray-200 rounded-full overflow-hidden mb-4">
+          <div className="tool-meter">
             <div
-              className="absolute top-0 left-0 h-full bg-[#c1ff72] rounded-full transition-all duration-300"
               style={{ width: `${rating !== null ? rating * 10 : 0}%` }}
             />
           </div>
@@ -210,10 +203,10 @@ export default function Niveau28() {
             {saving ? 'Enregistrement…' : 'Enregistrer ma note'}
           </button>
 
-          {saveError && <p className="tool-error mt-4" role="alert">{saveError}</p>}
+          {saveError && <p className="tool-error" role="alert">{saveError}</p>}
           {saved && rating !== null && (
-            <div className="mt-4 tool-stack">
-              <p className="text-sm text-text-secondary">
+            <div className="tool-stack">
+              <p className="tool-success">
                 {rating >= 8
                   ? 'Belle prestation ! Ta note a été enregistrée.'
                   : "Note enregistrée. N'hésite pas à te réenregistrer et à retenter jusqu'à ce que tu sois vraiment fier·ère de toi."}

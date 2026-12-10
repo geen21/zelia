@@ -1,13 +1,12 @@
 import React, { Suspense, lazy } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Navigate, Link, useParams } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
-import SEO from './components/SEO.jsx'
 import './tailwind.css'
-import './landing.css'
-import './admin.css'
 import Home from './pages/Home.jsx'
 import ZeliaTheme from './components/ZeliaTheme.jsx'
+import NotFoundPage from './pages/NotFound.jsx'
+import { LoadingState } from './ui/Primitives.jsx'
 import { EDITORIAL_SLUGS } from './pages/blog/blogPostCards.js'
 import { usePageTracking } from './lib/usePageTracking.js'
 import { TOOLBOX_ITEMS } from './lib/levelMapping.js'
@@ -42,6 +41,7 @@ const SchoolPortalLayout = lazy(() => import('./pages/school-portal/SchoolPortal
 const SchoolPortalLeads = lazy(() => import('./pages/school-portal/SchoolPortalLeads.jsx'))
 const SchoolPortalStats = lazy(() => import('./pages/school-portal/SchoolPortalStats.jsx'))
 const SchoolPortalFormationsManager = lazy(() => import('./pages/school-portal/SchoolPortalFormations.jsx'))
+const SchoolPortalCrm = lazy(() => import('./pages/school-portal/SchoolPortalCrm.jsx'))
 const SchoolPortalTeam = lazy(() => import('./pages/school-portal/SchoolPortalTeam.jsx'))
 const SchoolPortalSecurity = lazy(() => import('./pages/school-portal/SchoolPortalSecurity.jsx'))
 const AdminSchoolDashboard = lazy(() => import('./pages/admin/AdminSchoolDashboard.jsx'))
@@ -154,7 +154,7 @@ function App() {
       <BrowserRouter>
         <PageTracker />
         <ZeliaTheme>
-        <Suspense fallback={<div className="p-6 text-center" role="status">Chargement…</div>}>
+        <Suspense fallback={<LoadingState label="Chargement de Zélia…" />}>
         <Routes>
     <Route path="/" element={<Home />} />
   <Route path="/login" element={<Login />} />
@@ -191,6 +191,7 @@ function App() {
         <Route path="leads" element={<SchoolPortalLeads />} />
         <Route path="statistiques" element={<SchoolPortalStats />} />
         <Route path="formations" element={<SchoolPortalFormationsManager />} />
+        <Route path="connecteur" element={<SchoolPortalCrm />} />
         <Route path="equipe" element={<SchoolPortalTeam />} />
         <Route path="securite" element={<Suspense fallback={<div role="status">Chargement…</div>}><SchoolPortalSecurity /></Suspense>} />
       </Route>
@@ -252,24 +253,6 @@ function App() {
         </ZeliaTheme>
       </BrowserRouter>
     </HelmetProvider>
-  )
-}
-
-function NotFoundPage() {
-  return (
-    <main className="max-w-xl mx-auto px-6 py-20 text-center">
-      <SEO
-        title="Page introuvable - Zélia"
-        description="Cette page n'existe pas ou a été déplacée."
-        url=""
-        noindex
-      />
-      <h1 className="text-3xl font-semibold mb-3">Page introuvable</h1>
-      <p className="text-gray-600 mb-6">L&apos;adresse demandée n&apos;existe pas ou a été déplacée.</p>
-      <Link to="/" className="zelia-button inline-flex items-center justify-center px-5 py-2.5">
-        Retour à l&apos;accueil
-      </Link>
-    </main>
   )
 }
 

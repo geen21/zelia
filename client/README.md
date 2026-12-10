@@ -1,7 +1,7 @@
 ZeliaV2 Client (Vite + React)
 
-- Uses existing Aximo assets via /static served by backend.
-- Pages: /login, /register, /questionnaire
+- L'interface utilise un design system Zelia unique, servi avec les assets locaux de `public/`.
+- Les surfaces publiques, l'orientation, l'espace eleve, le portail etablissements et l'admin partagent les memes tokens et primitives.
 
 Choix de formations dans l'orientation
 - La question 4/6 propose BTS, BUT, Licence, Bachelor, Master, Ecole specialisee, Alternance et Prepa.
@@ -37,20 +37,21 @@ Performance des pages publiques
 - Budgets : LCP median de trois visites <= 2,5 s, CLS <= 0,1, JavaScript charge < 180 Kio gzip. Le controle verifie aussi l'hydratation, l'absence de CDN Tailwind et de double GTM. Les API et services externes sont simules/bloques : ce test de regression ne remplace ni PageSpeed en production ni les donnees terrain CrUX.
 
 Socle UX commun
-- `src/components/ZeliaTheme.jsx` active `src/zelia-ui.css` sur les pages publiques (y compris la page publique `/espace-ecoles`), l'acces/orientation et l'espace eleve. Le portail ecoles prive (`/espace-ecoles/*` hors page d'accueil publique) et `/admin/*` ne recoivent ni racine `.zelia-ui` ni footer public. Ne pas deplacer ces regles vers `body`, `:root` ou les controles globaux.
+- `src/components/ZeliaTheme.jsx` et `src/ui/SurfaceShell.jsx` choisissent un shell contextualise parmi `public`, `auth`, `orientation`, `student`, `partner` et `admin`. Toutes les surfaces recoivent la racine `.zelia-ui` et les tokens communs ; seul le shell public affiche header/footer publics.
 - Les titres utilisent Bricolage Grotesque en casse naturelle et les textes/contrôles utilisent Nunito (`--ui-font-body`). La police variable latine est servie localement avec sa [licence OFL](./public/static/fonts/Nunito-OFL.txt). Les tokens `--ui-*` centralisent la palette (encre, creme, violet, lilas, citron, rose et sable), les gouttieres et les echelles de titres. Ne pas remplacer les couleurs semantiques ni celles propres aux personas.
-- A partir de 1024 px, la gouttiere commune est de 5 %. Le contenu de l'accueil et de la page Parents est plafonne a 1200 px ; le hero de l'accueil conserve une illustration d'au plus 520 px. Les textes longs, formulaires, questionnaires et documents gardent leurs propres largeurs de lecture.
-- Pour une nouvelle surface, reutiliser `zelia-page-intro`, `zelia-card` (ou `zelia-card--flush`), `zelia-button` et les variantes `zelia-button--lime` / `zelia-button--secondary`. Les classes existantes de cartes et d'actions sont raccordees aux memes primitives. Conserver les couleurs semantiques et les etats selectionnes, soumis, desactives ou en erreur.
-- Les champs textuels ont une taille de texte de 16 px et une hauteur minimale de 52 px ; les actions communes ont une hauteur minimale de 48 px. Les corrections `!important` des champs restent limitees au socle pour neutraliser le theme historique, sans redimensionner les toggles personnalises.
-- Les pages de contenu partagent `PublicFooter`. Le quiz et les pages d'acces restent epures ; `Layout` conserve la navigation eleve et le chat sa zone de defilement et son compositeur. Les prerendus blog/metiers utilisent le meme cadre que le rendu React.
+- `src/styles/tokens.css`, `base.css`, `components.css` et `motion.css` sont la source des decisions UI. Le JavaScript partage `Container`, `Button`, `Card`, `Badge`, `PageIntro`, `Field`, `Feedback`, `State` et `LoadingState` via `src/ui/Primitives.jsx`.
+- A partir de 1024 px, la gouttiere commune est de 5 % sur toutes les pages larges. `/parents`, l'accueil, Blog, Metiers, Formations, l'espace eleve, les outils, le portail ecole et l'admin n'ont plus de plafond global a 1200 px. Seuls la prose, les formulaires, le questionnaire et les medias gardent une largeur de lecture explicite.
+- Pour une nouvelle surface, reutiliser `ui-container`, `ui-page-intro`, `ui-badge`, `zelia-card` (ou `zelia-card--flush`), `zelia-button` et les variantes `zelia-button--lime` / `zelia-button--secondary`. Conserver les couleurs semantiques et les etats selectionnes, soumis, desactives ou en erreur.
+- Les champs textuels ont une taille de texte de 16 px. Les actions communes visent au moins 48 px et les autres cibles interactives 44 px. Les styles historiques Bootstrap/Aximo ne sont plus injectes a l'execution.
+- Les pages publiques partagent `PublicHeader` et `PublicFooter` via `SurfaceShell`. Authentification/orientation, espace eleve, portail et admin conservent chacun une navigation dediee. Les prerendus blog/metiers et le SSR des formations utilisent les memes classes visuelles.
 - Le cadre public reserve au moins une hauteur d'ecran avant le footer, y compris pendant le chargement differe ou les appels API. Conserver cette reservation pour eviter un saut de mise en page au premier affichage.
-- `scripts/fixtures/assert-shared-ux.mjs` controle les styles calcules (pas uniquement les classes), les dimensions tactiles, les cartes, la typographie, le contexte du footer et les debordements. Il est utilise par les verifications publiques, Parents, connexion, profil, formations et outils.
+- `scripts/fixtures/assert-shared-ux.mjs` controle les styles calcules, dimensions tactiles, cartes, typographie, shell, debordements, absence de CSS legacy et hierarchie des couvertures Blog. `npm run verify:unified-ui` parcourt toutes les familles de shell de 320 a 1920 px.
 - `npm run verify:tools-ui` couvre aussi les gabarits tableau de bord, resultats, discussion, emplois et fiche partenaire, avec API simulees. `npm run verify:school-portal`, `npm run verify:school-registration` et `npm run verify:admin-ui` controlent les espaces exclus.
 - `npm run verify:dashboard-ui` controle l'accueil connecte apres le test a 320/360/390/439/640/641/768/1023/1024/1440/1920/2560 px : largeur desktop de 90 % centree, raccourcis lisibles, absence de debordement dans les cartes et bouton de discussion masque jusqu'a 640 px. `DASHBOARD_TEST_URL` permet de viser Vite ou la preview de production. Les regles communes ne doivent pas ecraser les dimensions propres aux raccourcis ni le masquage responsive du CTA decoratif.
 - Les 11 activites de l'accueil apres le test se terminent par un retour vers `/app`, jamais vers les resultats ou la boite a outils. Les scores et documents restent consultables avant l'action finale ; le guide Parcoursup propose aussi un retour en bas de page. Avec Vite sur le port 5187, `node scripts/verify-tools-ui.mjs --dashboard-games` verifie ces parcours depuis l'accueil sur desktop et mobile, avec sauvegardes simulees.
 
 Navigation publique partagee
-- `src/components/PublicHeader.jsx` conserve les destinations communes. Seul l'accueil utilise la variante compacte : logo et « Commencer » visibles, autres destinations dans le menu, sur ordinateur comme sur mobile. `BlogHeaderNav` reexporte le composant pour les pages existantes.
+- `src/components/PublicHeader.jsx` est rendu une seule fois par `SurfaceShell`. Seul l'accueil utilise la variante compacte : logo et « Commencer » visibles, autres destinations dans le menu, sur ordinateur comme sur mobile.
 - Le lien Metiers reste conditionne par `VITE_METIER_PAGES_ENABLED`. Les portails connectes conservent leur navigation dediee.
 - Le bouton parents "Je m'inscris" reste disponible dans le hero, en dehors du menu commun.
 - Avec Vite sur le port 5187 : `npm run verify:public-nav`. `PUBLIC_NAV_TEST_URL` permet de choisir un autre serveur. Le controle compare le menu et le footer sur dix pages et sept largeurs (2560/1920/1440/1024/768/390/320 px), teste le clavier, la navigation sans rechargement et la sortie du theme vers Ambassadeur. Les API et services externes sont simules.
@@ -84,16 +85,17 @@ Pages metiers (/metiers/)
 
 Orientation (/orientation)
 - Le bilan conserve la carte Zélia propre au persona et son résumé, sans actions de partage, puis affiche les formations, l'analyse de personnalité ouverte et les métiers. À partir de 1024 px, il utilise les gouttières communes de 5 % et répartit cartes et sections sur plusieurs colonnes. Sur mobile, l’indice de défilement se retire après le premier mouvement. Les anciens bilans restent lisibles sans relancer l'analyse.
-- Pendant la génération, la mascotte et ses conseils accompagnent une barre indéterminée. La séquence décorative s’arrête d’elle-même, sans bouton pause, et reste statique si le mouvement est réduit. Si l’API échoue après l’enregistrement des réponses, « Réessayer » relance le bilan dans le même écran sans renvoyer les réponses ni modifier l’avatar. `node scripts\verify-orientation-ui.mjs --loading-only` vérifie ces cas.
-- Le tutoriel montre deux appuis sur un exemple non interactif : « Ça m’intéresse » devient « Validé », puis revient à son état de départ. Il ne change aucun vrai choix. Le pied du bilan n’affiche que « Continuer » (ou l’état de sauvegarde/erreur). La notice de partage se consulte sous le tutoriel et reste visible sur l’étape de contact des écoles, qui s’affiche uniquement si une offre partenaire est validée. L’inscription ne demande pas de numéro.
+- Pendant la génération, la mascotte, ses autocollants et ses conseils accompagnent une barre indéterminée. Les rebonds et les étoiles se calment avant cinq secondes, sans bouton pause. L’illustration et la barre restent statiques si le mouvement est réduit. Si l’API échoue, le message et l’action « Réessayer » prennent toute la largeur de la carte. Relancer la préparation après l’enregistrement des réponses ne les renvoie pas et ne modifie pas l’avatar. `node scripts\verify-orientation-ui.mjs --loading-only` vérifie ces cas.
+- Le tutoriel montre deux appuis sur un exemple non interactif : « Ça m’intéresse » devient « Validé », puis revient à son état de départ. Il ne change aucun vrai choix. Le pied du bilan n’affiche que « Continuer » (ou l’état de sauvegarde/erreur). L’étape de contact demande le numéro uniquement si une offre partenaire est validée. L’inscription ne demande pas de numéro et explique l’autorisation de partage, qui reste modifiable depuis le profil.
 - Le numéro donné aux écoles est réservé aux partenaires choisis et aux admins autorisés ; ces écoles voient « Souhaite être recontacté ». Si l’élève réserve ensuite un appel avec Zélia et qu’un numéro peut être réutilisé, il n’est pas demandé à nouveau.
 - « Proposer d’autres formations » utilise les mêmes critères et exclut les offres déjà affichées ; les choix conservés se présentent dans les mêmes cartes que les nouvelles suggestions et restent modifiables.
 - Actualiser le bilan dans le meme onglet restaure l'analyse et les choix deja confirmes pour le meme compte, sans relancer la generation.
 - Dans la question de mobilite, un departement facultatif distinct du domicile filtre les offres sur tout le departement. Les villes des libelles ne sont que des reperes.
 - Après confirmation, l’étape indépendante `/orientation?etape=conseiller` remplace le bilan, avec ou sans choix partenaire. Le retour au bilan garde les choix ; recharger l’étape dans le même onglet ne relance pas l’analyse. Si aucun numéro n’est réutilisable, il est demandé uniquement après le choix d’un créneau et sert à cet appel, sans être transmis aux écoles. Sans disponibilité, l’élève peut actualiser, écrire à Zélia ou choisir « Continuer sans rendez-vous ». Le fichier `.ics` conserve son rappel. Avec Vite sur le port 5187 : `node scripts\verify-orientation-ui.mjs --followup-only` et `node scripts\verify-orientation-ui.mjs --result=no-partner-match` vérifient les deux parcours.
 - La v5 place chaque dilemme dans une phrase comparative courte, plutot que dans de longs boutons.
-- Memes reponses : Carrement / Plutot oui / Plutot pas / Pas du tout. Le clic affiche la question suivante sans attendre une animation de sortie ; les touches 1-4, les fleches et les swipes sont conserves. La barre de progression est partagee en quatre segments et les animations respectent la preference de mouvement reduit.
+- Mêmes réponses : Carrément / Plutôt oui / Plutôt pas / Pas du tout. Les questions glissent dans le sens de la navigation, les libellés arrivent en léger décalage sans déplacer les boutons, et chaque quart du test illumine un segment. Rien ne retarde la question suivante ; les touches 1–4, les flèches et les swipes sont conservés. `node scripts\verify-orientation-ui.mjs --questionnaire-only` vérifie aussi le mouvement réduit.
 - Les six etapes de preferences apres le test gardent le meme alignement en haut et le meme espacement sous l'en-tete que les questions, sans centrage vertical variable. L'en-tete conserve sa hauteur quand le bouton retour apparait ; `verify:orientation-ui` controle ces dimensions sur desktop et mobile.
+- Les six étapes utilisent les mêmes cartes à icône. Sur mobile : deux colonnes espacées, sauf pour les choix de mobilité qui prennent toute la largeur au-dessus du sélecteur de département. Les cartes font au moins 48 px et leurs descriptions restent visibles. La page peut défiler sur les petits écrans et revient en haut à la question suivante. `--questionnaire-only` vérifie l’accès aux actions à 320 × 568 px et 390 × 844 px.
 - L'accord favorise la premiere activite ; le desaccord favorise l'alternative, pas un rejet des deux activites.
 - Les pistes moins choisies sont depriorisees progressivement, sans elimination d'un secteur sur une seule reponse. Les preferences ne mesurent pas les aptitudes.
 - Appliquer `server/database/migrate_questions_v5.sql` avant de deployer ; les questions et reponses v1/v2/v3/v4 sont preservees. Une progression ancienne est invalidee.
@@ -182,14 +184,14 @@ Verification locale des outils
 1. npm run dev -- --host 127.0.0.1 --port 5187 --strictPort
 2. npm run verify:tools-ui
 
-Le controle simule les API, l'authentification et les images, sans generation IA ni sauvegarde reelle. Il charge une fois le runtime Tailwind du CDN utilise par l'application ; une connexion internet est donc necessaire.
+Le controle simule les API, l'authentification et les images, sans generation IA ni sauvegarde reelle. Tailwind et les styles sont compiles par Vite ; le script n'a pas besoin d'un runtime CDN.
 Il couvre tous les outils actifs, les jeux complets, les erreurs/reessais d'enregistrement et les largeurs 1440/390/320 px.
 Pour cibler un autre serveur Vite local, definir TOOLS_TEST_URL. Les autorisations micro, les exports PDF et la lecture YouTube restent a verifier manuellement.
 
 Connexion (/login)
 - Carte responsive dans la palette Zelia, connexion Google ou email, affichage/masquage du mot de passe et erreurs annoncees aux lecteurs d'ecran.
 - Les redirections `after`, le callback Google et la reprise du bilan existant restent geres par `authFlow.js`.
-- Les styles Login.css sont limites a cette page et ne dependent pas du CDN Tailwind.
+- Les styles de `Login.css` sont limités aux écrans d’authentification et ne dépendent pas du CDN Tailwind. L’inscription reprend le logo noir des pages publiques. Les champs restent compacts (44 px de haut sur les petits écrans) et passent en une seule colonne pleine largeur jusqu’à 600 px. Les mentions d’accord restent visibles et la page peut défiler si nécessaire.
 
 Verification de la connexion
 1. Avec le serveur Vite local sur le port 5187 : `npm run verify:login-ui`.

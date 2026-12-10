@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiUsers } from 'react-icons/fi'
 import SEO from '../components/SEO.jsx'
-import PublicHeader from '../components/PublicHeader.jsx'
+import { Container } from '../ui/Primitives.jsx'
 import { parentKitAPI, parentTrainingAPI } from '../lib/api.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
@@ -370,10 +370,7 @@ export default function ParentsFormation() {
         type="website"
       />
 
-      <a className="parents-skip" href="#parents-content">Aller au contenu</a>
-      <PublicHeader />
-
-      <section className="parents-hero" id="parents-content" tabIndex={-1} aria-labelledby="parents-title">
+      <Container as="section" className="parents-hero ui-enter" id="parents-content" tabIndex={-1} aria-labelledby="parents-title">
         <div className="parents-hero-copy">
           <span className="parents-eyebrow"><FiUsers aria-hidden="true" /> Formation pour les parents</span>
           <h1 id="parents-title">
@@ -423,18 +420,18 @@ export default function ParentsFormation() {
             <FiMessageCircle aria-hidden="true" />
           </div>
         </div>
-      </section>
+      </Container>
 
-      <nav className="parents-section parents-page-nav" aria-label="Sur cette page">
+      <Container as="nav" className="parents-section parents-page-nav" aria-label="Sur cette page">
         <a href="#kit-allie">Le kit gratuit</a>
         <a href="#constat">Le constat</a>
         <a href="#programme">Le programme</a>
         <a href="#plan-action">Votre plan d'action</a>
         <a href="#inscription">L'inscription <FiArrowUpRight aria-hidden="true" /></a>
-      </nav>
+      </Container>
 
       <section className="parents-kit-band" id="kit-allie" aria-labelledby="parents-kit-title">
-        <div className="parents-section parents-kit-grid">
+        <Container className="parents-section parents-kit-grid">
           <div className="parents-kit-copy">
             <span className="parents-kit-eyebrow">KIT GRATUIT · PARENTS DE LYCÉENS</span>
             <h2 className="parents-kit-title" id="parents-kit-title">Le kit de l'allié orientation.</h2>
@@ -553,10 +550,10 @@ export default function ParentsFormation() {
               </>
             )}
           </div>
-        </div>
+        </Container>
       </section>
 
-      <section className="parents-section parents-introduction" aria-labelledby="parents-intro-title">
+      <Container as="section" className="parents-section parents-introduction" aria-labelledby="parents-intro-title">
         <div>
           <span className="parents-eyebrow">L'accompagnement Zélia</span>
           <h2 className="parents-section-title" id="parents-intro-title">Une heure pour mieux l'accompagner.</h2>
@@ -566,17 +563,17 @@ export default function ParentsFormation() {
             avec assurance, sans conflit et sans devenir un expert du système scolaire.
           </p>
         </div>
-        <div className="zelia-card parents-offer">
+        <div className="zelia-card parents-offer ui-hover-lift">
           <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('introduction')}>
             Un bilan d'orientation privé classique coûte entre 300 et 800 €. Nous vous proposons
             une formation d'une heure, selon vos disponibilités, pour avoir les bonnes clefs de lecture
             et pouvoir l'accompagner au mieux. 100% satisfait ou remboursé sous 14 jours.
           </TrainingCallToAction>
         </div>
-      </section>
+      </Container>
 
       <section className="parents-diagnosis" id="constat" aria-labelledby="parents-constat-title">
-        <div className="parents-section">
+        <Container className="parents-section">
           <div className="parents-section-heading">
             <span className="parents-eyebrow">Comprendre avant d'agir</span>
             <h2 className="parents-section-title" id="parents-constat-title">Le vrai constat</h2>
@@ -593,7 +590,7 @@ export default function ParentsFormation() {
           <h3 className="parents-situations-title">Reconnaissez-vous votre quotidien de parent dans l'une de ces situations ?</h3>
           <div className="parents-situations-grid">
             {SITUATIONS.map(({ Icon, ...situation }) => (
-              <div key={situation.title} className="zelia-card parents-situation-card">
+              <div key={situation.title} className="zelia-card parents-situation-card ui-hover-lift">
                 <Icon className="parents-card-icon" aria-hidden="true" />
                 <h4>{situation.title}</h4>
                 <p>{situation.text}</p>
@@ -614,10 +611,10 @@ export default function ParentsFormation() {
               l'accompagner au mieux, 100% satisfait ou remboursé sous 14 jours.
             </TrainingCallToAction>
           </div>
-        </div>
+        </Container>
       </section>
 
-      <section className="parents-section parents-program" id="programme" aria-labelledby="parents-program-title">
+      <Container as="section" className="parents-section parents-program" id="programme" aria-labelledby="parents-program-title">
         <div className="parents-section-heading">
           <span className="parents-eyebrow">L’allié orientation · Formation parents</span>
           <h2 className="parents-section-title" id="parents-program-title">La formation en une page.</h2>
@@ -628,7 +625,7 @@ export default function ParentsFormation() {
         </div>
         <ol className="parents-modules-grid">
           {MODULES.map((module, index) => (
-            <li key={module.title} className="zelia-card parents-module-card">
+            <li key={module.title} className="zelia-card parents-module-card ui-hover-lift">
               <div className="parents-module-top">
                 <span className="parents-module-number" aria-hidden="true">0{index + 1}</span>
                 <span className="parents-module-time">{module.minutes} min</span>
@@ -643,9 +640,9 @@ export default function ParentsFormation() {
           ))}
         </ol>
         <p className="parents-program-format"><strong>Le format</strong><span>1 h en direct, en visio · 15 min de questions incluses · le kit de l’allié offert</span></p>
-      </section>
+      </Container>
 
-      <section className="parents-section parents-outcome" id="plan-action" aria-labelledby="parents-plan-title">
+      <Container as="section" className="parents-section parents-outcome" id="plan-action" aria-labelledby="parents-plan-title">
         <div>
           <span className="parents-eyebrow"><FiCheck aria-hidden="true" /> Et après la formation ?</span>
           <h2 className="parents-section-title" id="parents-plan-title">Votre plan d'action</h2>
@@ -659,9 +656,9 @@ export default function ParentsFormation() {
           Vous repartez motivés en sachant quelles actions concrètes mettre en place et où trouver
           les bonnes informations. 100% satisfait ou remboursé sous 14 jours.
         </TrainingCallToAction>
-      </section>
+      </Container>
 
-      <section className="parents-section parents-registration" id="inscription" aria-labelledby="parents-registration-title">
+      <Container as="section" className="parents-section parents-registration" id="inscription" aria-labelledby="parents-registration-title">
         <div className="parents-section-heading">
           <span className="parents-eyebrow">On passe à l'action ?</span>
           <h2 className="parents-section-title" id="parents-registration-title">Accéder à la formation</h2>
@@ -746,7 +743,7 @@ export default function ParentsFormation() {
             </form>
           </div>
         )}
-      </section>
+      </Container>
 
       <footer className="parents-footer">
         <p>Une question sur la formation ?</p>

@@ -65,6 +65,43 @@ function escHtml(value) {
     .replace(/>/g, '&gt;')
 }
 
+function renderPublicShellHtml(content) {
+  const year = new Date().getFullYear()
+  return `<div class="zelia-ui zelia-ui--public" data-ui-surface="public">
+  <div class="zelia-ui__public-content">
+    <header class="public-header">
+      <a class="public-header__skip" href="#zelia-public-content">Aller au contenu</a>
+      <nav class="public-header__nav" aria-label="Navigation principale">
+        <a href="/" class="public-header__logo" aria-label="Accueil Zélia"><img src="/static/images/logo-dark.png" alt="Zélia" width="581" height="188"></a>
+        <button type="button" class="public-header__toggle" aria-expanded="false" aria-controls="public-header-menu" aria-label="Ouvrir le menu"><i class="ph ph-list" aria-hidden="true"></i></button>
+        <div id="public-header-menu" class="public-header__links">
+          <a href="/espace-ecoles" class="public-header__link">Écoles</a>
+          <a href="/parents" class="public-header__link">Parents</a>
+          <a href="/blog" class="public-header__link public-header__link--blog">Le blog</a>
+          <a href="/metiers/" class="public-header__link">Métiers</a>
+          <a href="/formations" class="public-header__link">Formations</a>
+          <a href="/equipe" class="public-header__link">L'équipe</a>
+          <a href="/login" class="public-header__link">Me connecter</a>
+          <a href="/orientation" class="public-header__cta">Me découvrir <i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
+        </div>
+      </nav>
+    </header>
+    <div id="zelia-public-content" class="zelia-ui__public-main" tabindex="-1">${content}</div>
+  </div>
+  <footer class="public-footer">
+    <div class="public-footer__container">
+      <div class="public-footer__grid">
+        <div class="public-footer__brand"><a href="/" aria-label="Accueil Zélia"><img src="/static/images/logo-dark.png" alt="Zélia" width="581" height="188"></a><p>Zélia t'aide à trouver les formations qui te correspondent et te met en relation directe avec les écoles adaptées à ton projet.</p></div>
+        <div class="public-footer__column"><h2>Produit</h2><a href="/orientation">Commencer le parcours</a><a href="/metiers/">Métiers</a><a href="/formations">Formations</a><a href="/blog">Le blog</a><a href="/parents">Espace parents</a><a href="/equipe">L'équipe</a></div>
+        <div class="public-footer__column"><h2>Établissements</h2><a href="/espace-ecoles">Devenir partenaire</a><a href="/espace-ecoles/connexion">Connexion école</a></div>
+        <div class="public-footer__column"><h2>Légal</h2><a href="/legal/mentions-legales">Mentions légales</a><a href="/legal/conditions">CGU, CGV &amp; confidentialité</a><a href="mailto:nicolas.wiegele@zelia.io">Nous contacter</a></div>
+      </div>
+      <div class="public-footer__bottom">© ${year} Zélia. Tous droits réservés.</div>
+    </div>
+  </footer>
+</div>`
+}
+
 function isStatementTimeout(error) {
   const message = error?.message || ''
   return error?.code === '57014' || message.includes('statement timeout') || message.includes('canceling statement')
@@ -178,31 +215,31 @@ export function renderFormationBodyHtml(formation, related = []) {
   const validEmail = formation.email && EMAIL_PATTERN.test(formation.email) ? formation.email : ''
 
   const badges = [
-    statusLabel ? `<span class="fp-badge">${escHtml(statusLabel)}</span>` : '',
-    diplomaFamily ? `<span class="fp-badge fp-badge--dark">${escHtml(diplomaFamily)}</span>` : '',
-    apprentissage ? '<span class="fp-badge">Alternance possible</span>' : '',
-    formation.commune ? `<span class="fp-badge">${escHtml(formation.commune)}</span>` : ''
+    statusLabel ? `<span class="fp-badge"><i class="ph ph-bank" aria-hidden="true"></i>${escHtml(statusLabel)}</span>` : '',
+    diplomaFamily ? `<span class="fp-badge fp-badge--dark"><i class="ph ph-graduation-cap" aria-hidden="true"></i>${escHtml(diplomaFamily)}</span>` : '',
+    apprentissage ? '<span class="fp-badge"><i class="ph ph-handshake" aria-hidden="true"></i>Alternance possible</span>' : '',
+    formation.commune ? `<span class="fp-badge"><i class="ph ph-map-pin" aria-hidden="true"></i>${escHtml(formation.commune)}</span>` : ''
   ].filter(Boolean).join('')
 
   const externalLinks = [
-    etabUrl ? `<a href="${escHtml(withZeliaUtm(etabUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row">Site de l&#39;établissement</a>` : '',
-    ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row">Fiche officielle Parcoursup</a>` : '',
-    datavizUrl ? `<a href="${escHtml(withZeliaUtm(datavizUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row">Statistiques d&#39;admission</a>` : '',
-    mapsUrl ? `<a href="${escHtml(withZeliaUtm(mapsUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row">Voir sur la carte</a>` : ''
+    etabUrl ? `<a href="${escHtml(withZeliaUtm(etabUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row"><i class="ph ph-globe" aria-hidden="true"></i>Site de l&#39;établissement<i class="ph ph-arrow-up-right ext" aria-hidden="true"></i></a>` : '',
+    ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row"><i class="ph ph-file-text" aria-hidden="true"></i>Fiche officielle Parcoursup<i class="ph ph-arrow-up-right ext" aria-hidden="true"></i></a>` : '',
+    datavizUrl ? `<a href="${escHtml(withZeliaUtm(datavizUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row"><i class="ph ph-chart-bar" aria-hidden="true"></i>Statistiques d&#39;admission<i class="ph ph-arrow-up-right ext" aria-hidden="true"></i></a>` : '',
+    mapsUrl ? `<a href="${escHtml(withZeliaUtm(mapsUrl))}" target="_blank" rel="noopener noreferrer" class="fp-link-row"><i class="ph ph-map-trifold" aria-hidden="true"></i>Voir sur la carte<i class="ph ph-arrow-up-right ext" aria-hidden="true"></i></a>` : ''
   ].filter(Boolean).join('')
 
   const relatedCards = related.map((item) => {
     const itemTitle = getFormationTitle(item)
     const itemSlug = getFormationSlug(item)
     const itemMeta = [item.etab_nom, item.commune].filter(Boolean).join(' · ')
-    return `<a href="/formations/${escHtml(itemSlug)}" class="fp-mini-card"><div class="fp-mini-monogram">${escHtml(getInitials(item.etab_nom || itemTitle))}</div><div class="fp-mini-title">${escHtml(itemTitle)}</div><div class="fp-mini-meta">${escHtml(itemMeta)}</div></a>`
+    return `<a href="/formations/${escHtml(itemSlug)}" class="fp-mini-card ui-hover-lift"><div class="fp-mini-monogram">${escHtml(getInitials(item.etab_nom || itemTitle))}</div><div class="fp-mini-title">${escHtml(itemTitle)}</div><div class="fp-mini-meta"><i class="ph ph-map-pin" aria-hidden="true"></i>${escHtml(itemMeta)}</div></a>`
   }).join('')
 
   const hasContactCard = Boolean(imageUrl || formation.telephone || validEmail || facebookUrl || linkedinUrl || youtubeUrl)
 
   return `<div class="fp-page">
   <header class="fp-hero">
-    <div class="container">
+    <div class="ui-container container ui-enter">
       <nav class="fp-breadcrumb" aria-label="Fil d'Ariane">
         <a href="/">Accueil</a><span class="sep">/</span><a href="/formations">Formations</a><span class="sep">/</span><span class="current">${escHtml(title)}</span>
       </nav>
@@ -211,37 +248,37 @@ export function renderFormationBodyHtml(formation, related = []) {
         <div class="fp-hero-badges">${badges}</div>
       </div>
       <h1>${escHtml(title)}</h1>
-      <p class="fp-hero-school">${escHtml(formation.etab_nom || 'Établissement à préciser')}${location ? `<span class="dot">·</span>${escHtml(location)}` : ''}</p>
+      <p class="fp-hero-school"><i class="ph ph-buildings" aria-hidden="true"></i>${escHtml(formation.etab_nom || 'Établissement à préciser')}${location ? `<span class="dot">·</span>${escHtml(location)}` : ''}</p>
       <div class="fp-hero-actions">
-        <a href="#demande-informations" class="fp-btn fp-btn--primary">Demande d’informations</a>
-        ${ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--ghost">Voir la fiche Parcoursup</a>` : ''}
-        <a href="/orientation" class="fp-btn fp-btn--ghost">Est-ce fait pour moi ?</a>
+        <a href="#demande-informations" class="fp-btn fp-btn--primary"><i class="ph ph-envelope" aria-hidden="true"></i>Demande d’informations</a>
+        ${ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--ghost"><i class="ph ph-file-text" aria-hidden="true"></i>Voir la fiche Parcoursup</a>` : ''}
+        <a href="/orientation" class="fp-btn fp-btn--ghost"><i class="ph ph-magic-wand" aria-hidden="true"></i>Est-ce fait pour moi ?</a>
       </div>
     </div>
   </header>
   <main class="fp-body">
-    <div class="container">
+    <div class="ui-container container">
       <div class="fp-grid">
         <div class="fp-main">
           <section class="fp-card">
-            <h2>Présentation de la formation</h2>
+            <h2><i class="ph ph-book-open-text" aria-hidden="true"></i>Présentation de la formation</h2>
             ${summaryParagraphs.map((p) => `<p>${escHtml(p)}</p>`).join('')}
           </section>
           <section class="fp-card">
-            <h2>Informations clés</h2>
+            <h2><i class="ph ph-info" aria-hidden="true"></i>Informations clés</h2>
             <div class="fp-kv-grid">
-              ${statusLabel ? `<div class="fp-kv"><div class="fp-kv-label">Statut</div><div class="fp-kv-value">${escHtml(statusLabel)}</div></div>` : ''}
-              ${filiere ? `<div class="fp-kv"><div class="fp-kv-label">Filière</div><div class="fp-kv-value">${escHtml(filiere)}</div></div>` : ''}
-              <div class="fp-kv"><div class="fp-kv-label">Alternance</div><div class="fp-kv-value">${apprentissage ? 'Possible' : 'Non renseignée'}</div></div>
-              ${formation.code_formation ? `<div class="fp-kv"><div class="fp-kv-label">Code formation</div><div class="fp-kv-value">${escHtml(formation.code_formation)}</div></div>` : ''}
-              ${formation.annee ? `<div class="fp-kv"><div class="fp-kv-label">Données</div><div class="fp-kv-value">Rentrée ${escHtml(formation.annee)}</div></div>` : ''}
+              ${statusLabel ? `<div class="fp-kv"><div class="fp-kv-label"><i class="ph ph-bank" aria-hidden="true"></i>Statut</div><div class="fp-kv-value">${escHtml(statusLabel)}</div></div>` : ''}
+              ${filiere ? `<div class="fp-kv"><div class="fp-kv-label"><i class="ph ph-stack" aria-hidden="true"></i>Filière</div><div class="fp-kv-value">${escHtml(filiere)}</div></div>` : ''}
+              <div class="fp-kv"><div class="fp-kv-label"><i class="ph ph-handshake" aria-hidden="true"></i>Alternance</div><div class="fp-kv-value">${apprentissage ? 'Possible' : 'Non renseignée'}</div></div>
+              ${formation.code_formation ? `<div class="fp-kv"><div class="fp-kv-label"><i class="ph ph-hash" aria-hidden="true"></i>Code formation</div><div class="fp-kv-value">${escHtml(formation.code_formation)}</div></div>` : ''}
+              ${formation.annee ? `<div class="fp-kv"><div class="fp-kv-label"><i class="ph ph-calendar" aria-hidden="true"></i>Données</div><div class="fp-kv-value">Rentrée ${escHtml(formation.annee)}</div></div>` : ''}
             </div>
             ${modalites.length > 0 ? `<div class="fp-tag-row">${modalites.map((tag) => `<span class="fp-tag">${escHtml(tag)}</span>`).join('')}</div>` : ''}
-            ${internat ? `<div class="fp-note" style="margin-top:16px"><span>${escHtml(internat)}</span></div>` : ''}
-            ${selection ? `<div class="fp-note" style="margin-top:${internat ? 12 : 16}px"><span>${escHtml(selection)}</span></div>` : ''}
+            ${internat ? `<div class="fp-note" style="margin-top:16px"><i class="ph ph-moon-stars" aria-hidden="true"></i><span>${escHtml(internat)}</span></div>` : ''}
+            ${selection ? `<div class="fp-note" style="margin-top:${internat ? 12 : 16}px"><i class="ph ph-seal-warning" aria-hidden="true"></i><span>${escHtml(selection)}</span></div>` : ''}
           </section>
           <section class="fp-card">
-            <h2>Établissement</h2>
+            <h2><i class="ph ph-buildings" aria-hidden="true"></i>Établissement</h2>
             <p><strong>${escHtml(formation.etab_nom || 'Établissement à préciser')}</strong>${location ? ` — ${escHtml(location)}${formation.region ? `, ${escHtml(formation.region)}` : ''}` : ''}</p>
             <div class="fp-links-list">${externalLinks}</div>
           </section>
@@ -255,8 +292,8 @@ export function renderFormationBodyHtml(formation, related = []) {
               </div>
               <label>Adresse e-mail<input name="email" type="email" required autocomplete="email" maxlength="254"></label>
               <label>Ta question (facultatif)<textarea name="message" rows="3" maxlength="2000"></textarea></label>
-              <small>Ce formulaire est destiné à Zélia. Ton bilan d’orientation n’est pas joint.</small>
-              <button type="submit" class="fp-btn fp-btn--primary">Envoyer ma demande</button>
+              <small>Sans ton accord, ta demande reste chez Zélia. Ton bilan d’orientation n’est pas joint.</small>
+              <button type="submit" class="zelia-button">Envoyer ma demande</button>
             </form>
           </section>
         </div>
@@ -264,12 +301,13 @@ export function renderFormationBodyHtml(formation, related = []) {
           <div class="fp-card fp-cta-card">
             <h3>Pas sûr(e) que ce soit fait pour toi ?</h3>
             <p>Fais le test d&#39;orientation gratuit de Zélia et découvre les formations qui te correspondent vraiment.</p>
-            <a href="/orientation" class="fp-btn fp-btn--primary">Lancer le test gratuit</a>
+            <a href="/orientation" class="fp-btn fp-btn--primary"><i class="ph ph-sparkle" aria-hidden="true"></i>Lancer le test gratuit</a>
           </div>
-          ${hasContactCard ? `<div class="fp-card"><h2>Contact</h2><div class="fp-links-list">${formation.telephone ? `<a href="tel:${escHtml(formation.telephone)}" class="fp-link-row">${escHtml(formation.telephone)}</a>` : ''}${validEmail ? `<a href="mailto:${escHtml(validEmail)}" class="fp-link-row">Contacter par email</a>` : ''}</div></div>` : ''}
+          ${hasContactCard ? `<div class="fp-card"><h2><i class="ph ph-address-book" aria-hidden="true"></i>Contact</h2>${imageUrl ? `<div class="fp-contact-logo"><img src="${escHtml(imageUrl)}" alt="${escHtml(formation.etab_nom || 'Logo établissement')}" loading="lazy"></div>` : ''}<div class="fp-links-list">${formation.telephone ? `<a href="tel:${escHtml(formation.telephone)}" class="fp-link-row"><i class="ph ph-phone" aria-hidden="true"></i>${escHtml(formation.telephone)}</a>` : ''}${validEmail ? `<a href="mailto:${escHtml(validEmail)}" class="fp-link-row"><i class="ph ph-envelope" aria-hidden="true"></i>Contacter par email</a>` : ''}</div>${facebookUrl || linkedinUrl || youtubeUrl ? `<div class="fp-social-row">${facebookUrl ? `<a href="${escHtml(withZeliaUtm(facebookUrl))}" target="_blank" rel="noopener noreferrer" class="fp-social-btn" aria-label="Facebook"><i class="ph ph-facebook-logo" aria-hidden="true"></i></a>` : ''}${linkedinUrl ? `<a href="${escHtml(withZeliaUtm(linkedinUrl))}" target="_blank" rel="noopener noreferrer" class="fp-social-btn" aria-label="LinkedIn"><i class="ph ph-linkedin-logo" aria-hidden="true"></i></a>` : ''}${youtubeUrl ? `<a href="${escHtml(withZeliaUtm(youtubeUrl))}" target="_blank" rel="noopener noreferrer" class="fp-social-btn" aria-label="YouTube"><i class="ph ph-youtube-logo" aria-hidden="true"></i></a>` : ''}</div>` : ''}</div>` : ''}
           <div class="fp-card">
-            <h2>Localisation</h2>
+            <h2><i class="ph ph-map-pin" aria-hidden="true"></i>Localisation</h2>
             <p>${escHtml([formation.commune, formation.departement, formation.region].filter(Boolean).join(' · '))}</p>
+            ${mapsUrl ? `<a href="${escHtml(withZeliaUtm(mapsUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--ghost" style="width:100%;justify-content:center"><i class="ph ph-map-trifold" aria-hidden="true"></i>Ouvrir dans Maps</a>` : ''}
           </div>
         </aside>
       </div>
@@ -280,7 +318,7 @@ export function renderFormationBodyHtml(formation, related = []) {
 }
 
 function renderNotFoundBodyHtml() {
-  return `<div class="fp-page"><div class="fp-empty"><h1>Formation introuvable</h1><p>Cette formation n&#39;existe pas ou a été retirée. Explore les autres formations disponibles.</p><a href="/formations" class="fp-btn fp-btn--primary">Voir toutes les formations</a></div></div>`
+  return renderPublicShellHtml('<div class="fp-page"><div class="fp-empty"><h1>Formation introuvable</h1><p>Cette formation n&#39;existe pas ou a été retirée. Explore les autres formations disponibles.</p><a href="/formations" class="fp-btn fp-btn--primary">Voir toutes les formations</a></div></div>')
 }
 
 export function createFormationSsrRouter({
@@ -458,7 +496,7 @@ export function createFormationSsrRouter({
       }
 
       const bootstrapJson = JSON.stringify({ formation, related }).replace(/</g, '\\u003c')
-      const bodyHtml = renderFormationBodyHtml(formation, related)
+      const bodyHtml = renderPublicShellHtml(renderFormationBodyHtml(formation, related))
       const fullHtml = injectFormationHead(template, {
         title: `${title} - ${formation.etab_nom || 'Zelia'}`,
         description: description || `Découvre ${title} sur Zelia.`,

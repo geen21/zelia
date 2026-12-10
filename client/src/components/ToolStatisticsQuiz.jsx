@@ -74,9 +74,9 @@ export default function ToolStatisticsQuiz({ questions, onSave }) {
       <div className="tool-stat-layout">
         <aside className="tool-stat" aria-label={`Chiffre à décrypter : ${question.stat} %`}>
           <svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="76" fill="none" stroke="#e2e8d8" strokeWidth="22" />
-            <circle cx="100" cy="100" r="76" fill="none" stroke="#87b955" strokeWidth="22" strokeDasharray={`${question.stat / 100 * 477.52} 477.52`} strokeLinecap="round" transform="rotate(-90 100 100)" />
-            <text x="100" y="107" textAnchor="middle" fill="#111827" fontSize="32" fontWeight="800">{question.stat}%</text>
+            <circle className="tool-stat-track" cx="100" cy="100" r="76" fill="none" strokeWidth="22" />
+            <circle className="tool-stat-progress" cx="100" cy="100" r="76" fill="none" stroke={question.color || 'var(--ui-violet)'} strokeWidth="22" strokeDasharray={`${question.stat / 100 * 477.52} 477.52`} strokeLinecap="round" transform="rotate(-90 100 100)" />
+            <text className="tool-stat-value" x="100" y="107" textAnchor="middle" fontSize="32" fontWeight="800">{question.stat}%</text>
           </svg>
           <p>Source : {question.source}</p>
         </aside>

@@ -6,7 +6,7 @@ const QUIZ_DATA = [
   {
     id: 1,
     stat: 78,
-    color: '#22c55e',
+    color: 'var(--ui-lime)',
     source: 'linkedin.com / talent insights',
     question: 'Que représente ce pourcentage selon toi ?',
     options: [
@@ -20,7 +20,7 @@ const QUIZ_DATA = [
   {
     id: 2,
     stat: 44,
-    color: '#f59e0b',
+    color: 'var(--ui-pink)',
     source: 'worldeconomicforum.org',
     question: 'Et celui-ci, à quoi correspond-il ?',
     options: [
@@ -34,7 +34,7 @@ const QUIZ_DATA = [
   {
     id: 3,
     stat: 69,
-    color: '#3b82f6',
+    color: 'var(--ui-violet)',
     source: 'coursera.org / job skills reports',
     question: 'Dernier graphique : que peut représenter ce chiffre ?',
     options: [

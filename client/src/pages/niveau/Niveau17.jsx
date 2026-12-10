@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { withZeliaUtm } from '../../lib/outboundUrl.js'
 import html2canvas from 'html2canvas'
 import { FaXmark } from 'react-icons/fa6'
+import './Niveau17.css'
 
 let jsPdfFactoryPromise = null
 async function loadJsPdf() {
@@ -55,7 +56,7 @@ function normalizeList(items) {
   return items.map((item) => String(item || '').trim()).filter(Boolean)
 }
 
-const DEFAULT_ACCENT = '#f68fff'
+const DEFAULT_ACCENT = '#f7c6ee'
 
 function buildFallbackCv({ profile, targetJob, companies, roles, education, qualities, skills, languages }) {
   const firstName = profile?.first_name || profile?.prenom || ''
@@ -545,7 +546,6 @@ export default function Niveau17() {
   if (loading) {
     return (
       <div className="n17-page">
-        <style>{styles}</style>
         <div className="tool-panel n17-card n17-state">
           <div className="n17-spinner" />
           <p>Chargement…</p>
@@ -557,7 +557,6 @@ export default function Niveau17() {
   if (error) {
     return (
       <div className="n17-page">
-        <style>{styles}</style>
         <div className="tool-panel n17-card n17-state">
           <i className="ph ph-warning-circle" aria-hidden="true" />
           <p>{error}</p>
@@ -589,8 +588,6 @@ export default function Niveau17() {
 
   return (
     <div className="n17-page">
-      <style>{styles}</style>
-
       {saveError && <div className="tool-panel n17-card n17-error">{saveError}</div>}
 
       {!cvData && (
@@ -717,7 +714,7 @@ export default function Niveau17() {
                 <button type="button" onClick={() => fileInputRef.current?.click()} className="n17-add-btn">
                   Modifier la photo
                 </button>
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPhotoChange} />
+                <input ref={fileInputRef} type="file" accept="image/*" className="n17-file-input" onChange={onPhotoChange} />
               </div>
             </div>
 
@@ -1028,127 +1025,3 @@ export default function Niveau17() {
     </div>
   )
 }
-
-const styles = `
-.n17-page {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-bottom: 24px;
-  font-family: var(--ui-font-body);
-  color: #000;
-}
-.n17-card {
-  position: relative;
-  background: #fff;
-  border: 1px solid rgba(0,0,0,.06);
-  border-radius: 28px;
-  box-shadow: 0 26px 60px -30px rgba(0,0,0,.22), 0 2px 10px rgba(0,0,0,.04);
-  padding: clamp(20px, 4vw, 32px);
-}
-.n17-header h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.1; }
-.n17-header p { margin: 4px 0 0; color: #6b7280; font-size: 14px; }
-.n17-card h2 { margin: 0 0 14px; font-size: 17px; font-weight: 800; }
-
-.n17-state { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.n17-state i { font-size: 30px; color: #6b7280; }
-.n17-state p { margin: 0; color: #6b7280; font-size: 14px; }
-.n17-spinner { width: 26px; height: 26px; border: 3px solid rgba(0,0,0,.12); border-top-color: #000; border-radius: 999px; animation: n17Spin .8s linear infinite; }
-@keyframes n17Spin { to { transform: rotate(360deg); } }
-
-.n17-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: 14px; font-size: 13px; margin-top: 10px; }
-
-.n17-field-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 10px; }
-.n17-experience-row .n17-field-row { grid-template-columns: 1fr 1fr auto; }
-.n17-input {
-  width: 100%;
-  min-height: 46px;
-  padding: 0 16px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(0,0,0,.12);
-  background: #fff;
-  font-size: 14px;
-  color: #111827;
-  outline: none;
-  font-family: inherit;
-}
-.n17-input:focus { border-color: #000; }
-.n17-remove-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  border: 1px solid rgba(0,0,0,.12);
-  background: #fff;
-  color: #6b7280;
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.n17-remove-btn:hover { border-color: #000; color: #000; }
-.n17-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(0,0,0,.16);
-  background: #fff;
-  color: #111827;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  margin-top: 4px;
-}
-.n17-add-btn:hover:not(:disabled) { border-color: #000; }
-.n17-add-btn:disabled { opacity: .6; cursor: default; }
-
-.n17-suggestions { margin-bottom: 14px; }
-.n17-suggestions p { margin: 0 0 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: #9ca3af; }
-.n17-suggestion-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.n17-suggestion-chip {
-  border-radius: 999px;
-  border: 1px solid rgba(0,0,0,.14);
-  background: #f2fbe4;
-  padding: 7px 14px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #111827;
-  cursor: pointer;
-}
-.n17-suggestion-chip:hover { border-color: #000; }
-
-.n17-customize-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; margin-bottom: 18px; }
-.n17-label { display: block; font-size: 13px; color: #6b7280; margin-bottom: 6px; }
-.n17-color-input { display: block; width: 64px; height: 42px; border-radius: 12px; border: 1.5px solid rgba(0,0,0,.12); padding: 2px; cursor: pointer; }
-.n17-customize-photo { flex: 1; min-width: 180px; }
-
-.n17-generate-btn {
-  width: 100%;
-  min-height: 52px;
-  border-radius: 999px;
-  border: 0;
-  background: #111827;
-  color: #c1ff72;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.n17-generate-btn:hover:not(:disabled) { transform: translateY(-1px); }
-.n17-generate-btn:disabled { opacity: .6; cursor: default; }
-.n17-generate-btn-compact { width: auto; padding: 0 22px; }
-
-.n17-cv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
-.n17-hint { font-size: 13px; color: #6b7280; }
-.n17-hint-link { font-size: 13px; color: #111827; text-decoration: underline; text-underline-offset: 2px; }
-
-@media (max-width: 640px) {
-  .n17-card { padding: 18px; border-radius: 22px; }
-  .n17-experience-row .n17-field-row { grid-template-columns: 1fr auto; }
-  .n17-experience-row .n17-field-row .n17-input:first-child { grid-column: 1 / -1; }
-}
-`

@@ -6,7 +6,7 @@ const QUIZ_DATA = [
   {
     id: 1,
     stat: 30,
-    color: '#ef4444', // red
+    color: 'var(--ui-pink)',
     source: 'superfutur.fr/reorientation-etudiant',
     question: 'Que représente ce pourcentage selon toi ?',
     options: [
@@ -20,7 +20,7 @@ const QUIZ_DATA = [
   {
     id: 2,
     stat: 40,
-    color: '#f59e0b', // orange
+    color: 'var(--ui-violet)',
     source: 'onisep.fr',
     question: 'Et celui-ci, que représente-t-il ?',
     options: [
@@ -34,7 +34,7 @@ const QUIZ_DATA = [
   {
     id: 3,
     stat: 65,
-    color: '#22c55e', // green
+    color: 'var(--ui-lime)',
     source: 'cereq.fr',
     question: 'Dernier graphique ! Que représente ce pourcentage ?',
     options: [

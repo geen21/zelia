@@ -107,13 +107,13 @@ export default function OrientationCallback({ headingRef, onContinue }) {
       <PiCalendarCheck className="bilan-section-icon" aria-hidden="true" />
     </div>
     {booking ? <>
-      <p role="status">C’est noté ! Un conseiller Zélia t’appellera le {dayOf(booking)} à {timeOf(booking)} (heure de Paris).</p>
+      <p className="ui-feedback ui-feedback--success orientation-booking-success" role="status">C’est noté ! Un conseiller Zélia t’appellera le {dayOf(booking)} à {timeOf(booking)} (heure de Paris).</p>
       <button type="button" className="secondary-action" disabled={busy} onClick={addToCalendar}>Ajouter à mon agenda</button>
       <small>Ouvre le fichier téléchargé dans ton agenda pour ajouter le rendez-vous et son rappel.</small>
     </> : <>
       <p>Fais le point sur tes pistes avec un conseiller Zélia. Cet appel est facultatif et indépendant des échanges avec les écoles.</p>
-      {loading && <p role="status">Vérification des créneaux…</p>}
-      {!loading && !error && !days.length && <p role="status">Aucun créneau n’est ouvert pour le moment. Tu peux continuer sans réserver.</p>}
+      {loading && <p className="ui-feedback" role="status">Vérification des créneaux…</p>}
+      {!loading && !error && !days.length && <p className="ui-feedback ui-feedback--warning" role="status">Aucun créneau n’est ouvert pour le moment. Tu peux continuer sans réserver.</p>}
       {!loading && days.length > 0 && (
         <form onSubmit={reserve} className="orientation-callback-form">
           <label><span id="callback-day-label">Jour</span><select aria-labelledby="callback-day-label" required disabled={busy} value={day} onChange={(event) => { setDay(event.target.value); setSlotId(''); setPhoneError('') }}>
@@ -134,7 +134,7 @@ export default function OrientationCallback({ headingRef, onContinue }) {
                   onChange={(event) => { setPhone(event.target.value); setPhoneError('') }} />
               </label>
               <small id="callback-phone-hint">Ce numéro sert uniquement à ce rendez-vous. Il ne sera pas transmis aux écoles.</small>
-              {phoneError && <p className="orientation-selection-error" role="alert">{phoneError}</p>}
+              {phoneError && <p className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">{phoneError}</p>}
             </>)}
           <button type="submit" className="primary-action" disabled={busy || !slotId}>{busy ? 'Réservation…' : 'Confirmer le rendez-vous'}</button>
         </form>
@@ -144,7 +144,7 @@ export default function OrientationCallback({ headingRef, onContinue }) {
         {!loading && !error && !days.length && <a className="orientation-appointment-link" href="mailto:support@zelia.io">Écrire à Zélia</a>}
       </div>
     </>}
-    {error && <p className="orientation-selection-error" role="alert">{error}</p>}
+    {error && <p className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">{error}</p>}
     <button type="button" className="zelia-button zelia-button--lime orientation-advisor-continue" disabled={busy} onClick={onContinue}>
       {booking ? "Découvrir l'app" : 'Continuer sans rendez-vous'}
     </button>

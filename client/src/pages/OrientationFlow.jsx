@@ -4,10 +4,36 @@ import {
   PiArrowLeft,
   PiArrowClockwise,
   PiArrowRight,
+  PiBackpack,
+  PiBookOpenText,
+  PiBooks,
   PiBriefcase,
+  PiBuildings,
+  PiCalculator,
   PiCaretDoubleDown,
+  PiCertificate,
+  PiChartBar,
   PiCheckCircle,
-  PiGraduationCap
+  PiCoins,
+  PiCookingPot,
+  PiFlagCheckered,
+  PiFlask,
+  PiGlobeHemisphereWest,
+  PiGraduationCap,
+  PiHeart,
+  PiHouseLine,
+  PiLaptop,
+  PiLightbulb,
+  PiMountains,
+  PiNotebook,
+  PiPaintBrush,
+  PiPalette,
+  PiPath,
+  PiShieldCheck,
+  PiStorefront,
+  PiTrain,
+  PiTranslate,
+  PiWrench
 } from 'react-icons/pi'
 import { orientationAPI, usersAPI, ecolesAPI } from '../lib/api.js'
 import { AI_JOB_DECK_SIZE } from '../lib/orientationJobs.js'
@@ -18,7 +44,7 @@ import OrientationFormationResults, { FormationInterestHint } from '../component
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import OrientationCallback from '../components/OrientationCallback.jsx'
 import OrientationPartnerContact from '../components/OrientationPartnerContact.jsx'
-import { SCHOOL_SHARING_NOTICE, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
+import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
 import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
 import { buildNationalRelevanceProfile, getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
@@ -69,20 +95,20 @@ const FALLBACK_QUESTION_OPTIONS = [
 ]
 
 const FORMATION_PREFERENCE_OPTIONS = [
-  { label: 'BTS', value: 'bts', icon: 'ph-certificate', description: 'BTS, BTSA et BTS maritimes' },
-  { label: 'BUT', value: 'but', icon: 'ph-buildings', description: 'Formations en IUT, en 3 ans' },
-  { label: 'Licence', value: 'licence', icon: 'ph-books', description: 'Licences générales et professionnelles' },
-  { label: 'Bachelor', value: 'bachelor', icon: 'ph-graduation-cap', description: 'Bachelors d’écoles à bac +3' },
-  { label: 'Master', value: 'master', icon: 'ph-graduation-cap', description: 'Masters et diplômes de grade master' },
-  { label: 'École spécialisée', value: 'ecole_specialisee', icon: 'ph-buildings', description: 'Ingénieur, commerce, santé, social, arts…' },
-  { label: 'Alternance', value: 'alternance', icon: 'ph-briefcase', description: 'Apprentissage selon le diplôme choisi' },
-  { label: 'Prépa', value: 'prepa', icon: 'ph-path', description: 'CPGE scientifiques, économiques ou littéraires' }
+  { label: 'BTS', value: 'bts', icon: PiCertificate, description: 'BTS, BTSA et BTS maritimes' },
+  { label: 'BUT', value: 'but', icon: PiBuildings, description: 'Formations en IUT, en 3 ans' },
+  { label: 'Licence', value: 'licence', icon: PiBooks, description: 'Licences générales et professionnelles' },
+  { label: 'Bachelor', value: 'bachelor', icon: PiGraduationCap, description: 'Bachelors d’écoles à bac +3' },
+  { label: 'Master', value: 'master', icon: PiGraduationCap, description: 'Masters et diplômes de grade master' },
+  { label: 'École spécialisée', value: 'ecole_specialisee', icon: PiBuildings, description: 'Ingénieur, commerce, santé, social, arts…' },
+  { label: 'Alternance', value: 'alternance', icon: PiBriefcase, description: 'Apprentissage selon le diplôme choisi' },
+  { label: 'Prépa', value: 'prepa', icon: PiPath, description: 'CPGE scientifiques, économiques ou littéraires' }
 ]
 
 // Labels kept only for reading previously saved profiles, never as new choices.
 const LEGACY_FORMATION_PREFERENCE_OPTIONS = [
-  { label: 'Doctorat', value: 'doctorat', icon: 'ph-flask' },
-  { label: 'CAP ou bac pro', value: 'voie_pro', icon: 'ph-toolbox' }
+  { label: 'Doctorat', value: 'doctorat' },
+  { label: 'CAP ou bac pro', value: 'voie_pro' }
 ]
 
 function getVisibleFormationPreferences(values) {
@@ -92,24 +118,24 @@ function getVisibleFormationPreferences(values) {
 }
 
 const CAREER_DOMAIN_OPTIONS = [
-  { label: 'Soigner et aider', value: 'sante_soin', icon: 'ph-heart' },
-  { label: 'Construire et réparer', value: 'construction_technique', icon: 'ph-wrench' },
-  { label: 'Créer et communiquer', value: 'creation_communication', icon: 'ph-palette' },
-  { label: 'Protéger et accompagner', value: 'service_public', icon: 'ph-shield-check' },
-  { label: 'Bouger et être dehors', value: 'terrain_sport', icon: 'ph-mountains' },
-  { label: 'Comprendre et innover', value: 'science_numerique', icon: 'ph-lightbulb' },
-  { label: 'Cuisiner et accueillir', value: 'hotellerie_restauration', icon: 'ph-cooking-pot' },
-  { label: 'Vendre et entreprendre', value: 'commerce_entrepreneuriat', icon: 'ph-storefront' }
+  { label: 'Soigner et aider', value: 'sante_soin', icon: PiHeart },
+  { label: 'Construire et réparer', value: 'construction_technique', icon: PiWrench },
+  { label: 'Créer et communiquer', value: 'creation_communication', icon: PiPalette },
+  { label: 'Protéger et accompagner', value: 'service_public', icon: PiShieldCheck },
+  { label: 'Bouger et être dehors', value: 'terrain_sport', icon: PiMountains },
+  { label: 'Comprendre et innover', value: 'science_numerique', icon: PiLightbulb },
+  { label: 'Cuisiner et accueillir', value: 'hotellerie_restauration', icon: PiCookingPot },
+  { label: 'Vendre et entreprendre', value: 'commerce_entrepreneuriat', icon: PiStorefront }
 ]
 
 const STRONG_SUBJECT_OPTIONS = [
-  { label: 'Maths', value: 'maths' },
-  { label: 'Français', value: 'francais' },
-  { label: 'Anglais', value: 'anglais' },
-  { label: 'Sciences', value: 'sciences' },
-  { label: 'Éco', value: 'eco' },
-  { label: 'Arts', value: 'arts' },
-  { label: 'Numérique', value: 'numerique' }
+  { label: 'Maths', value: 'maths', icon: PiCalculator },
+  { label: 'Français', value: 'francais', icon: PiBookOpenText },
+  { label: 'Anglais', value: 'anglais', icon: PiTranslate },
+  { label: 'Sciences', value: 'sciences', icon: PiFlask },
+  { label: 'Éco', value: 'eco', icon: PiCoins },
+  { label: 'Arts', value: 'arts', icon: PiPaintBrush },
+  { label: 'Numérique', value: 'numerique', icon: PiLaptop }
 ]
 
 const FORMATION_PREFERENCE_SEARCH_QUERIES = {
@@ -151,11 +177,11 @@ const MICRO_STEPS = [
     id: 'school_level',
     title: "Tu es aujourd'hui en...",
     options: [
-      { label: '3e', value: '3e' },
-      { label: '2nde', value: '2nde' },
-      { label: '1ère', value: '1ere' },
-      { label: 'Terminale', value: 'terminale' },
-      { label: 'Post-bac', value: 'post_bac' }
+      { label: '3e', value: '3e', icon: PiNotebook },
+      { label: '2nde', value: '2nde', icon: PiBackpack },
+      { label: '1ère', value: '1ere', icon: PiBooks },
+      { label: 'Terminale', value: 'terminale', icon: PiFlagCheckered },
+      { label: 'Post-bac', value: 'post_bac', icon: PiGraduationCap }
     ]
   },
   {
@@ -168,18 +194,17 @@ const MICRO_STEPS = [
     id: 'grade_confidence',
     title: 'Ta moyenne dans ces matières fortes, c’est plutôt...',
     options: [
-      { label: 'Moins de 10', value: '<10' },
-      { label: '10-12', value: '10-12' },
-      { label: '12-14', value: '12-14' },
-      { label: '14-16', value: '14-16' },
-      { label: '16+', value: '16+' }
+      { label: 'Moins de 10', value: '<10', icon: PiChartBar },
+      { label: '10-12', value: '10-12', icon: PiChartBar },
+      { label: '12-14', value: '12-14', icon: PiChartBar },
+      { label: '14-16', value: '14-16', icon: PiChartBar },
+      { label: '16+', value: '16+', icon: PiChartBar }
     ]
   },
   {
     id: 'formation_preferences',
-    type: 'formation_preferences',
     title: 'Quelles formations veux-tu voir en priorité ?',
-    description: 'Choisis jusqu’à trois formats. Tes choix guideront directement la recherche.',
+    selectionNoun: 'formats',
     multi: true,
     maxSelections: 3,
     options: FORMATION_PREFERENCE_OPTIONS
@@ -188,16 +213,15 @@ const MICRO_STEPS = [
     id: 'study_location',
     title: 'Où aimerais-tu étudier ?',
     options: [
-      { label: 'Près de chez moi', value: 'near_home' },
-      { label: 'Changer de ville', value: 'move_city' },
-      { label: "N'importe où", value: 'both' }
+      { label: 'Près de chez moi', value: 'near_home', icon: PiHouseLine },
+      { label: 'Changer de ville', value: 'move_city', icon: PiTrain },
+      { label: "N'importe où", value: 'both', icon: PiGlobeHemisphereWest }
     ]
   },
   {
     id: 'career_domains',
-    type: 'career_domains',
     title: 'Quels univers t’attirent le plus ?',
-    description: 'Choisis jusqu’à trois univers, même si tu hésites encore.',
+    selectionNoun: 'univers',
     multi: true,
     maxSelections: 3,
     options: CAREER_DOMAIN_OPTIONS
@@ -1520,6 +1544,7 @@ export default function OrientationFlow() {
   const [partnerContactOpen, setPartnerContactOpen] = useState(false)
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
+  const [questionDirection, setQuestionDirection] = useState('forward')
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -1644,6 +1669,7 @@ export default function OrientationFlow() {
   useEffect(() => {
     if (!focusStepRef.current) return
     focusStepRef.current = false
+    if (phase === 'info') window.scrollTo({ top: 0, behavior: 'instant' })
     stageHeadingRef.current?.focus({ preventScroll: true })
   }, [phase, questionIndex, infoIndex, error])
 
@@ -1988,6 +2014,7 @@ export default function OrientationFlow() {
     persistAnswer(currentQuestion.id, picked.answer)
     dragStartRef.current = null
     setDragX(0)
+    setQuestionDirection('forward')
     focusStepRef.current = true
     if (questionIndex >= questions.length - 1) {
       trackOrientationEvent('orientation_step_completed', {
@@ -2075,6 +2102,7 @@ export default function OrientationFlow() {
       if (questionIndex > 0) {
         dragStartRef.current = null
         setDragX(0)
+        setQuestionDirection('backward')
         setQuestionIndex((index) => index - 1)
       }
       return
@@ -2082,6 +2110,7 @@ export default function OrientationFlow() {
     if (phase === 'info') {
       if (infoIndex > 0) setInfoIndex((index) => index - 1)
       else {
+        setQuestionDirection('backward')
         setQuestionIndex(Math.max(0, questions.length - 1))
         setPhase('questions')
       }
@@ -2089,6 +2118,7 @@ export default function OrientationFlow() {
     }
     if (phase === 'results') {
       sessionStorage.removeItem(RESULTS_SESSION_KEY)
+      setQuestionDirection('backward')
       setQuestionIndex(Math.max(0, questions.length - 1))
       setPhase('questions')
       window.scrollTo({ top: 0, behavior: 'auto' })
@@ -2524,7 +2554,7 @@ export default function OrientationFlow() {
     const dilemmaQuestion = isDilemmaQuestion(currentQuestion)
     const selectedIndex = getAnswerChoiceIndex(currentQuestion, answers[currentQuestion.id])
     return (
-      <div className="orientation-stage question-stage">
+      <div className="orientation-stage question-stage" data-direction={questionDirection}>
         <div
           className="orientation-card zelia-card swipe-card question-card"
           onPointerDown={onPointerDown}
@@ -2553,7 +2583,7 @@ export default function OrientationFlow() {
                 onClick={() => answerQuestion(choice.index)}
                 aria-pressed={choice.index === selectedIndex}
               >
-                <span>{choice.label}</span>
+                <span key={currentQuestion.id} className="scale-choice-label" style={{ '--choice-order': choice.index }}>{choice.label}</span>
                 <PiCheckCircle className="scale-choice-check" size={19} aria-hidden="true" />
               </button>
             ))}
@@ -2613,7 +2643,7 @@ export default function OrientationFlow() {
       )}
 
       {formationResultsReady && partnerFormationsError && (
-        <div className="formation-lead-empty" role="alert">
+        <div className="ui-feedback ui-feedback--error formation-lead-empty" role="alert">
           <p>{partnerFormationsError}</p>
           <button type="button" className="secondary-action" disabled={savingSelection || refreshingFormations} onClick={() => setPartnerRetryCount((count) => count + 1)}>
             Réessayer les formations partenaires
@@ -2621,7 +2651,7 @@ export default function OrientationFlow() {
         </div>
       )}
       {formationResultsReady && dbFormationsError && (
-        <div className="formation-lead-empty" role="alert">
+        <div className="ui-feedback ui-feedback--error formation-lead-empty" role="alert">
           <p>{dbFormationsError}</p>
           <button type="button" className="secondary-action" disabled={savingSelection || refreshingFormations} onClick={() => setNationalRetryCount((count) => count + 1)}>
             Réessayer les formations nationales
@@ -2633,7 +2663,7 @@ export default function OrientationFlow() {
       )}
 
       {recommendationsSaveError && (
-        <div className="formation-lead-empty" role="alert">
+        <div className="ui-feedback ui-feedback--error formation-lead-empty" role="alert">
           <p>{recommendationsSaveError}</p>
           <button type="button" className="secondary-action" onClick={() => setRecommendationsRetryCount((count) => count + 1)}>
             Réessayer l’enregistrement des recommandations
@@ -2643,7 +2673,7 @@ export default function OrientationFlow() {
 
       {formationResultsReady && formationCandidates.length > 0 && (
         <>
-      <FormationInterestHint sharingNotice={SCHOOL_SHARING_NOTICE} />
+          <FormationInterestHint />
           {retainedFormations.length > 0 && (
             <section className="formation-retained" aria-labelledby="bilan-kept-formations-title">
               <h3 className="bilan-subheading" id="bilan-kept-formations-title">Tes choix précédents</h3>
@@ -2684,7 +2714,7 @@ export default function OrientationFlow() {
 
       {formationResultsReady && (
         <div className="formation-lead-empty is-followup">
-          <p className="formation-lead-empty-text" role={formationRefreshStatus?.error ? 'alert' : 'status'}>
+          <p className={`formation-lead-empty-text${formationRefreshStatus?.error ? ' ui-feedback ui-feedback--error' : ''}`} role={formationRefreshStatus?.error ? 'alert' : 'status'}>
             {refreshingFormations
               ? 'Recherche de nouvelles pistes…'
               : formationRefreshStatus?.message || (formationCandidates.length
@@ -2800,14 +2830,13 @@ export default function OrientationFlow() {
         <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={reviewHidden}>
           <ResultsScrollHint active={!reviewHidden && !selectionConfirmed} />
           <div className="orientation-results-actions-inner">
-            {selectionSaveError && <p className="orientation-selection-error" role="alert">{selectionSaveError}</p>}
+            {selectionSaveError && <p className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">{selectionSaveError}</p>}
             <button
               type="button"
               className="zelia-button zelia-button--lime"
               disabled={formationsBusy || refreshingFormations || savingSelection}
               onClick={continueFromResults}
               ref={continueResultsRef}
-              aria-describedby={!selectionConfirmed && selectedFormations.length > 0 && selectedPartnerFormations.length === 0 ? 'orientation-sharing-details' : undefined}
             >
               {savingSelection ? 'Enregistrement…' : selectionSaveError ? 'Réessayer' : 'Continuer'} <PiArrowRight size={18} aria-hidden="true" />
             </button>
@@ -2820,74 +2849,46 @@ export default function OrientationFlow() {
   const renderMicroInfo = () => {
     const step = activeMicroSteps[infoIndex]
     if (!step) return null
-    const selected = microProfile[step.id]
+    const selected = step.id === 'formation_preferences'
+      ? getVisibleFormationPreferences(microProfile[step.id])
+      : microProfile[step.id]
     const isLocation = step.id === LOCATION_STEP_ID
-    const selectedFormationPreferences = getVisibleFormationPreferences(selected)
-    const selectedCareerDomains = Array.isArray(selected) ? selected : []
+    const selectedCount = Array.isArray(selected) ? selected.length : 0
     return (
       <div className="orientation-stage info-stage">
-        <div className={`orientation-card choice-card${step.type === 'formation_preferences' ? ' formation-preference-card' : step.type === 'career_domains' ? ' career-domain-card' : ''}`}>
+        <div className="orientation-card choice-card">
           <div key={step.id} className="micro-step-enter">
-            <span className="orientation-pill">{infoIndex + 1} / {activeMicroSteps.length}</span>
-            <h1 ref={stageHeadingRef} tabIndex={-1}>{step.title}</h1>
-            {step.description && <p>{step.description}</p>}
-            {step.type === 'formation_preferences' ? (
-              <>
-                <div className="formation-preference-grid" aria-label="Formats de formation">
-                  {step.options.map((option) => {
-                    const active = selectedFormationPreferences.includes(option.value)
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`formation-preference-option${active ? ' active' : ''}`}
-                        onClick={() => chooseMicroOption(step, option)}
-                        aria-pressed={active}
-                        aria-label={option.label}
-                        aria-describedby={`formation-preference-description-${option.value}`}
-                      >
-                        <i className={`ph ${option.icon}`} aria-hidden="true" />
-                        <span className="formation-preference-label">{option.label}</span>
-                        <small className="formation-preference-description" id={`formation-preference-description-${option.value}`}>{option.description}</small>
-                      </button>
-                    )
-                  })}
-                </div>
-                <p className="formation-preference-hint">{selectedFormationPreferences.length}/3 formats sélectionnés</p>
-              </>
-            ) : step.type === 'career_domains' ? (
-              <>
-                <div className="career-domain-grid" aria-label="Domaines professionnels">
-                  {step.options.map((option) => {
-                    const active = selectedCareerDomains.includes(option.value)
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`career-domain-option${active ? ' active' : ''}`}
-                        onClick={() => chooseMicroOption(step, option)}
-                        aria-pressed={active}
-                      >
-                        <i className={`ph ${option.icon}`} aria-hidden="true" />
-                        <span>{option.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <p className="career-domain-hint">{selectedCareerDomains.length}/3 univers sélectionnés</p>
-              </>
-            ) : (
-              <div className="choice-grid">
-                {step.options.map((option) => {
-                  const active = step.multi ? Array.isArray(selected) && selected.includes(option.value) : selected === option.value
-                  return (
-                    <button key={option.value} type="button" className={`choice-chip ${active ? 'active' : ''}`} aria-pressed={active} onClick={() => chooseMicroOption(step, option)}>
-                      {option.label}
-                    </button>
-                  )
-                })}
-              </div>
+            <h1 ref={stageHeadingRef} tabIndex={-1} id="orientation-preference-title">{step.title}</h1>
+            {step.maxSelections && (
+              <p className="choice-selection-hint">
+                Choisis jusqu’à {step.maxSelections} {step.selectionNoun}.
+                <strong>{selectedCount}/{step.maxSelections}</strong>
+              </p>
             )}
+            <div className={`choice-grid${step.maxSelections ? ' choice-grid--wide-options' : isLocation ? ' choice-grid--location' : ''}`} role="group" aria-labelledby="orientation-preference-title">
+              {step.options.map((option) => {
+                const active = step.multi ? Array.isArray(selected) && selected.includes(option.value) : selected === option.value
+                const Icon = active ? PiCheckCircle : option.icon
+                const descriptionId = option.description ? `orientation-preference-description-${option.value}` : undefined
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`choice-chip${option.description ? ' choice-chip--detailed' : ''}`}
+                    aria-pressed={active}
+                    aria-label={option.description ? option.label : undefined}
+                    aria-describedby={descriptionId}
+                    onClick={() => chooseMicroOption(step, option)}
+                  >
+                    <span className="choice-chip-label">
+                      <Icon aria-hidden="true" focusable="false" />
+                      <span>{option.label}</span>
+                    </span>
+                    {option.description && <small className="choice-chip-description" id={descriptionId}>{option.description}</small>}
+                  </button>
+                )
+              })}
+            </div>
             {isLocation && (
               <div className="orientation-department-field">
                 <label htmlFor="orientation-study-department">Département d’études (facultatif)</label>
@@ -2923,9 +2924,9 @@ export default function OrientationFlow() {
     if (error) {
       return (
         <div className="orientation-stage compact">
-          <div className="orientation-card message-card">
+          <div className="orientation-card orientation-error-card">
             {renderAvatarFace()}
-            <div role="alert">
+            <div className="orientation-error-message" role="alert">
               <h1 ref={stageHeadingRef} tabIndex={-1}>{error}</h1>
               {phase === 'analysis' && <p className="analysis-retry-note">{submittedAnalysis.current
                 ? 'Tes réponses sont déjà enregistrées. Tu peux relancer la préparation sans refaire le test.'
@@ -2977,7 +2978,7 @@ export default function OrientationFlow() {
             {Array.from({ length: QUESTION_SEGMENTS }, (_, index) => {
               const fill = Math.min(100, Math.max(0, progress * QUESTION_SEGMENTS - index * 100))
               return <span className="flow-progress-segment" key={index} aria-hidden="true">
-                <span className="flow-progress-fill" style={{ width: `${fill}%` }} />
+                <span className={`flow-progress-fill${fill === 100 ? ' is-complete' : ''}`} style={{ width: `${fill}%` }} />
               </span>
             })}
           </div>

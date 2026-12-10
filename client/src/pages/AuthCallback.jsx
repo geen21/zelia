@@ -4,6 +4,7 @@ import SEO from '../components/SEO'
 import { supabase } from '../lib/supabase'
 import { buildProfileFromSupabaseUser, persistAuthSessionAndOnboarding, resolveAuthAfter } from '../lib/authFlow'
 import { queueAuthAnalyticsEvent } from '../lib/analytics.js'
+import './Login.css'
 
 export default function AuthCallback() {
   const navigate = useNavigate()
@@ -61,31 +62,31 @@ export default function AuthCallback() {
   }, [location.hash, navigate, params])
 
   return (
-    <main className="auth-callback grid place-items-center px-4">
+    <main className="auth-page auth-callback">
       <SEO
         title="Authentification - Zélia"
         description="Connexion à votre compte Zélia."
         url=""
         noindex
       />
-      <div className="zelia-card w-full max-w-md text-center">
-        <img src="/static/images/logo-dark.png" alt="Zelia" className="h-8 mx-auto mb-5" />
+      <section className="auth-card auth-callback-card" aria-live="polite" aria-busy={!error}>
+        <img src="/static/images/logo-dark.png" alt="Zélia" className="auth-callback-logo" />
         {error ? (
           <>
-            <h1 className="text-2xl font-semibold mb-2">Connexion interrompue</h1>
-            <p className="text-sm text-text-secondary mb-5">{error}</p>
+            <h1>Connexion interrompue</h1>
+            <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>
             <button onClick={() => navigate('/login', { replace: true })} className="zelia-button">
               Retour à la connexion
             </button>
           </>
         ) : (
           <>
-            <div className="w-10 h-10 rounded-full border-2 border-black border-t-transparent animate-spin mx-auto mb-5" />
-            <h1 className="text-2xl font-semibold mb-2">{message}</h1>
-            <p className="text-sm text-text-secondary">On récupère ton compte et tes réponses.</p>
+            <span className="auth-spinner" aria-hidden="true" />
+            <h1>{message}</h1>
+            <p className="auth-callback-copy">On récupère ton compte et tes réponses.</p>
           </>
         )}
-      </div>
+      </section>
     </main>
   )
 }

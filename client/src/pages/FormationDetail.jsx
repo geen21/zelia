@@ -7,6 +7,7 @@ import { externalFormationHref } from '../lib/formationExplorer'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
 import FormationInfoForm from '../components/FormationInfoForm.jsx'
+import './FormationDetail.css'
 
 const DESCRIPTION_MARKERS = [
   'Objectif',
@@ -95,24 +96,24 @@ export default function FormationDetail() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-gray-500">Chargement...</p>
+      <div className="formation-detail-state" role="status">
+        <span className="formation-detail-spinner" />
+        <p>Chargement...</p>
       </div>
     )
   }
 
   if (error || !formation) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl mb-4">
+      <div className="formation-detail-state">
+        <div className="formation-detail-alert" role="alert">
           {error || 'Formation introuvable.'}
         </div>
         <button
           onClick={() => navigate('/app/ecoles-partenaires')}
-          className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-black"
+          className="zelia-button zelia-button--secondary"
         >
-          <FaArrowLeft className="w-3.5 h-3.5" /> Retour aux formations
+          <FaArrowLeft /> Retour aux formations
         </button>
       </div>
     )
@@ -126,71 +127,71 @@ export default function FormationDetail() {
   const schoolHref = externalFormationHref(formation.link)
 
   return (
-    <div className="formation-detail p-2 md:p-6">
-      {matchError && <div role="alert" className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl mb-4">
+    <div className="formation-detail ui-enter">
+      {matchError && <div role="alert" className="formation-detail-alert">
         <p>{matchError}</p>
-        <button className="underline" onClick={() => setRetry((value) => value + 1)}>Réessayer</button>
+        <button type="button" onClick={() => setRetry((value) => value + 1)}>Réessayer</button>
       </div>}
-      <div className="mb-6">
+      <header className="formation-detail-hero">
         <button
           onClick={() => navigate(-1)}
-          className="zelia-button zelia-button--secondary mb-4"
+          className="zelia-button zelia-button--secondary formation-detail-back"
         >
-          <FaArrowLeft className="w-3.5 h-3.5" />
+          <FaArrowLeft />
           Retour
         </button>
 
-        <div className="flex items-start gap-3">
-          <div className="w-14 h-14 shrink-0 bg-gray-100 rounded-xl flex items-center justify-center">
-            <PiGraduationCapBold className="w-8 h-8 text-gray-700" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-gray-500 text-sm mb-1">{formation.school_name}</p>
-            <h1 className="text-xl md:text-2xl font-semibold mb-2 leading-tight">{formation.formation_name}</h1>
-            <div className="flex flex-wrap gap-2">
+        <div className="formation-detail-title-row">
+          <span className="formation-detail-icon">
+            <PiGraduationCapBold />
+          </span>
+          <div className="formation-detail-title-copy">
+            <p className="formation-detail-school">{formation.school_name}</p>
+            <h1>{formation.formation_name}</h1>
+            <div className="formation-detail-badges">
               {formation.diploma_level && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                  <FaGraduationCap className="w-3 h-3" />
+                <span>
+                  <FaGraduationCap />
                   {formation.diploma_level}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                <FaLocationDot className="w-3 h-3" />
+              <span>
+                <FaLocationDot />
                 {formation.city}
               </span>
               {matchScore != null && (
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#c1ff72] text-black border border-black/10">
+                <span className="formation-detail-score">
                   {matchScore} % de correspondance
                 </span>
               )}
             </div>
-            {matchScore != null && <p className="text-sm text-gray-600 mb-4">Correspondance avec ton bilan et tes préférences, pas une probabilité d’admission.</p>}
-            {schoolHref && <a className="inline-flex underline mb-4" href={withZeliaUtm(schoolHref)} target="_blank" rel="noopener noreferrer" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: 'partner', action: 'school_website' })}>Explorer le site de l’établissement</a>}
+            {matchScore != null && <p className="formation-detail-match-note">Correspondance avec ton bilan et tes préférences, pas une probabilité d’admission.</p>}
+            {schoolHref && <a className="formation-detail-school-link" href={withZeliaUtm(schoolHref)} target="_blank" rel="noopener noreferrer" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: 'partner', action: 'school_website' })}>Explorer le site de l’établissement</a>}
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div className="lg:col-span-2 space-y-4">
+      <div className="formation-detail-grid">
+        <div className="formation-detail-copy">
           {descriptionSections.map((section) => (
-            <section key={section.title} className="zelia-card">
-              <h2 className="text-sm font-semibold text-gray-900 mb-2">{section.title}</h2>
-              <p className="text-sm leading-relaxed text-gray-600">{section.body}</p>
+            <section key={section.title} className="zelia-card formation-detail-section">
+              <h2>{section.title}</h2>
+              <p>{section.body}</p>
             </section>
           ))}
 
           {prereqLine && (
-            <section className="zelia-card">
-              <h2 className="text-sm font-semibold text-gray-900 mb-2">Pré-requis</h2>
-              <p className="text-sm leading-relaxed text-gray-600">
+            <section className="zelia-card formation-detail-section">
+              <h2>Pré-requis</h2>
+              <p>
                 {prereqLine.replace('Pré-requis:', '').trim()}
               </p>
             </section>
           )}
         </div>
 
-        <aside className="lg:sticky lg:top-6">
-          <FormationInfoForm key={id} id={id} source="partner" active={formation.is_active !== false} className="zelia-card" />
+        <aside className="formation-detail-aside">
+          <FormationInfoForm key={id} id={id} source="partner" active={formation.is_active !== false} className="zelia-card formation-detail-contact" />
         </aside>
       </div>
     </div>

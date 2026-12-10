@@ -17,7 +17,7 @@ import { createServer } from 'vite'
 import { blogPosts } from '../src/pages/blog/posts.js'
 import { blogImageUrl, blogPageTitle, buildBlogSchema, buildBlogIndexSchema } from '../src/pages/blog/blogSeo.js'
 import { prerenderMetiers } from './prerender-metiers.mjs'
-import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_SRC } from '../src/lib/brandAssets.js'
+import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_MOBILE_SRC, ZELIA_HERO_MASCOT_SRC } from '../src/lib/brandAssets.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -42,6 +42,7 @@ const staticPublicPages = [
     description: HOME_SEO_DESCRIPTION,
     url: `${ORIGIN}/`,
     preloadImage: ZELIA_HERO_MASCOT_SRC,
+    preloadImageMobile: ZELIA_HERO_MASCOT_MOBILE_SRC,
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -239,6 +240,7 @@ async function main() {
   try {
     const { renderBlogPage } = await vite.ssrLoadModule('/src/pages/blog/BlogPrerender.jsx')
     const { renderHomePage } = await vite.ssrLoadModule('/src/pages/HomePrerender.jsx')
+    const { renderNotFoundPage } = await vite.ssrLoadModule('/src/pages/NotFoundPrerender.jsx')
 
     // Blog index page
     {
@@ -293,9 +295,12 @@ async function main() {
         imageAlt: SITE_NAME,
         schema: pageMeta.schema
       })
-      const pageHtml = pageMeta.preloadImage
-        ? html.replace('</head>', `    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImage)}" fetchpriority="high" />\n  </head>`)
-        : html
+      const preload = pageMeta.preloadImage
+        ? pageMeta.preloadImageMobile
+          ? `    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImageMobile)}" media="(max-width: 600px)" fetchpriority="high" />\n    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImage)}" media="(min-width: 601px)" fetchpriority="high" />\n`
+          : `    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImage)}" fetchpriority="high" />\n`
+        : ''
+      const pageHtml = preload ? html.replace('</head>', `${preload}  </head>`) : html
       const output = pageMeta.url === `${ORIGIN}/`
         ? pageHtml.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="true">${renderHomePage()}</div>`)
         : pageHtml
@@ -316,7 +321,7 @@ async function main() {
       noindex: true
     }).replace(
       '<div id="root"></div>',
-      () => '<div id="root"><main style="max-width:36rem;margin:5rem auto;padding:0 1.5rem;text-align:center"><h1 style="font-size:1.875rem;font-weight:600;margin-bottom:0.75rem">Page introuvable</h1><p style="color:#4b5563;margin-bottom:1.5rem">L&#39;adresse demandée n&#39;existe pas ou a été déplacée.</p><a href="/" style="display:inline-block;padding:0.625rem 1.25rem;background:#111827;color:#fff;border-radius:0.5rem;text-decoration:none">Retour à l&#39;accueil</a></main></div>'
+      () => `<div id="root" data-prerendered="true">${renderNotFoundPage()}</div>`
     )
     writeFileSync(resolve(DIST, '404.html'), notFoundHtml, 'utf-8')
 

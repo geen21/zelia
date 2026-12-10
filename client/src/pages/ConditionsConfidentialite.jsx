@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
+import './Legal.css'
 
 export default function ConditionsConfidentialite() {
   return (
@@ -10,17 +11,18 @@ export default function ConditionsConfidentialite() {
         description="Conditions générales d'utilisation, conditions générales de vente et politique de confidentialité RGPD de la plateforme Zélia."
         url="https://zelia.io/legal/conditions"
       />
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-        <header className="mb-12">
-          <p className="uppercase tracking-wide text-sm text-gray-500">Documents contractuels</p>
-          <h1 className="text-3xl sm:text-4xl font-semibold mt-2">CGU, CGV &amp; Politique de confidentialité</h1>
-          <p className="mt-3 text-sm text-gray-500">Dernière mise à jour : 13 octobre 2025</p>
-          <p className="mt-6 text-base text-gray-700 leading-relaxed">
+      <div className="legal-page__container">
+        <div className="legal-page__reading">
+        <header className="legal-page__hero">
+          <p className="legal-page__eyebrow">Documents contractuels</p>
+          <h1>CGU, CGV &amp; Politique de confidentialité</h1>
+          <p className="legal-page__updated">Dernière mise à jour : 13 octobre 2025</p>
+          <p className="legal-page__intro">
             Nous avons regroupé l'ensemble des informations légales et contractuelles relatives à l'utilisation de la plateforme Zélia. Vous trouverez ci-dessous les conditions générales d'utilisation (CGU), les conditions générales de vente (CGV) applicables aux offres payantes, ainsi que notre politique de confidentialité conforme au RGPD.
           </p>
         </header>
 
-        <article className="space-y-16">
+        <article className="legal-page__documents">
           <DocumentSection title="Conditions Générales d'Utilisation (CGU)">
             <SectionBlock title="1. Objet" content={[
               "Les présentes CGU définissent les modalités d'accès et d'utilisation de la plateforme Zélia, accessible à l'adresse zelia.io.",
@@ -59,7 +61,7 @@ export default function ConditionsConfidentialite() {
           </DocumentSection>
 
           <DocumentSection title="Conditions Générales de Vente (CGV) - Établissements Partenaires">
-            <p className="text-gray-700 leading-relaxed font-semibold italic">
+            <p className="legal-callout">
               IMPORTANT : Les présentes Conditions Générales de Vente (CGV) régissent exclusivement les relations d'affaires entre la société exploitant la plateforme zélia (ci-après « zélia ») et les établissements d'enseignement supérieur post-bac (ci-après « l'Établissement » ou « le Client ») ayant souscrit aux services de mise en relation et de fourniture de leads qualifiés décrits ci-dessous.
               Conformément aux modalités opérationnelles de la plateforme zélia, l'accès au service pour les utilisateurs finaux (les élèves) est entièrement gratuit, les présents services étant exclusivement facturés aux Établissements partenaires de manière directe et hors plateforme.
             </p>
@@ -155,11 +157,12 @@ export default function ConditionsConfidentialite() {
           </DocumentSection>
         </article>
 
-        <footer className="mt-16 flex flex-wrap items-center gap-4 text-sm text-indigo-600">
-          <Link to="/" className="hover:underline">Retour à l'accueil</Link>
-          <span className="text-gray-300">•</span>
-          <Link to="/legal/mentions-legales" className="hover:underline">Mentions légales</Link>
+        <footer className="legal-page__nav">
+          <Link to="/">Retour à l'accueil</Link>
+          <span className="legal-page__nav-separator" aria-hidden="true">•</span>
+          <Link to="/legal/mentions-legales">Mentions légales</Link>
         </footer>
+        </div>
       </div>
     </main>
   )
@@ -167,18 +170,18 @@ export default function ConditionsConfidentialite() {
 
 function DocumentSection({ title, children }) {
   return (
-    <section>
-      <h2 className="text-2xl sm:text-3xl font-semibold text-gray-900">{title}</h2>
-      <div className="mt-6 space-y-10">{children}</div>
+    <section className="legal-document">
+      <h2>{title}</h2>
+      <div className="legal-document__blocks">{children}</div>
     </section>
   )
 }
 
 function SectionBlock({ title, content }) {
   return (
-    <div>
-      <h3 className="text-lg sm:text-xl font-semibold text-gray-800">{title}</h3>
-      <ul className="mt-3 space-y-2 text-base leading-relaxed text-gray-700 list-disc list-inside">
+    <div className="legal-block">
+      <h3>{title}</h3>
+      <ul>
         {content.map((item, index) => (
           <li key={index}>{item}</li>
         ))}

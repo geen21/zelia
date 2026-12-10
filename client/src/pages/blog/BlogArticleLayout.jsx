@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import BlogHeaderNav from './BlogHeaderNav'
 import SEO from '../../components/SEO'
+import { Container } from '../../ui/Primitives.jsx'
 import BlogCover from './BlogCover'
 import { blogImageUrl, blogPageTitle, buildBlogSchema } from './blogSeo.js'
 import './blog-editorial.css'
@@ -33,10 +33,8 @@ export default function BlogArticleLayout({ post, children, aside }) {
         modifiedTime={post.updatedIso || post.dateIso}
         schema={schema}
       />
-      <a href="#contenu-article" className="blog-skip-link">Aller au contenu de l’article</a>
-      <BlogHeaderNav />
       <header className="blog-article__hero">
-        <div className="container">
+        <Container className="container ui-enter">
           <nav className="blog-article__breadcrumb" aria-label="Fil d'Ariane">
             <Link to="/blog" className="blog-article__breadcrumb-link">
               <i className="ph ph-book-open" aria-hidden="true"></i>
@@ -72,13 +70,13 @@ export default function BlogArticleLayout({ post, children, aside }) {
             {post.cover && <BlogCover post={post} featured />}
           </div>
           <div className="blog-article__hero-divider" aria-hidden="true"></div>
-        </div>
+        </Container>
       </header>
 
       <div className="blog-article__body">
-        <div className="container">
+        <Container className="container">
           <div className="blog-article__grid">
-            <main className="blog-article__main" id="contenu-article">
+            <main className="blog-article__main" id="contenu-article" tabIndex={-1}>
               {children}
             </main>
             <aside className="blog-article__aside" aria-label="Récapitulatif de l'article">
@@ -91,7 +89,7 @@ export default function BlogArticleLayout({ post, children, aside }) {
                     <li><a href="#sources">Sources</a></li>
                   </ol>
                 </nav>
-              ) : <div className="blog-article__card">
+              ) : <div className="blog-article__card ui-hover-lift">
                 <h3>
                   <i className="ph ph-sparkle" aria-hidden="true"></i>
                   <span>En deux mots</span>
@@ -99,7 +97,7 @@ export default function BlogArticleLayout({ post, children, aside }) {
                 <p>{post.description}</p>
               </div>}
               {aside}
-              <div className="blog-article__card blog-article__card--cta">
+              <div className="blog-article__card blog-article__card--cta ui-hover-lift">
                 <h4>
                   <i className="ph ph-rocket-launch" aria-hidden="true"></i>
                   <span>À faire ensuite</span>
@@ -112,7 +110,7 @@ export default function BlogArticleLayout({ post, children, aside }) {
           <footer className="blog-article__footer">
             <Link to="/blog" className="blog-article__back">Retour au blog</Link>
           </footer>
-        </div>
+        </Container>
       </div>
     </article>
   )

@@ -75,7 +75,7 @@ try {
         await expect(page.locator('.editorial-summary')).toContainText(post.summary)
         await expect(page.locator('table caption')).toHaveCount(1)
         await expect(page.locator('.editorial-chart')).toHaveCount(1)
-        await expect(page.locator('.editorial-chart')).toHaveCSS('background-color', 'rgb(248, 250, 252)')
+        await expect(page.locator('.editorial-chart')).toHaveCSS('background-color', 'rgb(241, 237, 230)')
         await expect(page.locator('.editorial-sources li')).toHaveCount(post.sources.length)
         await expect(page.locator('.editorial-video')).toHaveCount(post.videoUrl ? 1 : 0)
         await assertLayout(page)

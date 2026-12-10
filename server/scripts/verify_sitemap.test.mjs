@@ -388,6 +388,9 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   assert.ok(html.includes(`<link rel="canonical" href="https://zelia.io/formations/${canonicalSlug}"`))
   assert.ok(html.includes('<h1>BTS Maintenance</h1>'))
   assert.ok(html.includes('Présentation de la formation'))
+  assert.ok(html.includes('class="zelia-ui zelia-ui--public" data-ui-surface="public"'))
+  assert.equal((html.match(/class="public-header"/g) || []).length, 1)
+  assert.equal((html.match(/class="public-footer"/g) || []).length, 1)
   assert.ok(html.includes('href="http://ifsi.ch-roubaix.fr/?utm_source=zelia&amp;utm_medium=referral"'))
   assert.ok(!html.includes('noindex'))
   assert.ok(html.includes('id="zelia-formation-data"'))
@@ -407,7 +410,9 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   // 4. Non-existent formation returns real HTTP 404
   const missingRes = await fetch(`${base}/formations/inconnue-999999`)
   assert.equal(missingRes.status, 404)
-  assert.ok((await missingRes.text()).includes('noindex'))
+  const missingHtml = await missingRes.text()
+  assert.ok(missingHtml.includes('noindex'))
+  assert.ok(missingHtml.includes('data-ui-surface="public"'))
 
   // 5. Transient DB outage returns HTTP 503 + Retry-After (NEVER 200+noindex and NEVER 404)
   simulateOutage = true

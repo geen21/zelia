@@ -168,18 +168,16 @@ export default function Niveau29() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-        <p className="mt-2 text-text-secondary">Chargement…</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement…</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">{error}</div>
-      </div>
+      <div className="tool-error" role="alert">{error}</div>
     )
   }
 
@@ -187,53 +185,47 @@ export default function Niveau29() {
     <div className="tool-stack">
       <div className="tool-stack">
         <div className="tool-panel tool-panel-flush tool-interview">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center gap-4">
+          <div className="tool-interview-head">
             <img
               src="https://api.dicebear.com/9.x/avataaars/svg?seed=CoachAdmission&backgroundColor=b6e3f4&clothing=blazerAndShirt&eyes=surprised&eyebrows=angry&mouth=serious&skinColor=f2d3b1"
               alt="Coach"
-              className="w-12 h-12 rounded-full border border-gray-300 bg-white"
             />
             <div>
-              <h2 className="text-lg font-bold text-gray-800">Coach Admission</h2>
-              <p className="text-xs text-red-600 font-semibold uppercase tracking-wider">Mode Études</p>
+              <h2>Coach Admission</h2>
+              <p>Mode Études</p>
             </div>
           </div>
 
-          <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
+          <div ref={listRef} className="tool-interview-messages">
             {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] px-4 py-3 rounded-2xl border ${
-                  m.role === 'user'
-                    ? 'bg-black text-white border-black rounded-tr-none'
-                    : 'bg-gray-100 text-gray-900 border-gray-200 rounded-tl-none shadow-sm'
-                }`}>
-                  <div className="whitespace-pre-wrap break-words">{m.content}</div>
+              <div key={i} className={`tool-chat-row${m.role === 'user' ? ' is-user' : ''}`}>
+                <div className="tool-chat-bubble">
+                  {m.content}
                 </div>
               </div>
             ))}
             {aiLoading && (
-              <div className="flex justify-start">
-                <div className="bg-gray-100 px-4 py-3 rounded-2xl rounded-tl-none border border-gray-200">
-                  <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              <div className="tool-chat-row">
+                <div className="tool-chat-bubble">
+                  <div className="tool-typing" aria-label="Le coach réfléchit">
+                    <span />
+                    <span />
+                    <span />
                   </div>
                 </div>
               </div>
             )}
             {!aiLoading && userInteractions === 0 && (
-              <div className="h-full flex flex-col items-center justify-center text-text-secondary opacity-50">
-                <div className="text-4xl mb-2"><FaUserTie className="w-8 h-8" /></div>
+              <div className="tool-interview-empty">
+                <FaUserTie />
                 <p>En attente du candidat...</p>
               </div>
             )}
           </div>
 
-          <div className="p-4 border-t border-gray-200 bg-gray-50">
-            <div className="flex gap-2">
+          <div className="tool-interview-footer">
+            <div className="tool-interview-input">
               <input
-                className="flex-1 border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-black focus:ring-1 focus:ring-black transition-all"
                 placeholder={interactionLimitReached ? 'Limite atteinte (5 interactions)' : 'Votre réponse...'}
                 aria-label="Ta réponse au coach"
                 value={input}
@@ -250,7 +242,7 @@ export default function Niveau29() {
                 Envoyer
               </button>
             </div>
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="tool-interview-note">
               Interactions : {userInteractions}/{MAX_INTERACTIONS}
               {interactionLimitReached && ' — bien joué, ta simulation a été enregistrée automatiquement.'}
             </p>

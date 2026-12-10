@@ -6,6 +6,7 @@ import OrientationPersonalityAnalysis from '../components/OrientationPersonality
 import { readPersonalitySections } from '../lib/orientationPersonality.js'
 import { getPersonaBySlug } from '../lib/personas.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
+import './Results.css'
 
 export default function Results() {
 	const navigate = useNavigate()
@@ -520,8 +521,7 @@ export default function Results() {
 
 	if (loading) {
 		return (
-			<div className="results-page">
-				<style>{resultsStyles}</style>
+			<div className="results-page ui-enter">
 				<ResultsHeader />
 				<div className="results-card results-state">
 					<div className="results-spinner" />
@@ -533,8 +533,7 @@ export default function Results() {
 
 	if (error) {
 		return (
-			<div className="results-page">
-				<style>{resultsStyles}</style>
+			<div className="results-page ui-enter">
 				<ResultsHeader />
 				<div className="results-card results-state">
 					<i className="ph ph-warning-circle" aria-hidden="true" />
@@ -547,8 +546,7 @@ export default function Results() {
 
 	if (!analysisData && orientationSelections.length === 0) {
 		return (
-			<div className="results-page">
-				<style>{resultsStyles}</style>
+			<div className="results-page ui-enter">
 				<ResultsHeader />
 				<div className="results-card results-state">
 					<i className="ph ph-info" aria-hidden="true" />
@@ -591,8 +589,7 @@ export default function Results() {
 	)
 
 	return (
-		<div className="results-page">
-			<style>{resultsStyles}</style>
+		<div className="results-page ui-enter">
 			<ResultsHeader />
 
 			<PersonaRevealCard persona={resultPersona || personaInfo?.persona}
@@ -647,113 +644,3 @@ export default function Results() {
 		</div>
 	)
 }
-
-const resultsStyles = `
-.results-page {
-	--results-lime: var(--ui-lime);
-	--results-pink: var(--ui-pink);
-	--results-ink: var(--ui-ink);
-	width: 100%;
-	max-width: 900px;
-	margin: 0 auto;
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-	padding-bottom: 24px;
-	font-family: var(--ui-font-body);
-	color: #000;
-}
-.results-card {
-	position: relative;
-	background: #fff;
-	border: 1px solid rgba(0,0,0,.06);
-	border-radius: 28px;
-	box-shadow: 0 26px 60px -30px rgba(0,0,0,.22), 0 2px 10px rgba(0,0,0,.04);
-	padding: clamp(20px, 4vw, 32px);
-}
-.results-card::before {
-	content: '';
-	position: absolute;
-	top: 0;
-	left: 30px;
-	right: 30px;
-	height: 6px;
-	border-radius: 0 0 8px 8px;
-	background: var(--results-lime);
-}
-.results-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.results-header h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.1; }
-.results-header p { margin: 4px 0 0; color: #6b7280; font-size: 14px; }
-.results-pill-nav { display: flex; gap: 8px; }
-.results-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	min-height: 42px;
-	padding: 0 14px;
-	border-radius: 999px;
-	background: #000;
-	color: #fff;
-	font-size: 13px;
-	font-weight: 700;
-	text-decoration: none;
-	transition: transform .15s ease;
-}
-.results-pill:hover { transform: translateY(-2px); }
-.results-pill i { font-size: 17px; color: var(--results-lime); }
-
-.results-state { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.results-state i { font-size: 32px; color: #6b7280; }
-.results-state h3 { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
-.results-state p { margin: 0; color: #6b7280; font-size: 14px; max-width: 420px; }
-.results-spinner { width: 26px; height: 26px; border: 3px solid rgba(0,0,0,.12); border-top-color: #000; border-radius: 999px; animation: resultsSpin 0.8s linear infinite; }
-@keyframes resultsSpin { to { transform: rotate(360deg); } }
-.results-cta {
-	margin-top: 6px;
-	min-height: 46px;
-	padding: 0 22px;
-	border-radius: 999px;
-	border: 0;
-	background: #000;
-	color: #fff;
-	font-weight: 700;
-	font-size: 14px;
-	cursor: pointer;
-}
-
-.results-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.results-section-head p { margin: 4px 0 0; color: #6b7280; font-size: 14px; }
-.results-count-chips { display: flex; gap: 8px; font-size: 12px; color: #4b5563; }
-.results-chip { padding: 5px 12px; border-radius: 999px; font-weight: 700; }
-.results-chip-teal { background: #ecfdf5; border: 1px solid #99f6e4; }
-.results-chip-orange { background: #fff7ed; border: 1px solid #fed7aa; }
-
-.results-selection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.results-selection-card { border-radius: 20px; padding: 18px; border: 1px solid transparent; }
-.results-selection-card.is-formation { background: #f0fdfa; border-color: #99f6e4; }
-.results-selection-card.is-metier { background: #fff7ed; border-color: #fed7aa; }
-.results-selection-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-.results-selection-type { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.7); text-transform: uppercase; letter-spacing: .03em; }
-.results-selection-link { font-size: 12px; font-weight: 700; color: #111827; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
-.results-selection-card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 750; }
-.results-selection-subtitle { margin: 0; font-size: 13px; color: #4b5563; }
-.results-selection-description { margin: 10px 0 0; font-size: 13px; color: #374151; line-height: 1.55; }
-.results-selection-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.results-selection-tag { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.9); font-size: 11px; color: #374151; }
-
-
-.results-basic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
-.results-basic-card { border-radius: 16px; padding: 14px 16px; }
-.results-basic-card.is-orange { background: #fff7ed; border: 1px solid #fed7aa; }
-.results-basic-card.is-teal { background: #f0fdfa; border: 1px solid #99f6e4; }
-.results-basic-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 750; }
-.results-basic-card p, .results-basic-card ul { margin: 0; font-size: 13px; color: #4b5563; }
-.results-basic-card ul { padding-left: 18px; }
-
-@media (max-width: 640px) {
-	.results-page { gap: 14px; }
-	.results-card { padding: 18px; border-radius: 22px; }
-	.results-pill { min-height: 38px; font-size: 12px; padding: 0 11px; }
-	.results-pill span { display: none; }
-}
-`

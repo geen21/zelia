@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import apiClient from '../lib/api'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
+import './Emplois.css'
 
 export default function Emplois(){
 	const [q, setQ] = useState('')
@@ -19,14 +21,19 @@ export default function Emplois(){
 	// page size derived from toggle; no separate state needed
 	const [jobRecs, setJobRecs] = useState(null) // [{title, skills:[]}, ...]
 	const [recoLoading, setRecoLoading] = useState(false)
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            load(1)
-        }, 600)
-        return () => clearTimeout(timer)
-    }, [q, typecontrat, alternance])
+	const mapDialogRef = useRef(null)
+	const mapTriggerRef = useRef(null)
 
+	useEffect(() => {
+		const dialog = mapDialogRef.current
+		if (!mapPoint || !dialog) return
+		mapTriggerRef.current = document.activeElement
+		if (!dialog.open) dialog.showModal()
+		return () => {
+			if (dialog.open) dialog.close()
+			mapTriggerRef.current?.focus?.()
+		}
+	}, [mapPoint])
 	// Helpers
 	const sanitizeValue = (v) => {
 		if (v === null || v === undefined) return undefined
@@ -152,20 +159,18 @@ export default function Emplois(){
 
     const clientSideFilteredItems = items;
 
-// Load data based on toggle state; ensures recommendations are fetched first when needed
-useEffect(() => {
+	// Debounce every search trigger and fetch recommendations before filtering by them.
+	useEffect(() => {
 		let cancelled = false
-		const run = async () => {
-			if (recommendedOnly) {
-				await ensureJobRecommendations()
-			}
-			if (!cancelled) {
-				await load(1)
-			}
+		const timer = setTimeout(async () => {
+			if (recommendedOnly) await ensureJobRecommendations()
+			if (!cancelled) await load(1)
+		}, 600)
+		return () => {
+			cancelled = true
+			clearTimeout(timer)
 		}
-		run()
-		return () => { cancelled = true }
-}, [recommendedOnly])
+	}, [q, typecontrat, alternance, recommendedOnly])
 
 	const allChecked = items.length>0 && selected.length === items.length
 	const toggleAll = () => {
@@ -190,76 +195,72 @@ useEffect(() => {
 	}
 
 	return (
-		<div className="zelia-jobs space-y-6">
-			<style>{`
-			@keyframes wandTwinkle { 0%, 100% { transform: rotate(0deg) scale(1); opacity: 1 } 50% { transform: rotate(-8deg) scale(1.05); opacity: .9 } }
-			.wand-twinkle { animation: wandTwinkle 2.2s ease-in-out infinite; transform-origin: 50% 60%; }
-
-			`}</style>
+		<div className="zelia-jobs ui-enter">
 			<header className="zelia-page-intro">
-				<h1 className="text-xl md:text-2xl font-semibold mb-1">Métiers</h1>
-				<p className="text-text-secondary">Offres et fiches métiers</p>
+				<h1>Métiers</h1>
+				<p>Offres et fiches métiers</p>
 			</header>
 
 			{/* Filters */}
-			<div className="zelia-card">
-				{/* 4 equal columns on md+; consistent heights (h-11) for inputs/selects/buttons */}
-				<div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-					<div>
-						<label htmlFor="job-search" className="block text-xs text-text-secondary mb-1">Recherche</label>
+			<section className="zelia-card jobs-filter-card" aria-label="Filtres des offres">
+				<div className="jobs-filters">
+					<div className="jobs-field">
+						<label htmlFor="job-search">Recherche</label>
 						<div className="zelia-search-field">
-							<i className="ph ph-magnifying-glass text-text-secondary"></i>
-							<input id="job-search" className="w-full" value={q} onChange={e=>setQ(e.target.value)} placeholder="Intitulé, secteur, code ROME..." />
+							<i className="ph ph-magnifying-glass" aria-hidden="true"></i>
+							<input id="job-search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Intitulé, secteur, code ROME..." />
 						</div>
 					</div>
-					<div>
-						<label htmlFor="job-contract" className="block text-xs text-text-secondary mb-1">Type de contrat</label>
-						<input id="job-contract" className="w-full" value={typecontrat} onChange={e=>setTypecontrat(e.target.value)} placeholder="ex: CDI" />
+					<div className="jobs-field">
+						<label htmlFor="job-contract">Type de contrat</label>
+						<input id="job-contract" value={typecontrat} onChange={e=>setTypecontrat(e.target.value)} placeholder="ex: CDI" />
 					</div>
-					<div>
-						<label htmlFor="job-alternance" className="block text-xs text-text-secondary mb-1">Alternance</label>
-						<select id="job-alternance" className="w-full" value={alternance} onChange={e=>setAlternance(e.target.value)}>
+					<div className="jobs-field">
+						<label htmlFor="job-alternance">Alternance</label>
+						<select id="job-alternance" value={alternance} onChange={e=>setAlternance(e.target.value)}>
 							<option value="">Tous</option>
 							<option value="true">Oui</option>
 							<option value="false">Non</option>
 						</select>
 					</div>
-					<div className="flex justify-end gap-2">
+					<div className="jobs-filter-actions">
 						<button
-							className={`inline-flex items-center justify-center h-11 px-3 rounded-lg text-sm border ${recommendedOnly ? 'bg-orange-600 text-white border-orange-700' : 'border-line text-text-primary hover:bg-gray-50'}`}
+							className={`jobs-recommended${recommendedOnly ? ' is-active' : ''}`}
 							onClick={onToggleRecommended}
 							disabled={loading || recoLoading}
 							title="Filtrer par recommandations"
+							aria-pressed={recommendedOnly}
 						>
-							{recoLoading ? <i className="ph ph-circle-notch animate-spin"></i> : <i className="ph ph-magic-wand wand-twinkle"></i>}
+							{recoLoading ? <i className="ph ph-circle-notch is-spinning" aria-hidden="true"></i> : <i className="ph ph-magic-wand jobs-wand" aria-hidden="true"></i>}
+							<span>Pour moi</span>
 						</button>
 						<button className="zelia-button" disabled={loading} onClick={()=>load(1)}>
-							{loading ? (<span className="inline-flex items-center gap-2"><i className="ph ph-circle-notch animate-spin"></i>Chargement...</span>) : 'Rechercher'}
+							{loading ? (<span className="jobs-button-loading"><i className="ph ph-circle-notch is-spinning" aria-hidden="true"></i>Chargement...</span>) : 'Rechercher'}
 						</button>
 					</div>
 				</div>
-			</div>
+			</section>
 
 			{/* Table */}
-			<div className="zelia-card zelia-card--flush overflow-hidden">
-				<div className="overflow-x-auto">
-					<table className="min-w-full text-sm">
-						<thead className="bg-gray-50 border-b border-line text-text-secondary">
+			<div className="zelia-card zelia-card--flush jobs-results-card">
+				<div className="jobs-table-wrap">
+					<table className="jobs-table">
+						<thead>
 							<tr>
-								<th className="w-10 px-4 py-3"><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
-								<th className="text-left font-medium px-4 py-3">Logo</th>
-								<th className="text-left font-medium px-4 py-3">Intitulé</th>
-								<th className="text-left font-medium px-4 py-3">Contrat</th>
-								<th className="text-left font-medium px-4 py-3">Lieu</th>
-								<th className="text-left font-medium px-4 py-3">Entreprise</th>
-								<th className="text-right font-medium px-4 py-3">Actions</th>
+								<th className="jobs-check-cell"><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Sélectionner toutes les offres" /></th>
+								<th>Logo</th>
+								<th>Intitulé</th>
+								<th>Contrat</th>
+								<th>Lieu</th>
+								<th>Entreprise</th>
+								<th className="jobs-actions-cell">Actions</th>
 							</tr>
 						</thead>
 							<tbody>
 								{loading && (
 									<tr>
-										<td colSpan={7} className="px-4 py-6 text-center text-text-secondary">
-											<span className="inline-flex items-center gap-2 text-sm"><i className="ph ph-circle-notch animate-spin"></i>Chargement des résultats…</span>
+										<td colSpan={7} className="jobs-table-state">
+											<span className="jobs-button-loading"><i className="ph ph-circle-notch is-spinning" aria-hidden="true"></i>Chargement des résultats…</span>
 										</td>
 									</tr>
 								)}
@@ -279,47 +280,47 @@ useEffect(() => {
 
 									const rowKey = getRowKey(it, idx)
 									return (
-									<tr key={rowKey} className="border-b border-line hover:bg-gray-50">
-										<td className="px-4 py-3 align-middle"><input type="checkbox" checked={selected.includes(rowKey)} onChange={()=>toggleOne(rowKey)} /></td>
-										<td className="px-4 py-3">
-											<img src={logo || "/static/images/logo-dark.png"} alt="logo" className="w-10 h-10 object-contain rounded bg-white" onError={(e)=>{ e.currentTarget.onerror=null; e.currentTarget.src='/static/images/logo-dark.png' }} />
+									<tr key={rowKey}>
+										<td className="jobs-check-cell"><input type="checkbox" checked={selected.includes(rowKey)} onChange={()=>toggleOne(rowKey)} aria-label={`Sélectionner ${sanitizeValue(it.intitule) || 'cette offre'}`} /></td>
+										<td>
+											<img src={logo || "/static/images/logo-dark.png"} alt="" className="jobs-company-logo" onError={(e)=>{ e.currentTarget.onerror=null; e.currentTarget.src='/static/images/logo-dark.png' }} />
 										</td>
-										<td className="px-4 py-3 text-text-primary">{sanitizeValue(it.intitule) || 'Intitulé non renseigné'}</td>
-										<td className="px-4 py-3">{typecontratVal ? <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-gray-100 text-gray-700"><i className="ph ph-file-text"></i>{typecontratVal}</span> : '-'}</td>
-										<td className="px-4 py-3">{(sanitizeValue(lieu)) || 'Lieu non renseigné'}</td>
-										<td className="px-4 py-3">
-											<span className="inline-flex items-center gap-2">
-												<i className="ph ph-buildings text-text-secondary"></i>
+										<td className="jobs-title-cell">{sanitizeValue(it.intitule) || 'Intitulé non renseigné'}</td>
+										<td>{typecontratVal ? <span className="jobs-contract"><i className="ph ph-file-text" aria-hidden="true"></i>{typecontratVal}</span> : '-'}</td>
+										<td>{(sanitizeValue(lieu)) || 'Lieu non renseigné'}</td>
+										<td>
+											<span className="jobs-company">
+												<i className="ph ph-buildings" aria-hidden="true"></i>
 												<span>{(sanitizeValue(entreprise)) || "Pas de nom d'entreprise"}</span>
 											</span>
 										</td>
-										<td className="px-4 py-3 text-right relative">
-											<button className="p-2 rounded hover:bg-gray-100" aria-label="Actions" onClick={()=> setOpenMenuId(openMenuId===rowKey?null:rowKey)}>
-												<i className="ph ph-dots-three-vertical"></i>
+										<td className="jobs-actions-cell">
+											<button className="jobs-menu-trigger" aria-label="Actions" aria-expanded={openMenuId === rowKey} onClick={()=> setOpenMenuId(openMenuId===rowKey?null:rowKey)}>
+												<i className="ph ph-dots-three-vertical" aria-hidden="true"></i>
 											</button>
 											{openMenuId===rowKey && (
-												<div className="absolute right-2 mt-2 w-64 bg-white border border-line rounded-lg shadow-lg z-10">
-													<ul className="py-1 text-sm">
+												<div className="jobs-menu">
+													<ul>
 														{urlOrigine && (
 															<li>
-																<a href={withZeliaUtm(urlOrigine)} target="_blank" className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50">
-																	<i className="ph ph-arrow-up-right"></i>
+																<a href={withZeliaUtm(urlOrigine)} target="_blank" rel="noreferrer">
+																	<i className="ph ph-arrow-up-right" aria-hidden="true"></i>
 																	<span>Postuler (site d'origine)</span>
 																</a>
 															</li>
 														)}
 														{urlPostulation && (
 															<li>
-																<a href={withZeliaUtm(urlPostulation)} target="_blank" className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50">
-																	<i className="ph ph-paper-plane-tilt"></i>
+																<a href={withZeliaUtm(urlPostulation)} target="_blank" rel="noreferrer">
+																	<i className="ph ph-paper-plane-tilt" aria-hidden="true"></i>
 																	<span>Contacter</span>
 																</a>
 															</li>
 														)}
 														{hasCoords && (
 															<li>
-																<button className="w-full text-left flex items-center gap-2 px-3 py-2 hover:bg-gray-50" onClick={()=> setMapPoint({ lat: latNum, lon: lonNum, title: it.intitule || entreprise || 'Localisation' })}>
-																	<i className="ph ph-map-pin"></i>
+																<button type="button" onClick={()=> setMapPoint({ lat: latNum, lon: lonNum, title: it.intitule || entreprise || 'Localisation' })}>
+																	<i className="ph ph-map-pin" aria-hidden="true"></i>
 																	<span>Voir sur la carte</span>
 																</button>
 															</li>
@@ -333,7 +334,7 @@ useEffect(() => {
 								})}
 							{displayItems.length===0 && !loading && (
 								<tr>
-										<td className="px-4 py-8 text-center text-text-secondary" colSpan={7}>Aucun résultat</td>
+										<td className="jobs-table-state" colSpan={7}>Aucun résultat</td>
 								</tr>
 							)}
 						</tbody>
@@ -342,40 +343,51 @@ useEffect(() => {
 			</div>
 
 		{/* Map Modal */}
-		{mapPoint && (
-			<div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={()=>setMapPoint(null)}>
-				<div className="bg-white rounded-xl shadow-xl w-[90vw] max-w-2xl overflow-hidden" onClick={e=>e.stopPropagation()}>
-					<div className="flex items-center justify-between px-4 py-3 border-b border-line">
-						<h3 className="font-semibold text-text-primary">{mapPoint.title}</h3>
-						<button className="p-2 hover:bg-gray-100 rounded" onClick={()=>setMapPoint(null)} aria-label="Fermer">
-							<i className="ph ph-x"></i>
+		{mapPoint && createPortal(
+			<dialog
+				ref={mapDialogRef}
+				className="jobs-modal-backdrop"
+				aria-label={mapPoint.title}
+				onCancel={(event) => {
+					event.preventDefault()
+					setMapPoint(null)
+				}}
+				onClick={(event) => {
+					if (event.target === event.currentTarget) setMapPoint(null)
+				}}
+			>
+				<div className="jobs-modal">
+					<div className="jobs-modal-head">
+						<h3>{mapPoint.title}</h3>
+						<button type="button" onClick={()=>setMapPoint(null)} aria-label="Fermer" autoFocus>
+							<i className="ph ph-x" aria-hidden="true"></i>
 						</button>
 					</div>
-					<div className="p-0">
+					<div>
 						<iframe
 							title="map"
-							className="w-full h-[60vh]"
+							className="jobs-map"
 							src={`https://www.openstreetmap.org/export/embed.html?bbox=${Number(mapPoint.lon)-0.05}%2C${Number(mapPoint.lat)-0.05}%2C${Number(mapPoint.lon)+0.05}%2C${Number(mapPoint.lat)+0.05}&layer=mapnik&marker=${mapPoint.lat}%2C${mapPoint.lon}`}
-							style={{ border: 0 }}
 							allowFullScreen
 						></iframe>
-						<div className="p-3 text-right">
-							<a className="inline-flex items-center gap-2 px-3 py-2 border border-line rounded-lg text-sm hover:bg-gray-50" target="_blank" href={withZeliaUtm(`https://www.openstreetmap.org/?mlat=${mapPoint.lat}&mlon=${mapPoint.lon}#map=12/${mapPoint.lat}/${mapPoint.lon}`)}>
-								<i className="ph ph-arrow-up-right"></i>
+						<div className="jobs-modal-actions">
+							<a className="zelia-button zelia-button--secondary" target="_blank" rel="noreferrer" href={withZeliaUtm(`https://www.openstreetmap.org/?mlat=${mapPoint.lat}&mlon=${mapPoint.lon}#map=12/${mapPoint.lat}/${mapPoint.lon}`)}>
+								<i className="ph ph-arrow-up-right" aria-hidden="true"></i>
 								<span>Ouvrir dans OpenStreetMap</span>
 							</a>
 						</div>
 					</div>
 				</div>
-			</div>
+			</dialog>,
+			document.querySelector('.zelia-ui') || document.body
 		)}
 
 			{/* Pagination */}
-			<div className="flex items-center justify-between">
-				<span className="text-text-secondary text-sm">{displayItems.length} résultats{recommendedOnly ? ' (recommandés)' : ''}</span>
-				<div className="flex gap-2">
-					<button className="px-3 py-2 border border-line rounded-lg disabled:opacity-50" disabled={page<=1} onClick={()=>load(page-1)}>Précédent</button>
-					<button className="px-3 py-2 bg-black text-white rounded-lg disabled:opacity-50" disabled={!hasMore} onClick={()=>load(page+1)}>Suivant</button>
+			<div className="jobs-pagination">
+				<span>{displayItems.length} résultats{recommendedOnly ? ' (recommandés)' : ''}</span>
+				<div>
+					<button className="zelia-button zelia-button--secondary" disabled={page<=1} onClick={()=>load(page-1)}>Précédent</button>
+					<button className="zelia-button" disabled={!hasMore} onClick={()=>load(page+1)}>Suivant</button>
 				</div>
 			</div>
 		</div>

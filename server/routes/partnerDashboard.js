@@ -7,6 +7,11 @@ import {
 } from '../utils/schoolDashboard.js'
 import { schoolInvitationEmail } from '../utils/emailTemplates.js'
 import { normalizePhoneNumber } from '../utils/userRegistration.js'
+import {
+  activateSchoolGrimp, configureSchoolGrimp, disconnectSchoolGrimp, enqueueSchoolGrimpBackfill,
+  pauseSchoolGrimp, previewSchoolGrimpBackfill, readSchoolCrmState, retrySchoolCrmDelivery, testSchoolGrimpWrite,
+  verifySchoolGrimp
+} from '../utils/schoolCrm.js'
 
 const identifier = (value) => {
   if (!/^[1-9]\d*$/.test(String(value))) throw portalError('Identifiant invalide.')
@@ -57,7 +62,7 @@ async function authMetadataPhoneNumber(db, userId) {
   }
 }
 
-export function createPartnerDashboardRouter({ db, authenticateToken, admin = false }) {
+export function createPartnerDashboardRouter({ db, authenticateToken, admin = false, crmOptions = {} }) {
   const router = express.Router({ mergeParams: true })
   const requestedFilters = (query) => ({ ...filtersFor(query), ...(admin ? { unmasked: true } : {}) })
   if (!admin) router.post('/invitations/redeem', redeemLimiter, portalHandler(async (req, res) => {
@@ -65,7 +70,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
     res.json(await redeemSchoolInvitation({ db, token: req.body?.token, clientUrl: process.env.CLIENT_URL }))
   }))
   if (!admin) router.use((req, res, next) => {
-    if (!/^\/(?:leads|lead|stats|catalog|company|members|school-formations|activation-complete|direct-requests)(?:\/|$)/.test(req.path)) return next('router')
+    if (!/^\/(?:leads|lead|stats|catalog|company|members|school-formations|activation-complete|direct-requests|crm)(?:\/|$)/.test(req.path)) return next('router')
     next()
   })
   router.use(authenticateToken)
@@ -166,6 +171,38 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
       members: members.map((member, index) => ({ id: member.id, userId: member.user_id, email: identities[index].user.email, role: member.role,
         createdAt: member.created_at, lastSignInAt: identities[index].user.last_sign_in_at })) })
   }))
+  if (!admin) {
+    router.get('/crm', portalHandler(async (req, res) => {
+      res.json(await readSchoolCrmState(db, req.school))
+    }))
+    router.put('/crm', crmConnectionLimiter, portalHandler(async (req, res) => {
+      res.json(await configureSchoolGrimp(db, req.school, req.body, crmOptions))
+    }))
+    router.post('/crm/test', crmConnectionLimiter, portalHandler(async (req, res) => {
+      res.json(await verifySchoolGrimp(db, req.school, crmOptions))
+    }))
+    router.post('/crm/test-lead', crmConnectionLimiter, portalHandler(async (req, res) => {
+      res.json(await testSchoolGrimpWrite(db, req.school, req.body, crmOptions))
+    }))
+    router.post('/crm/activate', crmConnectionLimiter, portalHandler(async (req, res) => {
+      res.json(await activateSchoolGrimp(db, req.school, crmOptions))
+    }))
+    router.post('/crm/pause', portalHandler(async (req, res) => {
+      res.json(await pauseSchoolGrimp(db, req.school))
+    }))
+    router.delete('/crm', portalHandler(async (req, res) => {
+      res.json(await disconnectSchoolGrimp(db, req.school))
+    }))
+    router.post('/crm/backfill/preview', portalHandler(async (req, res) => {
+      res.json(await previewSchoolGrimpBackfill(db, req.school, req.body))
+    }))
+    router.post('/crm/backfill', portalHandler(async (req, res) => {
+      res.json(await enqueueSchoolGrimpBackfill(db, req.school, req.body))
+    }))
+    router.post('/crm/deliveries/:id/retry', portalHandler(async (req, res) => {
+      res.json(await retrySchoolCrmDelivery(db, req.school, req.params.id))
+    }))
+  }
   if (admin) {
     router.use((req, res) => res.status(405).json({ error: 'READ_ONLY', message: 'Aperçu administrateur en lecture seule.' }))
     return router
@@ -236,6 +273,7 @@ export function createSchoolSharingRouter({ db, authenticateToken }) {
 
 const invitationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 15, standardHeaders: true, legacyHeaders: false })
 const redeemLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false })
+const crmConnectionLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false })
 const INVITATION_VALIDITY_DAYS = 7
 const INVITATION_VALIDITY_MS = INVITATION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
 const hashInvitationToken = (token) => crypto.createHash('sha256').update(token).digest('hex')

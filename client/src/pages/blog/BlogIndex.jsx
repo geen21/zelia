@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { blogPosts } from './posts'
-import BlogHeaderNav from './BlogHeaderNav'
 import SEO from '../../components/SEO'
+import { Container } from '../../ui/Primitives.jsx'
 import BlogCover from './BlogCover'
 import { buildBlogIndexSchema } from './blogSeo.js'
 import './blog-editorial.css'
@@ -33,9 +33,8 @@ export default function BlogIndex() {
         url="https://zelia.io/blog"
         schema={buildBlogIndexSchema(blogPosts)}
       />
-      <BlogHeaderNav />
       <header className="blog-page__hero">
-        <div className="container blog-page__hero-inner">
+        <Container className="container blog-page__hero-inner ui-enter">
           <div className="blog-page__hero-text">
             <span className="blog-page__eyebrow">Le blog Zélia</span>
             <h1 className="blog-page__title">
@@ -50,11 +49,11 @@ export default function BlogIndex() {
             <span className="hero-art__star" />
             <span className="hero-art__sticker hero-art__sticker--bottom">Zéro pression</span>
           </div>
-        </div>
+        </Container>
       </header>
 
       <main className="blog-page__content">
-        <div className="container">
+        <Container className="container">
           <div className="blog-page__filters" role="group" aria-label="Filtrer par catégorie">
             {categories.map((category) => (
               <button
@@ -71,7 +70,7 @@ export default function BlogIndex() {
 
           {featuredPost && (
             <article
-              className="blog-featured"
+              className="blog-featured ui-hover-lift"
               style={{ '--accent': featuredPost.accent, '--accent-soft': featuredPost.accentSoft }}
             >
               <BlogCover post={featuredPost} featured />
@@ -93,7 +92,7 @@ export default function BlogIndex() {
             {otherPosts.map((post) => (
               <article
                 key={post.slug}
-                className="blog-card blog-card--visual"
+                className="blog-card blog-card--visual ui-hover-lift"
                 style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}
               >
                 <BlogCover post={post} />
@@ -110,7 +109,7 @@ export default function BlogIndex() {
               </article>
             ))}
           </div>
-        </div>
+        </Container>
       </main>
     </div>
   )

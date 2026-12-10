@@ -316,7 +316,7 @@ function LegacyNiveau19() {
                 <button
                   type="button"
                   onClick={onNext}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200"
+                  className="tool-primary"
                 >
                   {step < dialogue.length - 1 ? 'Suivant' : 'Commencer'}
                 </button>
@@ -356,7 +356,7 @@ function LegacyNiveau19() {
                     <button
                       type="button"
                       onClick={() => handleAnswer("Je suis d'accord")}
-                      className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200"
+                      className="tool-primary"
                       disabled={saving}
                     >
                       Je suis d'accord
@@ -380,12 +380,12 @@ function LegacyNiveau19() {
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="tool-success-badge"><FaTrophy /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tes réponses sont enregistrées.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/20')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/20')} className="tool-primary">Continuer</button>
             </div>
             {/* Subtle confetti dots */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -546,20 +546,20 @@ export default function Niveau19() {
 
   if (loading) {
     return (
-      <div className="p-6 text-center">
-        <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-black border-t-transparent" />
-        <p className="mt-2 text-text-secondary">Chargement de ton plan...</p>
+      <div className="tool-state" role="status">
+        <span className="tool-spinner" />
+        <p>Chargement de ton plan...</p>
       </div>
     )
   }
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-xl p-2 md:p-6">
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800 shadow-card">
-          <h2 className="text-xl font-bold">On n'a pas pu ouvrir cet outil</h2>
-          <p className="mt-2">{loadError}</p>
-          <button type="button" onClick={() => window.location.reload()} className="tool-secondary mt-4">
+      <div className="tool-panel">
+        <div className="tool-error">
+          <h2>On n'a pas pu ouvrir cet outil</h2>
+          <p>{loadError}</p>
+          <button type="button" onClick={() => window.location.reload()} className="tool-secondary">
             Réessayer
           </button>
         </div>
@@ -569,25 +569,24 @@ export default function Niveau19() {
 
   return (
     <div className="tool-stack">
-      <section className="tool-panel overflow-hidden">
-        <div className="h-1.5 bg-[#c1ff72]" />
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center md:p-7">
+      <section className="tool-panel tool-panel-flush">
+        <div className="tool-plan-hero">
           <img
             src={avatarUrl || '/static/images/logo-dark.png'}
             alt="Ton avatar"
-            className="h-20 w-20 rounded-2xl border border-gray-100 bg-[#f2fbe4] object-contain p-1 shadow-sm"
+            className="tool-plan-avatar"
           />
-          <div className="min-w-0 flex-1">
-            <p className="mb-1 text-sm font-bold uppercase tracking-normal text-gray-500">Ton plan de progression</p>
-            <h2 className="text-2xl font-extrabold text-black md:text-3xl">
+          <div className="tool-plan-copy">
+            <p className="tool-kicker">Ton plan de progression</p>
+            <h2>
               {firstName ? `À toi de jouer, ${firstName}.` : 'À toi de jouer.'}
             </h2>
-            <p className="mt-2 max-w-2xl text-text-secondary">
+            <p className="tool-muted">
               Pas de note ni de bonne réponse ici. Choisis les sujets que tu veux travailler maintenant, puis donne-toi un premier pas concret.
             </p>
           </div>
           {personalityLabel && (
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#f2fbe4] px-3 py-2 text-sm font-semibold text-gray-800">
+            <span className="ui-badge ui-badge--lime">
               <i className="ph ph-sparkle" aria-hidden="true" />
               {personalityLabel}
             </span>
@@ -596,15 +595,15 @@ export default function Niveau19() {
       </section>
 
       <section aria-labelledby="axes-heading">
-        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div className="tool-panel-heading">
           <div>
-            <p className="text-sm font-bold uppercase tracking-normal text-gray-500">Étape 1</p>
-            <h2 id="axes-heading" className="text-2xl font-extrabold text-black">Choisis tes axes de progression</h2>
+            <p className="tool-kicker">Étape 1</p>
+            <h2 id="axes-heading">Choisis tes axes de progression</h2>
           </div>
-          <p className="text-sm font-semibold text-gray-600">{selectedAxisIds.length} / 3 choisis</p>
+          <span>{selectedAxisIds.length} / 3 choisis</span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="tool-axis-grid">
           {IMPROVEMENT_AXES.map((axis) => {
             const selected = selectedAxisIds.includes(axis.id)
             const disabled = !selected && selectionLimitReached
@@ -615,22 +614,16 @@ export default function Niveau19() {
                 onClick={() => toggleAxis(axis.id)}
                 disabled={disabled}
                 aria-pressed={selected}
-                className={`min-h-[190px] rounded-2xl border p-5 text-left transition ${
-                  selected
-                    ? 'border-black bg-[#f2fbe4] shadow-sm'
-                    : disabled
-                      ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400 opacity-70'
-                      : 'border-gray-200 bg-white hover:-translate-y-0.5 hover:border-black hover:shadow-sm'
-                }`}
+                className={`tool-axis-option${selected ? ' is-selected' : ''}`}
               >
-                <span className="mb-5 flex items-center justify-between">
-                  <span className={`inline-grid h-10 w-10 place-items-center rounded-full ${selected ? 'bg-black text-[#c1ff72]' : 'bg-gray-100 text-black'}`}>
-                    <i className={`ph ${axis.icon} text-xl`} aria-hidden="true" />
+                <span className="tool-axis-top">
+                  <span className="tool-axis-icon">
+                    <i className={`ph ${axis.icon}`} aria-hidden="true" />
                   </span>
-                  <i className={`ph ${selected ? 'ph-check-circle text-2xl text-black' : 'ph-plus-circle text-2xl text-gray-400'}`} aria-hidden="true" />
+                  <i className={`ph ${selected ? 'ph-check-circle' : 'ph-plus-circle'}`} aria-hidden="true" />
                 </span>
-                <span className="block text-lg font-extrabold text-black">{axis.title}</span>
-                <span className="mt-2 block text-sm leading-relaxed text-gray-600">{axis.description}</span>
+                <strong>{axis.title}</strong>
+                <span>{axis.description}</span>
               </button>
             )
           })}
@@ -639,17 +632,17 @@ export default function Niveau19() {
 
       {selectedAxes.length > 0 && (
         <section aria-labelledby="plan-heading" className="tool-panel">
-          <div className="mb-5">
-            <p className="text-sm font-bold uppercase tracking-normal text-gray-500">Étape 2</p>
-            <h2 id="plan-heading" className="text-2xl font-extrabold text-black">Ton premier pas</h2>
-            <p className="mt-1 text-text-secondary">Même une petite action compte. Tu pourras la modifier plus tard.</p>
+          <div className="tool-plan-heading">
+            <p className="tool-kicker">Étape 2</p>
+            <h2 id="plan-heading">Ton premier pas</h2>
+            <p className="tool-muted">Même une petite action compte. Tu pourras la modifier plus tard.</p>
           </div>
 
-          <div className="space-y-4">
+          <div className="tool-form-stack">
             {selectedAxes.map((axis) => (
-              <label key={axis.id} className="block">
-                <span className="mb-2 flex items-center gap-2 text-sm font-bold text-black">
-                  <i className={`ph ${axis.icon} text-lg`} aria-hidden="true" />
+              <label key={axis.id} className="tool-field">
+                <span>
+                  <i className={`ph ${axis.icon}`} aria-hidden="true" />
                   {axis.title}
                 </span>
                 <textarea
@@ -657,21 +650,20 @@ export default function Niveau19() {
                   onChange={(event) => updateCommitment(axis.id, event.target.value)}
                   placeholder={`Ex. ${axis.example}`}
                   rows={2}
-                  className="w-full resize-y rounded-xl border border-gray-200 bg-[#fffbf7] px-4 py-3 text-sm leading-relaxed text-black outline-none transition placeholder:text-gray-400 focus:border-black"
                 />
               </label>
             ))}
           </div>
 
-          {saveError && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{saveError}</p>}
+          {saveError && <p className="tool-error" role="alert">{saveError}</p>}
           {saved && (
-            <p className="mt-4 flex items-center gap-2 rounded-xl border border-[#a7ec4e] bg-[#f2fbe4] p-3 text-sm font-semibold text-gray-800">
-              <i className="ph ph-check-circle text-lg" aria-hidden="true" />
+            <p className="tool-success">
+              <i className="ph ph-check-circle" aria-hidden="true" />
               Ton plan est enregistré. Reviens-y quand tu veux pour ajuster tes prochains pas.
             </p>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="tool-actions">
             <button
               type="button"
               onClick={savePlan}
@@ -680,7 +672,7 @@ export default function Niveau19() {
             >
               {saving ? 'Enregistrement...' : 'Enregistrer mon plan'}
             </button>
-            <span className="text-sm text-gray-500">Choisis ce qui te ressemble aujourd'hui, pas ce que les autres attendent de toi.</span>
+            <span className="tool-muted">Choisis ce qui te ressemble aujourd'hui, pas ce que les autres attendent de toi.</span>
           </div>
         </section>
       )}

@@ -354,10 +354,10 @@ try {
     }
   }
   assert.equal(questionDecisions.size, 20, 'Do not repeat a question by changing only the setting or switching sides.')
-  const humanTech = v6.find(({ id }) => id === 701)
-  assert.deepEqual(humanTech.options.map((o) => o.activity), [
-    'Faire du travail technique et concret', 'Faire du travail technique et concret',
-    'Privilégier le contact humain', 'Privilégier le contact humain'
+  const socialMechanics = v6.find(({ id }) => id === 701)
+  assert.deepEqual(socialMechanics.options.map((o) => o.activity), [
+    'Travailler dans la mécanique et la réparation', 'Travailler dans la mécanique et la réparation',
+    'Travailler dans le social et l’accompagnement', 'Travailler dans le social et l’accompagnement'
   ])
   for (const persona of PERSONAS) {
     for (const mode of ['signature', 'nuanced', 'balanced']) {

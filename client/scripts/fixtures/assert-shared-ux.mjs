@@ -15,7 +15,7 @@ export async function assertSharedUX(page) {
     if (appMain && appMain.scrollWidth > appMain.clientWidth + 1) problems.push('Student content overflow')
     const style = getComputedStyle(root)
     if (style.backgroundColor !== 'rgb(251, 248, 243)') problems.push('Theme background')
-    if (!style.fontFamily.startsWith('Nunito,')) problems.push('Theme body font')
+    if (!style.fontFamily.startsWith('"Bricolage Grotesque"')) problems.push('Theme body font')
     if (innerWidth >= 1024 && ['public', 'student'].includes(surface)) {
       for (const container of root.querySelectorAll(
         '.public-header__nav, .public-footer__container, .zelia-home-container, .metier-container, ' +
@@ -113,7 +113,7 @@ export async function assertSharedUX(page) {
       }
       if (appearance.borderRadius !== '999px' || appearance.borderTopWidth !== '2px' ||
           appearance.fontSize !== '14px' || appearance.fontWeight !== '700' ||
-          !appearance.fontFamily.startsWith('Nunito,')) {
+          !appearance.fontFamily.startsWith('"Bricolage Grotesque"')) {
         problems.push(`Button variant: ${button.className}`)
       }
     }

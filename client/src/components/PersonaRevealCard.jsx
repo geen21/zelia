@@ -16,7 +16,7 @@ export default function PersonaRevealCard({
   const summary = readPersonalitySummary(analysis?.personalitySummary)
   const name = persona?.name || analysis?.personalityType
   const traits = (example ? persona?.traits : portrait?.strengths) || []
-  const domains = (example ? persona?.domaines : portrait?.explorations) || []
+  const domains = example ? persona?.domaines || [] : []
   const tagline = example ? persona?.tagline : portrait && summary[0]
   const avatar = portrait?.avatarUrl || avatarUrl || analysis?.avatarUrlBase
   const lines = summary.length === 3 ? (tagline && persona ? summary.slice(1) : summary) : [

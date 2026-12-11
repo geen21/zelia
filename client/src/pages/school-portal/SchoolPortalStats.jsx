@@ -75,7 +75,7 @@ export default function SchoolPortalStats() {
                 height={260}
                 series={[{ name: 'Leads', data: stats.leadsPerWeek.map((point) => point.count) }]}
                 options={{
-                  chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
+                  chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
                   colors: [uiToken('--ui-violet')],
                   stroke: { curve: 'smooth', width: 3 },
                   grid: { borderColor: uiToken('--ui-rule') },
@@ -100,7 +100,7 @@ export default function SchoolPortalStats() {
                     height={Math.max(220, stats.topFormations.length * 34)}
                     series={[{ name: 'Demandes', data: stats.topFormations.map((item) => item.count) }]}
                     options={{
-                      chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
+                      chart: { toolbar: { show: false }, animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
                       colors: [uiToken('--ui-lime')],
                       plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '55%' } },
                       xaxis: { categories: stats.topFormations.map((item) => item.name) },
@@ -118,7 +118,7 @@ export default function SchoolPortalStats() {
                   height={280}
                   series={Object.values(stats.byStatus)}
                   options={{
-                    chart: { animations: { enabled: false }, fontFamily: 'Nunito, sans-serif' },
+                    chart: { animations: { enabled: false }, fontFamily: 'Bricolage Grotesque, sans-serif' },
                     labels: Object.keys(stats.byStatus).map((key) => STATUS_LABELS[key] || key),
                     colors: [
                       uiToken('--ui-soft'),

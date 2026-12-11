@@ -222,7 +222,7 @@ function StudentGrowthChart() {
   const seriesLabel = activity === 'active' ? 'Élèves actifs' : activity === 'inactive' ? 'Élèves non actifs' : 'Élèves inscrits'
   const summaryLabel = activity === 'active' ? 'élèves actifs' : activity === 'inactive' ? 'élèves non actifs' : 'élèves inscrits'
   const options = {
-    chart: { toolbar:{ show:false }, zoom:{ enabled:false }, animations:{ enabled:false }, fontFamily:'Nunito, sans-serif',locales:[chartLocale],defaultLocale:'fr' },
+    chart: { toolbar:{ show:false }, zoom:{ enabled:false }, animations:{ enabled:false }, fontFamily:'Bricolage Grotesque, sans-serif',locales:[chartLocale],defaultLocale:'fr' },
     colors:[uiToken('--ui-violet')],stroke:{ curve:'stepline',width:3 },grid:{ borderColor:uiToken('--ui-rule') },
     dataLabels:{ enabled:false },markers:{ size:0 },
     xaxis:{ type:'datetime',labels:{ datetimeUTC:true,format:days === 365 ? 'MMM yy' : 'dd MMM',style:{ fontSize:'11px' } } },

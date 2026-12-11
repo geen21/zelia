@@ -523,7 +523,7 @@ async function verifyMilestones() {
     const m5 = getOrientationMilestone(questions, scienceSolo, 5)
     const m10 = getOrientationMilestone(questions, scienceSolo, 10)
     const m15 = getOrientationMilestone(questions, scienceSolo, 15)
-    assert.match(m5.text, /comprendre avant d’agir.*contact humain/i)
+    assert.match(m5.text, /comprendre avant d’agir.*social/i)
     assert.match(m10.text, /Deux envies ressortent fort/i)
     assert.match(m15.text, /Ton duo se confirme.*comprendre avant d’agir.*sciences/i)
     assert.equal(getOrientationMilestone(questions, scienceSolo, 4), null)
@@ -565,8 +565,8 @@ async function verifyMilestones() {
         }
         await expect(status).toContainText(`${n} / 20`)
         await expect(status).toContainText(neutral
-          ? { 5: 'apprendre sur le vif et le contact humain', 10: 'bouger sur le terrain et la création', 15: 'les sciences et l’analyse' }[n]
-          : { 5: 'tu apprends en pratiquant, avec un faible pour la technique', 10: 'Le concret, la technique et la nature', 15: 'le concret et la technique' }[n])
+          ? { 5: 'apprendre sur le vif et le social', 10: 'bouger sur le terrain et la création', 15: 'les sciences et l’analyse' }[n]
+          : { 5: 'tu apprends en pratiquant, avec un faible pour la mécanique', 10: 'Le concret, la mécanique et la nature', 15: 'le concret et la mécanique' }[n])
         const avatar = status.locator('img.milestone-zelia-avatar')
         await expect(avatar).toBeVisible()
         await expect(avatar).toHaveAttribute('alt', '')
@@ -1417,7 +1417,7 @@ try {
           await expect(poster.getByRole('heading', { name: expectedPersona.name, exact: true })).toBeVisible()
           await expect(poster.getByText(analysis.personalitySummary[0], { exact: true })).toBeVisible()
           await expect(poster.locator('.persona-traits li')).toHaveText(analysis.portrait.strengths)
-          await expect(poster.locator('.persona-domain-list li')).toHaveText(analysis.portrait.explorations)
+          await expect(poster.getByRole('heading', { name: 'À explorer', exact: true })).toHaveCount(0)
           assert.equal(await poster.evaluate((card) => card.style.getPropertyValue('--persona-poster-bg')), expectedPersona.avatar.bg)
           await expect(personality.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)
           const cardStyles = await page.locator('.orientation-results-content .bilan-card').evaluateAll((cards) => cards.map((card) => {
@@ -1809,7 +1809,7 @@ try {
         await expect(retained.getByRole('button', { name: /Validé : BTS Maintenance 9/ })).toBeVisible()
         await openJourneyPage(page, '/app/results')
         await expect(page.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary.slice(1))
-        await expect(page.locator('.persona-domain-list li')).toHaveText(analysis.portrait.explorations)
+        await expect(page.getByRole('heading', { name: 'À explorer', exact: true })).toHaveCount(0)
         await expect(page.getByRole('region', { name: 'Tes formations validées' }).getByText('BTS Maintenance 9', { exact: true })).toBeVisible()
         await expect(page.getByText('BTS Maintenance 10', { exact: true })).toHaveCount(0)
         await expect(page.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)

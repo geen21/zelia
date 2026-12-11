@@ -159,11 +159,11 @@ try {
       await expect(page.getByRole('heading', { name: 'Comment ça marche', exact: true })).toBeVisible()
       const quote = page.locator('.home-how blockquote')
       await expect(quote).toHaveText('« Je préfère démonter un objet plutôt que lire sa notice. »')
-      await expect(quote).toHaveCSS('font-family', /^Nunito,/)
+      await expect(quote).toHaveCSS('font-family', /^"Bricolage Grotesque"/)
       assert.ok(await page.evaluate(async () => {
-        const faces = await document.fonts.load('650 17px Nunito', 'zélia, cœur et études.')
-        return faces.some((face) => face.family === 'Nunito' && face.status === 'loaded')
-      }), 'Nunito must load locally, not just appear in the font stack')
+        const faces = await document.fonts.load('650 17px "Bricolage Grotesque"', 'zélia, cœur et études.')
+        return faces.some((face) => face.family === 'Bricolage Grotesque' && face.status === 'loaded')
+      }), 'Bricolage Grotesque must load, not just appear in the font stack')
       const avatar = page.getByRole('img', { name: /La mascotte zélia/ })
       const expectedHeroSource = width <= 600 ? ZELIA_HERO_MASCOT_MOBILE_SRC : ZELIA_HERO_MASCOT_SRC
       await expect(avatar).toBeVisible()

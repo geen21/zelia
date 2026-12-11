@@ -345,7 +345,7 @@ Regression sans base de donnees : `node --test scripts/verify_profile_rate_limit
 
 #### Questionnaire d'orientation v6
 
-Appliquer [migrate_questions_v6.sql](database/migrate_questions_v6.sql) **avant** de déployer le nouveau client. Elle ajoute 20 questions courtes et naturelles (60 caractères maximum, ids 700–719, `questionnaire_type = 'inscription_v6'`). La [grille éditoriale](database/orientation_decisions_v6.md) précise pour chaque ligne l’arbitrage, ce qu’il apprend et ce qu’on peut regarder dans une formation. Exemple : « Tu préfères le contact humain à la technique ? » Les quatre boutons ne changent pas.
+Appliquer [migrate_questions_v6.sql](database/migrate_questions_v6.sql) **avant** de déployer le nouveau client. Elle ajoute 20 questions courtes et naturelles (60 caractères maximum, ids 700–719, `questionnaire_type = 'inscription_v6'`). La [grille éditoriale](database/orientation_decisions_v6.md) précise pour chaque ligne l’arbitrage, ce qu’il apprend et ce qu’on peut regarder dans une formation. Exemple : « Tu préfères le social à la mécanique ? » Les quatre boutons ne changent pas.
 
 Chaque option porte `label` (réponse enregistrée), `value` (pôle ou famille de la première activité), `alternative` (autre pôle ou famille), `level` (0–3) et `activity` : le libellé court **du côté préféré à ce niveau**, sans exemple de métier. L’accord favorise la première activité, le désaccord l’alternative, jamais un rejet des deux. Les cinq axes restent observés dans les deux sens. Les six familles RIASEC apparaissent chacune trois ou quatre fois. Les scores première activité/alternative sont 1/0, 0,75/0,25, 0,25/0,75 et 0/1 dans l’ordre des boutons. La moyenne par famille normalise l’exposition ; une réponse isolée n’exclut aucun secteur.
 

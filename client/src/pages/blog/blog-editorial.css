@@ -461,11 +461,12 @@
 }
 
 .blog-page__title-mark {
-  padding-inline: .1em;
-  border-radius: 8px;
-  background: var(--ui-lime);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  display: block;
+  padding: 0;
+  color: var(--ui-violet);
+  background: none;
+  box-decoration-break: initial;
+  -webkit-box-decoration-break: initial;
 }
 
 .blog-page__intro,

@@ -7,7 +7,7 @@ const ZELIA_COLORS = {
 
 const DEFAULT_LOGO_PATH = '/assets/images/logo-dark.png'
 const DISPLAY_FONT_STACK = '"Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
-const BODY_FONT_STACK = '"Nunito", system-ui, sans-serif'
+const BODY_FONT_STACK = DISPLAY_FONT_STACK
 
 const ZELIA_ARCHETYPE_KEYS = {
   'ZL-01': 'visionnaire',

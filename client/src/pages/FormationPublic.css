@@ -601,19 +601,108 @@
 }
 
 .fp-directory-hero {
-  padding: clamp(52px, 6vw, 80px) 0 42px;
+  padding: clamp(48px, 6vw, 86px) 0 48px;
   background:
-    radial-gradient(circle at 88% 18%, var(--ui-lime) 0 10%, transparent 10.5%),
-    linear-gradient(120deg, var(--ui-cream), var(--ui-pink));
+    radial-gradient(circle at 88% 18%, var(--ui-lime) 0 9%, transparent 9.5%),
+    radial-gradient(circle at 76% 92%, var(--ui-pink) 0 8%, transparent 8.5%),
+    linear-gradient(120deg, var(--ui-cream), var(--ui-lilac));
 }
 
 .fp-directory-hero h1 {
-  max-width: 28ch;
+  max-width: 20ch;
   margin-bottom: 16px;
   color: var(--ui-ink);
   font-family: var(--ui-font);
-  font-size: var(--ui-title);
+  font-size: clamp(38px, 4.7vw, 68px);
   font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+}
+
+.fp-directory-title-mark {
+  display: block;
+  color: var(--ui-violet);
+}
+
+.fp-directory-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 70px);
+}
+
+.fp-directory-art {
+  position: relative;
+  min-height: 250px;
+  isolation: isolate;
+}
+
+.fp-directory-orbit {
+  position: absolute;
+  inset: 12% 8%;
+  border: 2px dashed var(--ui-violet);
+  border-radius: 50%;
+  opacity: .38;
+  transform: rotate(-12deg);
+}
+
+.fp-directory-art-card {
+  position: absolute;
+  display: grid;
+  gap: 3px;
+  min-width: 150px;
+  max-width: 210px;
+  padding: 14px 16px;
+  border: 2px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-shadow);
+  line-height: 1.25;
+  transform: rotate(var(--fp-card-tilt));
+}
+
+.fp-directory-art-card small {
+  font-size: 11px;
+}
+
+.fp-directory-art-card strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.fp-directory-art-card--lime {
+  --fp-card-tilt: -5deg;
+  top: 8%;
+  left: 0;
+  background: var(--ui-lime);
+}
+
+.fp-directory-art-card--pink {
+  --fp-card-tilt: 6deg;
+  top: 10%;
+  right: 0;
+  background: var(--ui-pink);
+}
+
+.fp-directory-art-card:not(.fp-directory-art-card--lime, .fp-directory-art-card--pink) {
+  --fp-card-tilt: -2deg;
+  right: 16%;
+  bottom: 8%;
+}
+
+.fp-directory-art-sticker {
+  position: absolute;
+  bottom: 4%;
+  left: 8%;
+  padding: 8px 13px;
+  border: 2px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-violet);
+  color: var(--ui-surface);
+  font-size: 13px;
+  font-weight: 800;
+  transform: rotate(4deg);
 }
 
 .fp-directory-hero p {
@@ -800,6 +889,14 @@
 
   .fp-directory-hero {
     padding-top: 40px;
+  }
+
+  .fp-directory-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fp-directory-art {
+    display: none;
   }
 
   .fp-hero-actions > *,

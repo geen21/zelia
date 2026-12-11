@@ -17,8 +17,8 @@ WITH decisions (id, content, category, value, alternative, activity, other_activ
   VALUES
   (700, 'Tu préfères apprendre en essayant plutôt qu’en lisant ?',
    'hands_mind', 'mains', 'tete', 'Apprendre en essayant par soi-même', 'Apprendre en lisant et en étudiant'),
-  (701, 'Tu préfères le contact humain à la technique ?',
-   'interest', 'S', 'R', 'Privilégier le contact humain', 'Faire du travail technique et concret'),
+  (701, 'Tu préfères le social à la mécanique ?',
+   'interest', 'S', 'R', 'Travailler dans le social et l’accompagnement', 'Travailler dans la mécanique et la réparation'),
   (702, 'Tu préfères travailler seul plutôt qu’en groupe ?',
    'solo_team', 'solo', 'equipe', 'Travailler seul à son rythme', 'Travailler en groupe'),
   (703, 'Tu préfères les sciences au commerce ?',

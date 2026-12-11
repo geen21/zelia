@@ -5,7 +5,7 @@ Chaque question formule un arbitrage court et direct (60 caractères maximum), s
 | ID | Arbitrage | Ce que cela précise | À regarder dans une formation |
 |---|---|---|---|
 | 700 | Apprendre en essayant / apprendre en lisant | La façon dont on préfère assimiler une notion nouvelle | Quelle place ont les TP face aux cours magistraux ? |
-| 701 | Contact humain / travail technique | L’attrait entre l’échange direct avec des personnes et la technique | Passe-t-on plus de temps avec du public ou sur du matériel ? |
+| 701 | Social / mécanique | L’attrait entre l’accompagnement social et la mécanique | Le parcours mène-t-il vers le social ou vers la mécanique et l’atelier ? |
 | 702 | Travailler seul / travailler en groupe | Le rythme de travail quotidien souhaité | Les projets se font-ils surtout seuls ou en équipe ? |
 | 703 | Sciences / commerce | L’attrait entre la démarche scientifique et le commerce | La formation porte-t-elle plutôt sur les sciences ou le commerce ? |
 | 704 | Improviser / suivre un plan | La liberté souhaitée dans l’exécution au fil de l’eau | Peut-on adapter sa méthode en cours de projet ? |

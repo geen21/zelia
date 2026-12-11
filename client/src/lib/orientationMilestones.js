@@ -41,8 +41,8 @@ const CONFIRMED_AXIS_LABEL = {
 }
 
 const EARLY_INTEREST_NOUN = {
-  S: 'le contact humain',
-  R: 'la technique',
+  S: 'le social',
+  R: 'la mécanique',
   I: 'les sciences',
   E: 'le commerce',
   A: 'la création',
@@ -53,25 +53,25 @@ const PAIR_INTEREST_NOUN = {
   R: 'le concret',
   I: 'les sciences',
   A: 'la création',
-  S: 'le contact humain',
+  S: 'le social',
   E: 'le commerce',
   C: 'l’organisation'
 }
 
 const INTEREST_NOUN = {
-  R: 'le concret et la technique',
+  R: 'le concret et la mécanique',
   I: 'les sciences et l’analyse',
   A: 'la création',
-  S: 'le contact humain',
+  S: 'le social et l’humain',
   E: 'le commerce et l’initiative',
   C: 'l’organisation et la gestion'
 }
 
 const STRONG_INTEREST_AT_10 = {
-  R: 'Mi-parcours ! Le concret, la technique et la nature reviennent fort.',
+  R: 'Mi-parcours ! Le concret, la mécanique et la nature reviennent fort.',
   I: 'Mi-parcours ! Les sciences et le numérique se confirment chez toi.',
   A: 'Mi-parcours ! La création s’impose déjà comme un vrai fil rouge.',
-  S: 'Mi-parcours ! L’humain et la transmission ressortent nettement.',
+  S: 'Mi-parcours ! Le social et la transmission ressortent nettement.',
   E: 'Mi-parcours ! Le commerce et la direction d’équipe prennent l’avantage.',
   C: 'Mi-parcours ! La gestion et l’organisation reviennent nettement.'
 }

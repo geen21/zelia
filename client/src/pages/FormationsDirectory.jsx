@@ -111,13 +111,24 @@ export default function FormationsDirectory() {
 
       <header className="fp-hero fp-directory-hero">
         <Container className="container ui-enter">
-          <nav className="fp-breadcrumb" aria-label="Fil d'Ariane">
-            <Link to="/">Accueil</Link>
-            <span className="sep">/</span>
-            <span className="current">Formations</span>
-          </nav>
-          <h1>{total != null ? `${total.toLocaleString('fr-FR')} formations` : 'Des formations'} en France</h1>
-          <p>BTS, BUT, licences, écoles d&apos;ingénieurs, CPGE... Explore le catalogue complet des formations post-bac et trouve celle qui te correspond.</p>
+          <div className="fp-directory-intro">
+            <div>
+              <nav className="fp-breadcrumb" aria-label="Fil d'Ariane">
+                <Link to="/">Accueil</Link>
+                <span className="sep">/</span>
+                <span className="current">Formations</span>
+              </nav>
+              <h1>{total != null ? `${total.toLocaleString('fr-FR')} formations` : 'Des formations'} <span className="fp-directory-title-mark">en France.</span></h1>
+              <p>BTS, BUT, licences, écoles d&apos;ingénieurs, CPGE... Explore le catalogue complet des formations post-bac et trouve celle qui te correspond.</p>
+            </div>
+            <div className="fp-directory-art" aria-hidden="true">
+              <span className="fp-directory-orbit" />
+              <span className="fp-directory-art-card fp-directory-art-card--lime"><small>IUT</small><strong>BUT Informatique</strong></span>
+              <span className="fp-directory-art-card fp-directory-art-card--pink"><small>École</small><strong>Bachelor Design</strong></span>
+              <span className="fp-directory-art-card"><small>Lycée</small><strong>BTS Communication</strong></span>
+              <span className="fp-directory-art-sticker">À toi de choisir</span>
+            </div>
+          </div>
 
           <div className="fp-search-bar">
             <input

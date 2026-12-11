@@ -24,6 +24,7 @@ async function sourceFiles(directory) {
 }
 
 const colors = tailwindConfig.theme.extend.colors
+assert.equal(tailwindConfig.theme.extend.fontFamily.sans[0], 'Bricolage Grotesque')
 assert.equal(colors.ink, '#141414')
 assert.equal(colors.cream, '#fbf8f3')
 assert.equal(colors.lilac, '#e9dcff')
@@ -39,6 +40,7 @@ assert.equal(colors.gray[900], colors.ink)
 const problems = []
 for (const path of await sourceFiles(sourceRoot)) {
   const source = await readFile(path, 'utf8')
+  if (source.includes('Nunito')) problems.push(`${path}: legacy font`)
   for (const color of legacyColors) {
     if (source.toLowerCase().includes(color)) problems.push(`${path}: ${color}`)
   }

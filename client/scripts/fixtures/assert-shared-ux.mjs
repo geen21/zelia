@@ -75,6 +75,21 @@ export async function assertSharedUX(page) {
         problems.push(`Soft shadow: ${surfaceElement.className}`)
       }
     }
+    const legacyColors = new Set([
+      'rgb(193, 255, 114)', 'rgb(246, 143, 255)', 'rgb(17, 24, 39)',
+      'rgb(31, 41, 55)', 'rgb(75, 85, 99)', 'rgb(107, 114, 128)',
+      'rgb(156, 163, 175)', 'rgb(209, 213, 219)', 'rgb(229, 231, 235)',
+      'rgb(243, 244, 246)', 'rgb(249, 250, 251)', 'rgb(14, 165, 233)',
+      'rgb(3, 105, 161)', 'rgb(99, 102, 241)', 'rgb(190, 24, 93)'
+    ])
+    for (const element of root.querySelectorAll('*')) {
+      const appearance = getComputedStyle(element)
+      for (const property of ['color', 'backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'fill', 'stroke']) {
+        if (legacyColors.has(appearance[property])) {
+          problems.push(`Legacy palette: ${element.className || element.tagName} ${property}`)
+        }
+      }
+    }
     for (const cover of root.querySelectorAll('.blog-cover__insight')) {
       const top = cover.querySelector('.blog-cover__insight-top')?.getBoundingClientRect()
       const value = cover.querySelector('.blog-cover__value')?.getBoundingClientRect()

@@ -342,7 +342,7 @@ export default function Niveau2() {
 
               {phase === 'intro' && (
                 <div className="mt-4">
-                  <button onClick={next} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto">
+                  <button onClick={next} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto">
                     {idx === messages.length - 1 ? 'Oui laisse moi voir la vidéo' : 'Suivant'}
                   </button>
                 </div>
@@ -398,12 +398,12 @@ export default function Niveau2() {
       {showSuccess && !isVideoToolPath(pathname) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Bravo, tu as regardé la vidéo d'introduction à l'orientation.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/3')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/3')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />

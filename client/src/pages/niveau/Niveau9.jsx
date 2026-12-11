@@ -455,7 +455,7 @@ export default function Niveau9() {
                   <button
                     type="button"
                     onClick={handleIntroNext}
-                    className="w-full rounded-lg border border-gray-200 bg-[#c1ff72] px-4 py-2 text-black font-medium sm:w-auto"
+                    className="w-full rounded-lg border border-gray-200 bg-lime px-4 py-2 text-black font-medium sm:w-auto"
                   >
                     {introIdx === introMessages.length - 1 ? 'Commencer le tutoriel' : 'Suivant'}
                   </button>
@@ -500,7 +500,7 @@ export default function Niveau9() {
                       type="button"
                       onClick={handleFinishLevel}
                       disabled={!allStepsDone || completionSaving}
-                      className="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-[#c1ff72] px-4 py-2 text-base font-semibold text-black transition disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-lime px-4 py-2 text-base font-semibold text-black transition disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {completionSaving ? 'Validation…' : 'Valider'}
                     </button>
@@ -526,7 +526,7 @@ export default function Niveau9() {
                   <h2 className="text-xl font-bold text-gray-900">Rechercher un emploi</h2>
                   <p className="text-sm text-gray-500">Complète les filtres, puis lance la recherche.</p>
                 </div>
-                <span className="hidden rounded-full bg-[#c1ff72] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-black md:inline-flex">
+                <span className="hidden rounded-full bg-lime px-3 py-1 text-xs font-semibold uppercase tracking-wide text-black md:inline-flex">
                   Tutoriel
                 </span>
               </div>
@@ -637,7 +637,7 @@ export default function Niveau9() {
                             <p className="text-sm text-gray-600">{job.company}</p>
                           </div>
                           {job.contract && (
-                            <span className="rounded-full bg-[#f68fff]/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#6a3a87]">
+                            <span className="rounded-full bg-pink/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-violet-600">
                               {job.contract}
                             </span>
                           )}
@@ -682,7 +682,7 @@ export default function Niveau9() {
             </>
           ) : (
             <div className="flex h-full min-h-[420px] flex-col items-center justify-center text-center text-gray-600">
-              <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#c1ff72] text-2xl"><FaBriefcase className="w-6 h-6" /></span>
+              <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-lime text-2xl"><FaBriefcase className="w-6 h-6" /></span>
               <h3 className="text-lg font-semibold text-gray-900">Lance le tutoriel pour accéder à la recherche</h3>
               <p className="mt-2 max-w-sm text-sm text-gray-500">
                 Clique sur « Commencer le tutoriel » à gauche. Les filtres et les offres apparaîtront juste ici pour t'accompagner étape par étape.
@@ -695,12 +695,12 @@ export default function Niveau9() {
       {completed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tu sais maintenant filtrer et analyser les offres d'emploi.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/10')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/10')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             {/* Subtle confetti dots */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden">

@@ -388,7 +388,7 @@ Rien d'autre.`
                 <button
                   type="button"
                   onClick={onShowList}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium"
+                  className="mt-4 px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 font-medium"
                 >
                   Voir les écoles
                 </button>
@@ -398,7 +398,7 @@ Rien d'autre.`
                 <button
                   type="button"
                   onClick={onContinueToContact}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium"
+                  className="mt-4 px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 font-medium"
                 >
                   Continuer
                 </button>
@@ -409,7 +409,7 @@ Rien d'autre.`
                   <button
                     type="button"
                     onClick={() => onContactChoice(true)}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 font-medium"
                   >
                     Accepter
                   </button>
@@ -428,7 +428,7 @@ Rien d'autre.`
                   type="button"
                   onClick={onValidate}
                   disabled={saving}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium disabled:opacity-60"
+                  className="mt-4 px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 font-medium disabled:opacity-60"
                 >
                   {saving ? 'Validation…' : 'Continuer'}
                 </button>
@@ -455,7 +455,7 @@ Rien d'autre.`
                       key={school.id}
                       className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                         selectedSchools.includes(school.id)
-                          ? 'bg-[#c1ff72]/20 border-[#c1ff72]'
+                          ? 'bg-lime/20 border-lime'
                           : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
                       }`}
                     >
@@ -464,7 +464,7 @@ Rien d'autre.`
                         checked={selectedSchools.includes(school.id)}
                         onChange={() => toggleSchool(school.id)}
                         disabled={phase !== 'list'}
-                        className="mt-1 w-5 h-5 accent-[#c1ff72]"
+                        className="mt-1 w-5 h-5 accent-[#d6fb8c]"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="font-medium text-gray-900 truncate">{school.etab_nom}</div>
@@ -498,7 +498,7 @@ Rien d'autre.`
                     type="button"
                     onClick={onValidateSchools}
                     disabled={selectedSchools.length === 0}
-                    className="mt-4 w-full px-4 py-3 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium disabled:opacity-50"
+                    className="mt-4 w-full px-4 py-3 rounded-lg bg-lime text-black border border-gray-200 font-medium disabled:opacity-50"
                   >
                     Valider ma sélection ({selectedSchools.length})
                   </button>
@@ -521,12 +521,12 @@ Rien d'autre.`
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tes écoles sont enregistrées.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/10')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/10')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             {/* Subtle confetti dots */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden">

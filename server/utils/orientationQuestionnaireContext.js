@@ -8,6 +8,13 @@ const approachLabels = {
   terrain: 'Changer de cadre', bureau: 'Avoir des repères stables',
   audace: 'Tenter une autre voie', securite: 'Anticiper les difficultés'
 }
+const strengthQualities = {
+  mains: 'Pragmatisme', tete: 'Analyse',
+  solo: 'Autonomie', equipe: 'Coopération',
+  creatif: 'Créativité', structure: 'Rigueur',
+  terrain: 'Dynamisme', bureau: 'Concentration',
+  audace: 'Audace', securite: 'Prévoyance'
+}
 const intensityLabels = { legere: 'légère', moderee: 'modérée', nette: 'nette' }
 
 export function resolveInterpretation(interpretations, response) {
@@ -31,7 +38,7 @@ export function buildOrientationQuestionnaireContext(responses, searchProfile = 
   const strengths = measured
     .filter(({ id, count }) => count >= 2 && ['moderee', 'nette'].includes(axisStrength[id]))
     .sort((a, b) => Math.abs(axisScores[b.id]) - Math.abs(axisScores[a.id]))
-    .map(({ id }) => approachLabels[profile[id]]).slice(0, 4)
+    .map(({ id }) => strengthQualities[profile[id]]).slice(0, 4)
   const axisSummary = measured.map(({ id, poles }) => axisStrength[id] === 'equilibre'
     ? `Équilibre entre « ${approachLabels[poles[0]]} » et « ${approachLabels[poles[1]]} »`
     : `${approachLabels[profile[id]]} (préférence ${intensityLabels[axisStrength[id]]})`

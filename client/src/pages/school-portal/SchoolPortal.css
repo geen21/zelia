@@ -263,7 +263,7 @@
 .sp-shell .sp-crm-brand { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--sp-rule, var(--sp-line)); }
 .sp-shell .sp-crm-brand .sp-section-icon { width: 46px; height: 46px; margin: 0; }
 .sp-shell .sp-crm-brand > div { min-width: 0; flex: 1; }
-.sp-shell .sp-crm-account { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0 !important; padding: 16px; border: 1px solid var(--sp-line); border-radius: var(--ui-radius-sm, 10px); background: var(--sp-soft, #f6f7f2); }
+.sp-shell .sp-crm-account { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0 !important; padding: 16px; border: 1px solid var(--sp-line); border-radius: var(--ui-radius-sm, 10px); background: var(--sp-soft, #f1ede6); }
 .sp-shell .sp-crm-account div { min-width: 0; }
 .sp-shell .sp-crm-account dt { color: var(--sp-muted); font-size: 11px; margin-bottom: 4px; }
 .sp-shell .sp-crm-account dd { font-size: 12px; overflow-wrap: anywhere; }
@@ -290,10 +290,10 @@
 .sp-shell .sp-crm-table th:nth-child(4) { width: 20%; }
 .sp-shell .sp-crm-table th:nth-child(5) { width: 35%; }
 .sp-shell .sp-crm-table td { overflow-wrap: anywhere; }
-.sp-shell :is(.sp-crm-status-delivered) { background: var(--sp-success-soft, #eff8e5); color: var(--sp-success, #356128); }
-.sp-shell :is(.sp-crm-status-failed) { background: var(--sp-error-soft, #fff0f1); color: var(--sp-error, #9a2f3f); }
-.sp-shell :is(.sp-crm-status-queued, .sp-crm-status-processing, .sp-crm-status-retry) { background: var(--sp-warning-soft, #fff5d9); color: var(--sp-warning, #80631b); }
-.sp-shell :is(.sp-crm-status-skipped, .sp-crm-status-cancelled) { background: var(--sp-soft, #f6f7f2); color: var(--sp-muted); }
+.sp-shell :is(.sp-crm-status-delivered) { background: var(--sp-success-soft, #f1fae8); color: var(--sp-success, #345520); }
+.sp-shell :is(.sp-crm-status-failed) { background: var(--sp-error-soft, #fff3ef); color: var(--sp-error, #93261c); }
+.sp-shell :is(.sp-crm-status-queued, .sp-crm-status-processing, .sp-crm-status-retry) { background: var(--sp-warning-soft, #fff8dc); color: var(--sp-warning, #8a5a00); }
+.sp-shell :is(.sp-crm-status-skipped, .sp-crm-status-cancelled) { background: var(--sp-soft, #f1ede6); color: var(--sp-muted); }
 .sp-shell .sp-crm-history { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
 .sp-shell .sp-crm-history-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
 .sp-shell .sp-crm-history-preview { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding-top: 20px; border-top: 1px solid var(--sp-rule, var(--sp-line)); }

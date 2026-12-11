@@ -19,9 +19,16 @@ export default function BlogArticleLayout({ post, children, aside }) {
   }, [post.category])
 
   const schema = useMemo(() => buildBlogSchema(post), [post])
+  const tocItems = useMemo(() => post.sections
+    ? [
+        ...post.sections.map((section) => ({ id: section.id, label: section.heading })),
+        { id: 'faq', label: 'Questions fréquentes' },
+        { id: 'sources', label: 'Sources' }
+      ]
+    : [], [post.sections])
 
   return (
-    <article className={`blog-article${post.sections ? ' blog-article--editorial' : ''}`} style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
+    <main className={`blog-article${post.sections ? ' blog-article--editorial' : ''}`} style={{ '--accent': post.accent, '--accent-soft': post.accentSoft }}>
       <SEO 
         title={blogPageTitle(post)}
         description={post.description}
@@ -75,18 +82,29 @@ export default function BlogArticleLayout({ post, children, aside }) {
 
       <div className="blog-article__body">
         <Container className="container">
+          {tocItems.length > 0 && (
+            <details className="blog-article__mobile-toc">
+              <summary>
+                <span><i className="ph ph-list-bullets" aria-hidden="true" /> Dans cet article</span>
+                <span>{tocItems.length} repères</span>
+              </summary>
+              <nav aria-label="Sommaire de l’article">
+                <ol>
+                  {tocItems.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}
+                </ol>
+              </nav>
+            </details>
+          )}
           <div className="blog-article__grid">
-            <main className="blog-article__main" id="contenu-article" tabIndex={-1}>
+            <article className="blog-article__main" id="contenu-article" tabIndex={-1}>
               {children}
-            </main>
+            </article>
             <aside className="blog-article__aside" aria-label="Récapitulatif de l'article">
               {post.sections ? (
                 <nav className="blog-article__card editorial-toc" aria-label="Sommaire de l’article">
                   <h2>Dans cet article</h2>
                   <ol>
-                    {post.sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.heading}</a></li>)}
-                    <li><a href="#faq">Questions fréquentes</a></li>
-                    <li><a href="#sources">Sources</a></li>
+                    {tocItems.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}
                   </ol>
                 </nav>
               ) : <div className="blog-article__card ui-hover-lift">
@@ -112,6 +130,6 @@ export default function BlogArticleLayout({ post, children, aside }) {
           </footer>
         </Container>
       </div>
-    </article>
+    </main>
   )
 }

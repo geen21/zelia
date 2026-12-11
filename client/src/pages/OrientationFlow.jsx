@@ -40,6 +40,7 @@ import { AI_JOB_DECK_SIZE } from '../lib/orientationJobs.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import SEO from '../components/SEO.jsx'
 import OrientationLoading from '../components/OrientationLoading.jsx'
+import OrientationMilestoneReward from '../components/OrientationMilestoneReward.jsx'
 import OrientationFormationResults, { FormationInterestHint } from '../components/OrientationFormationResults.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import OrientationCallback from '../components/OrientationCallback.jsx'
@@ -1536,7 +1537,8 @@ export default function OrientationFlow() {
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [questionDirection, setQuestionDirection] = useState('forward')
-  const [milestoneMessage, setMilestoneMessage] = useState('')
+  const [milestone, setMilestone] = useState(null)
+  const mascotPreloadRef = useRef(null)
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -1650,6 +1652,13 @@ export default function OrientationFlow() {
     })()
     return () => { mounted = false }
   }, [phase, analysisData, partnerRetryCount])
+
+  useEffect(() => {
+    const mascot = new Image()
+    mascot.decoding = 'async'
+    mascot.src = ZELIA_MASCOT_SRC
+    mascotPreloadRef.current = mascot
+  }, [])
 
   useEffect(() => () => refreshController.current?.abort(), [phase])
 
@@ -2035,7 +2044,7 @@ export default function OrientationFlow() {
       orientation_question_format: isAgreementQuestion(currentQuestion) ? 'agreement' : isDilemmaQuestion(currentQuestion) ? 'dilemma' : 'legacy'
     })
     const nextAnswers = persistAnswer(currentQuestion.id, picked.answer)
-    setMilestoneMessage(Object.hasOwn(answers, currentQuestion.id) ? '' :
+    setMilestone(Object.hasOwn(answers, currentQuestion.id) ? null :
       getOrientationMilestone(questions, nextAnswers, questionIndex + 1))
     dragStartRef.current = null
     setDragX(0)
@@ -2125,7 +2134,7 @@ export default function OrientationFlow() {
     focusStepRef.current = true
     if (phase === 'questions') {
       if (questionIndex > 0) {
-        setMilestoneMessage('')
+        setMilestone(null)
         dragStartRef.current = null
         setDragX(0)
         setQuestionDirection('backward')
@@ -2625,7 +2634,7 @@ export default function OrientationFlow() {
               : 'Réponds au choix proposé, pas à ce qui fait bonne impression.'}</p>
           )}
           <div role="status" aria-live="polite" aria-atomic="true" className="question-milestone-status">
-            {milestoneMessage && <p className="question-milestone"><PiFlagCheckered aria-hidden="true" />{milestoneMessage}</p>}
+            {milestone && <OrientationMilestoneReward key={milestone.step} milestone={milestone} />}
           </div>
         </div>
       </div>

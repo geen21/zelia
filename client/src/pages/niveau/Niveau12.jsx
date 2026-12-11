@@ -285,17 +285,17 @@ export default function Niveau12() {
 
               <div className="mt-4 flex flex-col gap-3">
                 {phase === 'intro' && (
-                  <button onClick={onDialogueNext} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto">
+                  <button onClick={onDialogueNext} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto">
                     {dialogueIdx < dialogues.length - 1 ? 'Suivant' : 'Commencer le jeu'}
                   </button>
                 )}
                 {phase === 'game' && allPlaced && (
-                  <button onClick={checkAnswers} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto">
+                  <button onClick={checkAnswers} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto">
 					Valider mes réponses
                   </button>
                 )}
                 {phase === 'result' && (
-                  <button onClick={finishLevel} disabled={finishing} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto disabled:opacity-50">
+                  <button onClick={finishLevel} disabled={finishing} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto disabled:opacity-50">
                     Terminer
                   </button>
                 )}
@@ -325,7 +325,7 @@ export default function Niveau12() {
                 </div>
                 <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
                   <div 
-                    className="h-full bg-[#c1ff72] transition-all duration-300" 
+                    className="h-full bg-lime transition-all duration-300"
                     style={{ width: `${((JOBS_DATA.length - availableJobs.length) / JOBS_DATA.length) * 100}%` }}
                   />
                 </div>
@@ -413,7 +413,7 @@ export default function Niveau12() {
                   disabled={!allPlaced}
                   className={`w-full px-4 py-3 rounded-lg font-medium transition-all ${
                     allPlaced 
-                      ? 'bg-[#c1ff72] text-black border border-gray-200 hover:bg-[#b8f566]' 
+                      ? 'bg-lime text-black border border-gray-200 hover:bg-lime-hover'
                       : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
                   }`}
                 >
@@ -508,7 +508,7 @@ export default function Niveau12() {
                 <button 
                   onClick={finishLevel} 
                   disabled={finishing}
-                  className="w-full px-4 py-3 rounded-lg bg-[#c1ff72] text-black border border-gray-200 font-medium hover:bg-[#b8f566] transition-colors disabled:opacity-50"
+                  className="w-full px-4 py-3 rounded-lg bg-lime text-black border border-gray-200 font-medium hover:bg-lime-hover transition-colors disabled:opacity-50"
                 >
                   {finishing ? 'Validation...' : 'Terminer'}
                 </button>
@@ -522,12 +522,12 @@ export default function Niveau12() {
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce font-bold">OK</div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce font-bold">OK</div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
 			<p className="text-text-secondary mb-4">Tu connais maintenant mieux le marché du travail et ses surprises.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
 			  <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/7')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/7')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />

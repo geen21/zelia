@@ -358,7 +358,7 @@ export default function Niveau10() {
                   <button
                     type="button"
                     onClick={onIntroContinue}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto"
                   >
                     Continuer
                   </button>
@@ -399,7 +399,7 @@ export default function Niveau10() {
                     type="button"
                     onClick={onFinish}
                     disabled={bilanLoading || finishing}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto disabled:opacity-60"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto disabled:opacity-60"
                   >
                     Continuer
                   </button>
@@ -479,12 +479,12 @@ export default function Niveau10() {
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tu as terminé cette étape avec succès.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/11')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/11')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             {/* Subtle confetti dots */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1028,7 +1028,7 @@ function Niveau10Legacy_DISABLED() {
               <button
                 type="button"
                 onClick={handleDialogueNext}
-                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d]"
+                className="mt-4 inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover"
               >
                 {dialogueIdx === DIALOGUE_STEPS.length - 1 ? 'Compris !' : 'Suivant'}
               </button>
@@ -1138,7 +1138,7 @@ function Niveau10Legacy_DISABLED() {
               type="button"
               onClick={handleSendEmails}
               disabled={sendingEmails || downloadingPdf || analysisLoading}
-              className="inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {sendingEmails ? 'Envoi en cours…' : 'Envoyer mon dossier' }
             </button>
@@ -1213,7 +1213,7 @@ function Niveau10Legacy_DISABLED() {
                   type="button"
                   onClick={handleCheckout}
                   disabled={checkoutState !== 'idle' || waitlistJoined}
-                  className="inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {waitlistJoined
                     ? 'Déjà inscrit·e sur la liste'
@@ -1255,7 +1255,7 @@ function Niveau10Legacy_DISABLED() {
                   type="button"
                   onClick={handleValidateLevel}
                   disabled={savingProgress}
-                  className="inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {savingProgress ? 'Validation…' : 'Valider le bilan'}
                 </button>
@@ -1309,7 +1309,7 @@ function Niveau10Legacy_DISABLED() {
             >
               <span className="text-2xl">×</span>
             </button>
-            <div className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-[#c1ff72] text-2xl shadow-lg animate-bounce">
+            <div className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-lime text-2xl shadow-lg animate-bounce">
               <FaStar className="w-6 h-6 text-yellow-500" />
             </div>
             <img
@@ -1327,7 +1327,7 @@ function Niveau10Legacy_DISABLED() {
                   handleValidateLevel()
                 }}
                 disabled={savingProgress}
-                className="inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {savingProgress ? 'Validation…' : 'Valider le bilan'}
               </button>
@@ -1340,10 +1340,10 @@ function Niveau10Legacy_DISABLED() {
               </button>
             </div>
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute left-6 top-8 h-2 w-2 animate-ping rounded-full bg-[#f68fff]" />
-              <div className="absolute right-8 top-10 h-2 w-2 animate-ping rounded-full bg-[#c1ff72]" />
-              <div className="absolute left-10 bottom-8 h-2 w-2 animate-ping rounded-full bg-[#8cd3ff]" />
-              <div className="absolute right-6 bottom-10 h-2 w-2 animate-ping rounded-full bg-[#f8c572]" />
+              <div className="absolute left-6 top-8 h-2 w-2 animate-ping rounded-full bg-pink" />
+              <div className="absolute right-8 top-10 h-2 w-2 animate-ping rounded-full bg-lime" />
+              <div className="absolute left-10 bottom-8 h-2 w-2 animate-ping rounded-full bg-lilac" />
+              <div className="absolute right-6 bottom-10 h-2 w-2 animate-ping rounded-full bg-pink" />
             </div>
           </div>
         </div>
@@ -1352,7 +1352,7 @@ function Niveau10Legacy_DISABLED() {
       {completed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
           <div className="relative w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-2xl">
-            <div className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-[#c1ff72] text-2xl shadow-lg">
+            <div className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-lime text-2xl shadow-lg">
               <FaRocket className="w-6 h-6 text-white" />
             </div>
             <h3 className="mt-4 text-2xl font-extrabold text-gray-900">Bilan validé !</h3>
@@ -1361,7 +1361,7 @@ function Niveau10Legacy_DISABLED() {
               <button
                 type="button"
                 onClick={() => navigate('/app/activites')}
-                className="inline-flex items-center justify-center rounded-xl bg-[#c1ff72] px-5 py-3 text-base font-semibold text-black transition hover:bg-[#b3ff5d]"
+                className="inline-flex items-center justify-center rounded-xl bg-lime px-5 py-3 text-base font-semibold text-black transition hover:bg-lime-hover"
               >
                 Voir mes activités
               </button>

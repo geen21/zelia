@@ -19,8 +19,8 @@ export const blogPosts = [
     category: 'Orientation',
     readingTime: '6 min',
     publishedAt: 'Décembre 2025',
-    dateIso: '2025-12-05T10:00:00+01:00',    image: '/assets/images/logo-dark.png',    accent: '#6366f1',
-    accentSoft: '#e0e7ff'
+    dateIso: '2025-12-05T10:00:00+01:00',    image: '/assets/images/logo-dark.png',    accent: '#7c3aed',
+    accentSoft: '#e9dcff'
   },
   {
     slug: 'metier-bien-fait-pour-soi-mode-emploi',
@@ -29,8 +29,8 @@ export const blogPosts = [
     category: 'Méthodologie',
     readingTime: '9 min',
     publishedAt: 'Décembre 2025',
-    dateIso: '2025-12-01T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200&h=630&fit=crop',    accent: '#0ea5e9',
-    accentSoft: '#e0f2fe'
+    dateIso: '2025-12-01T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200&h=630&fit=crop',    accent: '#7c3aed',
+    accentSoft: '#e9dcff'
   },
   {
     slug: 'ia-remplacer-futur-metier',
@@ -39,8 +39,8 @@ export const blogPosts = [
     category: 'Futur du travail',
     readingTime: '6 min',
     publishedAt: 'Novembre 2025',
-    dateIso: '2025-11-20T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=1200&h=630&fit=crop',    accent: '#0ea5e9',
-    accentSoft: '#e0f2fe'
+    dateIso: '2025-11-20T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=1200&h=630&fit=crop',    accent: '#7c3aed',
+    accentSoft: '#e9dcff'
   },
   {
     slug: 'pourquoi-ecole-ne-t-aide-pas',
@@ -49,8 +49,8 @@ export const blogPosts = [
     category: 'Orientation',
     readingTime: '5 min',
     publishedAt: 'Novembre 2025',
-    dateIso: '2025-11-15T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=1200&h=630&fit=crop',    accent: '#6366f1',
-    accentSoft: '#e0e7ff'
+    dateIso: '2025-11-15T10:00:00+01:00',    image: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=1200&h=630&fit=crop',    accent: '#7c3aed',
+    accentSoft: '#e9dcff'
   },
   {
     slug: 'accompagner-parents',

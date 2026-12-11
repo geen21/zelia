@@ -56,7 +56,7 @@
   border: 2px solid var(--tool-ink);
   border-radius: 999px;
   background: var(--tool-lime);
-  color: #111827;
+  color: var(--ui-ink);
   font-size: 14px;
   font-weight: 800;
   line-height: 1.4;
@@ -77,7 +77,7 @@
 .tool-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--ui-violet); }
 .tool-question { max-width: 60ch; margin: 0 0 20px; font-size: clamp(20px, 3vw, 27px); font-weight: 800; line-height: 1.35; letter-spacing: -.02em; }
 .tool-context { max-width: 72ch; margin: 0 0 24px; padding: 18px; border: 1px solid var(--ui-rule); border-radius: 18px; background: var(--ui-cream); color: var(--ui-muted); font-size: 15px; line-height: 1.6; }
-.tool-context strong { display: block; margin-bottom: 6px; color: #334127; }
+.tool-context strong { display: block; margin-bottom: 6px; color: var(--ui-success); }
 .tool-note { margin: 0 0 18px; color: var(--tool-muted); font-size: 14px; line-height: 1.6; }
 .tool-choices { display: grid; gap: 10px; }
 .tool-experience .tool-choice {
@@ -91,7 +91,7 @@
   border: 1.5px solid var(--ui-rule);
   border-radius: 16px;
   background: #fff;
-  color: #111827;
+  color: var(--ui-ink);
   font-size: 15px;
   line-height: 1.5;
   text-align: left;
@@ -107,7 +107,7 @@
 .tool-feedback.is-correct { background: var(--ui-success-soft); border-color: color-mix(in srgb, var(--ui-success) 30%, white); color: var(--ui-success); }
 .tool-feedback p { margin: 5px 0 0; }
 .tool-experience .tool-result { text-align: center; background: var(--ui-lime-soft); }
-.tool-result > svg { margin: 0 auto 12px; color: #547434; }
+.tool-result > svg { margin: 0 auto 12px; color: var(--ui-success); }
 .tool-result h2 { margin: 0 0 8px; }
 .tool-result p { margin: 0; color: var(--tool-muted); line-height: 1.6; }
 .tool-result .tool-actions { justify-content: center; }
@@ -236,22 +236,22 @@
 .tool-letter-form textarea { width: 100%; min-height: 250px; resize: vertical; }
 .tool-letter-count { margin: 0; color: var(--ui-muted); font-size: 12px; text-align: right; }
 .tool-ranking { display: grid; gap: 10px; }
-.tool-rank-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid #dfe4d8; border-radius: 16px; background: #fff; }
+.tool-rank-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--ui-rule); border-radius: 16px; background: var(--ui-surface); }
 .tool-rank-item.is-dragging { position: relative; z-index: 1; box-shadow: 0 10px 26px rgba(0,0,0,.12); }
-.tool-rank-number { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: 10px; background: #edf6e3; font-size: 13px; font-weight: 800; }
+.tool-rank-number { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: 10px; background: var(--ui-lime-soft); font-size: 13px; font-weight: 800; }
 .tool-rank-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .tool-rank-controls { display: flex; flex: 0 0 auto; gap: 2px; }
-.tool-rank-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: #f4f6ef; color: #334127; }
+.tool-rank-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--ui-soft); color: var(--ui-ink); }
 .tool-rank-controls button:disabled { opacity: .3; }
 .tool-rank-handle { touch-action: none; }
 .tool-ranking-hint { margin: 0 0 14px; color: var(--tool-muted); font-size: 13px; line-height: 1.5; }
 .tool-experience .tool-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .tool-experience .tool-workspace > * { grid-column: 1 / -1; min-width: 0; }
-.tool-experience .tool-coach { padding: 18px 22px; background: #f5f9ef; box-shadow: none; }
+.tool-experience .tool-coach { padding: 18px 22px; background: var(--ui-lime-soft); box-shadow: none; }
 .tool-coach-row { display: flex; align-items: flex-start; gap: 14px; }
 .tool-coach-content { flex: 1; min-width: 0; }
 .tool-coach-avatar { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 16px; object-fit: contain; background: #fff; }
-.tool-coach-bubble { color: #35442b; line-height: 1.6; }
+.tool-coach-bubble { color: var(--ui-ink); line-height: 1.6; }
 .tool-coach-bubble > div { min-height: 0; font-size: 15px; }
 .tool-experience .tool-interview { display: flex; flex-direction: column; height: min(620px, 75dvh); min-height: 420px; }
 .tool-experience .tool-document { font-family: inherit; }

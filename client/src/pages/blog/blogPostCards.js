@@ -22,7 +22,7 @@ export const latestEditorialCards = [
     description: 'Parcoursup 2027 ouvre le 18 janvier. Les dates à retenir, ce qui change dès cette année et ce que je sais de son remplacement prévu en 2028.',
     category: 'Parcoursup',
     accent: '#6d28d9',
-    accentSoft: '#ede9fe',
+    accentSoft: '#e9dcff',
     cover: { value: '18 janvier', label: 'Ouverture des vœux', detail: 'Le calendrier Parcoursup 2027', icon: 'ph-calendar-check' }
   },
   {
@@ -31,8 +31,8 @@ export const latestEditorialCards = [
     title: 'Combien d’élèves par classe au lycée en 2026 ? Les vrais chiffres',
     description: '30,5 élèves en moyenne par classe au lycée général en 2026. Pourquoi c’est autant, ce que ça change en cours, et ce que prévoient les secondes à 28.',
     category: 'Vie au lycée',
-    accent: '#0369a1',
-    accentSoft: '#e0f2fe',
+    accent: '#7c3aed',
+    accentSoft: '#e9dcff',
     cover: { value: '30,5', label: 'Élèves par classe en moyenne', detail: 'Lycée général et technologique · 2026', icon: 'ph-users-three' }
   },
   {
@@ -41,8 +41,8 @@ export const latestEditorialCards = [
     title: 'Blocus au lycée : c’est quoi, est-ce légal et qu’est-ce que tu risques ?',
     description: 'Blocus au lycée : ce que c’est, ce que dit la loi, les sanctions possibles et ce qui s’est passé à l’automne 2026. Les faits, sans parti pris.',
     category: 'Vie au lycée',
-    accent: '#be185d',
-    accentSoft: '#fce7f3',
+    accent: '#7c3aed',
+    accentSoft: '#f7c6ee',
     cover: { value: 'Tes droits', label: 'S’informer avant d’agir', detail: 'Expression, mobilisation et sanctions', icon: 'ph-scales' }
   }
 ]

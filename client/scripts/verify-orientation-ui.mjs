@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, devices, expect } from '@playwright/test'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
+import { getOrientationMilestone } from '../src/lib/orientationMilestones.js'
 import { questions } from './fixtures/orientation-bank-v6.mjs'
 import { PERSONALITY_SECTION_TITLES } from '../src/lib/orientationPersonality.js'
 import { getPersonaBySlug } from '../src/lib/personas.js'
@@ -511,11 +512,29 @@ if (process.argv.includes('--loading-only')) {
 }
 
 async function verifyMilestones() {
+  // Unit-check distinct personalized profiles across milestones 5, 10 and 15.
+  {
+    const scienceSolo = Object.fromEntries(questions.map((q) => {
+      const pick = { 700: 'Pas du tout', 701: 'Carrément', 702: 'Carrément', 703: 'Carrément', 704: 'Pas du tout',
+        705: 'Pas du tout', 706: 'Pas du tout', 707: 'Pas du tout', 708: 'Pas du tout', 709: 'Pas du tout',
+        710: 'Carrément', 711: 'Carrément', 712: 'Pas du tout', 713: 'Carrément', 714: 'Carrément' }[q.id] || 'Plutôt oui'
+      return [q.id, pick]
+    }))
+    const m5 = getOrientationMilestone(questions, scienceSolo, 5)
+    const m10 = getOrientationMilestone(questions, scienceSolo, 10)
+    const m15 = getOrientationMilestone(questions, scienceSolo, 15)
+    assert.match(m5.text, /comprendre avant d’agir.*contact humain/i)
+    assert.match(m10.text, /Deux envies ressortent fort/i)
+    assert.match(m15.text, /Ton duo se confirme.*comprendre avant d’agir.*sciences/i)
+    assert.equal(getOrientationMilestone(questions, scienceSolo, 4), null)
+    assert.equal(getOrientationMilestone(questions, scienceSolo, 20), null)
+  }
+
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const neutral = reducedMotion === 'reduce'
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 320, height: 568 }, { reducedMotion, mobile: true })
     try {
-      await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      await page.goto(`${base}/orientation`, { waitUntil: 'load', timeout: 60000 })
       await page.getByRole('button', { name: "C'est parti !", exact: true }).tap({ timeout: 60000 })
       const step = page.locator('.flow-step-label')
       const status = page.locator('.question-stage [role=status]')
@@ -544,17 +563,28 @@ async function verifyMilestones() {
           await expect(status).toBeEmpty()
           continue
         }
-        await expect(status).toContainText({ 5: 'Déjà cinq réponses', 10: 'à mi-parcours', 15: 'Plus que cinq questions' }[n])
+        await expect(status).toContainText(`${n} / 20`)
         await expect(status).toContainText(neutral
-          ? { 5: 'ce qui te tente', 10: 'tu as le droit de nuancer', 15: 'Pas besoin de trancher' }[n]
-          : n === 5 ? 'Tes premiers choix sont tranchés' : 'le concret, la technique ou la nature')
-        await expect(status.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+          ? { 5: 'apprendre sur le vif et le contact humain', 10: 'bouger sur le terrain et la création', 15: 'les sciences et l’analyse' }[n]
+          : { 5: 'tu apprends en pratiquant, avec un faible pour la technique', 10: 'Le concret, la technique et la nature', 15: 'le concret et la technique' }[n])
+        const avatar = status.locator('img.milestone-zelia-avatar')
+        await expect(avatar).toBeVisible()
+        await expect(avatar).toHaveAttribute('alt', '')
+        await expect.poll(() => avatar.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+        const rig = status.locator('.milestone-zelia-rig')
+        await expect(rig).toHaveCSS('transform-style', 'preserve-3d')
+        assert.ok(await status.locator('svg').evaluateAll((svgs) => svgs.length > 0 && svgs.every((svg) => svg.getAttribute('aria-hidden') === 'true')))
         await expect(status).toBeInViewport({ ratio: 1 })
-        const cue = status.locator('p')
-        if (neutral) await expect(cue).toHaveCSS('animation-name', 'none')
-        else {
-          await expect(cue).not.toHaveCSS('animation-name', 'none')
-          await cue.evaluate((p) => p.getAnimations().forEach((animation) => { animation.pause(); animation.currentTime = 0 }))
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Milestone overflow at 320px.')
+        const card = status.locator('.question-milestone')
+        if (neutral) {
+          await expect(card).toHaveCSS('animation-name', 'none')
+          await expect(rig).toHaveCSS('animation-name', 'none')
+        } else {
+          await expect(card).not.toHaveCSS('animation-name', 'none')
+          await expect(rig).toHaveCSS('animation-name', /milestoneZelia3dEnter/)
+          if (n === 5) await page.screenshot({ path: join(output, 'milestone-5-320.png') })
+          await card.evaluate((el) => el.getAnimations({ subtree: true }).forEach((animation) => { animation.pause(); animation.currentTime = 0 }))
         }
         if (n === 10 && !neutral) {
           await page.getByRole('button', { name: 'Revenir en arrière' }).tap()
@@ -564,7 +594,7 @@ async function verifyMilestones() {
           await expect(step).toHaveText('Question 11 / 20')
           await expect(status).toBeEmpty()
           await offline(false)
-          await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 })
+          await page.reload({ waitUntil: 'load', timeout: 60000 })
           await expect(step).toHaveText('Question 11 / 20', { timeout: 60000 })
           await expect(status).toBeEmpty()
           await offline(true)
@@ -579,7 +609,7 @@ async function verifyMilestones() {
       await context.close()
     }
   }
-  console.log('v6 milestones: 5/10/15 only, offline, nuanced answers, mobile, focus, reduced motion, back and reload verified.')
+  console.log('v6 milestones: 3D Zelia avatar, personalized copy at 5/10/15, offline, mobile, focus, reduced motion, back and reload verified.')
 }
 
 if (process.argv.includes('--milestones-only')) {
@@ -1227,7 +1257,7 @@ try {
       analysis.personalitySummary = ['Tu aimes partir d’un cas concret.', 'Tu avances en essayant.', 'Compare deux projets qui utilisent la même technique.']
       analysis.portrait = {
         personaSlug: 'createur', avatarUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=fixture',
-        strengths: ['Essayer par toi-même'], explorations: ['BTS Maintenance']
+        strengths: ['Pragmatisme'], explorations: ['BTS Maintenance']
       }
       analysis.personalityAnalysis = PERSONALITY_SECTION_TITLES.map((title) =>
         `## ${title}\nEn cours ou en stage, regarde ce qui te donne envie de poser une question.`).join('\n\n')

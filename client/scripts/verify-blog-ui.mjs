@@ -41,6 +41,36 @@ async function assertLayout(page) {
     for (const heading of document.querySelectorAll('.blog-article h1, .blog-article h2, .blog-article h3, .blog-article h4, .blog-page h1, .blog-page h2')) {
       if (getComputedStyle(heading).textTransform !== 'none') problems.push(`Heading case: ${heading.textContent}`)
     }
+    const article = document.querySelector('.blog-article')
+    if (article) {
+      const main = article.querySelector('.blog-article__main')
+      const aside = article.querySelector('.blog-article__aside')
+      const intro = article.querySelector('.blog-article__intro-grid')
+      const mobileToc = article.querySelector('.blog-article__mobile-toc')
+      const mainStyle = getComputedStyle(main)
+      if (mainStyle.borderTopWidth !== '0px' || mainStyle.boxShadow !== 'none') {
+        problems.push('Article prose must not be wrapped in another card')
+      }
+      if (main.getBoundingClientRect().width > 781) problems.push('Article prose is too wide')
+      const summary = article.querySelector('.editorial-summary')
+      if (summary && Number.parseFloat(getComputedStyle(summary).paddingLeft) < 17) {
+        problems.push('Editorial summary lacks internal spacing')
+      }
+      if (innerWidth > 1024) {
+        if (intro && getComputedStyle(intro).display !== 'grid') problems.push('Desktop cover is not a grid')
+        if (aside.getBoundingClientRect().left <= main.getBoundingClientRect().right) problems.push('Desktop article columns overlap')
+        if (mobileToc && getComputedStyle(mobileToc).display !== 'none') problems.push('Mobile table of contents is visible on desktop')
+      } else {
+        if (article.classList.contains('blog-article--editorial') &&
+            (!mobileToc || getComputedStyle(mobileToc).display === 'none')) problems.push('Mobile table of contents is hidden')
+        const desktopToc = article.querySelector('.blog-article__aside .editorial-toc')
+        if (desktopToc && getComputedStyle(desktopToc).display !== 'none') problems.push('Desktop table of contents is duplicated on mobile')
+      }
+      if (innerWidth <= 768 && intro) {
+        const children = [...intro.children].map((child) => child.getBoundingClientRect())
+        if (children.length === 2 && children[1].top <= children[0].top) problems.push('Mobile article intro is not stacked')
+      }
+    }
     return problems
   })
   assert.deepEqual(issues, [])
@@ -92,10 +122,18 @@ try {
           await expect(page.locator('.editorial-chart__label strong').nth(index)).toHaveText(value)
         }
 
-        const toc = page.getByRole('navigation', { name: 'Sommaire de l’article' })
+        const mobileToc = page.locator('.blog-article__mobile-toc')
+        const toc = width > 1024
+          ? page.locator('.blog-article__aside').getByRole('navigation', { name: 'Sommaire de l’article' })
+          : mobileToc.getByRole('navigation', { name: 'Sommaire de l’article' })
+        if (width <= 1024) await mobileToc.locator('summary').click()
         await expect(toc.locator('a')).toHaveCount(post.sections.length + 2)
         await toc.getByRole('link', { name: post.sections[0].heading, exact: true }).click()
         await expect(page).toHaveURL(new RegExp(`#${post.sections[0].id}$`))
+        await expect.poll(() => page.locator(`#${post.sections[0].id}`).evaluate((section) => {
+          const header = document.querySelector('.public-header').getBoundingClientRect()
+          return section.getBoundingClientRect().top - header.bottom
+        })).toBeGreaterThanOrEqual(0)
         for (const { question, answer } of post.faq) {
           const summary = page.locator('.editorial-faq summary').filter({ hasText: question })
           await summary.click()

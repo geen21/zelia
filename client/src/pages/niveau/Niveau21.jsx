@@ -466,7 +466,7 @@ Réponds UNIQUEMENT avec le JSON.`
                 <button
                   type="button"
                   onClick={onNext}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200"
+                  className="mt-4 px-4 py-2 rounded-lg bg-lime text-black border border-gray-200"
                 >
                   {step < dialogues.length - 1 ? 'Suivant' : 'Voir les filières'}
                 </button>
@@ -477,7 +477,7 @@ Réponds UNIQUEMENT avec le JSON.`
                 <button
                   type="button"
                   onClick={onConfirmNext}
-                  className="mt-4 px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200"
+                  className="mt-4 px-4 py-2 rounded-lg bg-lime text-black border border-gray-200"
                 >
                   Suivant
                 </button>
@@ -503,7 +503,7 @@ Réponds UNIQUEMENT avec le JSON.`
                     key={idx}
                     className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                       selectedFilieres.includes(idx)
-                        ? 'bg-[#c1ff72]/20 border-[#c1ff72]'
+                        ? 'bg-lime/20 border-lime'
                         : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
                     }`}
                   >
@@ -511,7 +511,7 @@ Réponds UNIQUEMENT avec le JSON.`
                       type="checkbox"
                       checked={selectedFilieres.includes(idx)}
                       onChange={() => toggleFiliere(idx)}
-                      className="mt-1 w-5 h-5 accent-[#c1ff72]"
+                      className="mt-1 w-5 h-5 accent-[#d6fb8c]"
                     />
                     <div className="flex-1">
                       <div className="font-medium text-gray-900">{sanitizeText(f.degree)}</div>
@@ -524,7 +524,7 @@ Réponds UNIQUEMENT avec le JSON.`
                 type="button"
                 onClick={validateFilieres}
                 disabled={selectedFilieres.length === 0}
-                className="mt-4 w-full px-4 py-3 rounded-lg bg-[#c1ff72] text-black border border-gray-200 disabled:opacity-50"
+                className="mt-4 w-full px-4 py-3 rounded-lg bg-lime text-black border border-gray-200 disabled:opacity-50"
               >
                 Valider mes filières ({selectedFilieres.length} sélectionnée{selectedFilieres.length > 1 ? 's' : ''})
               </button>
@@ -543,14 +543,14 @@ Réponds UNIQUEMENT avec le JSON.`
                       placeholder="Matière (ex: Maths)"
                       value={n.subject}
                       onChange={(e) => updateNote(idx, 'subject', e.target.value)}
-                      className="w-28 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
+                      className="w-28 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime"
                     />
                     <input
                       type="text"
                       placeholder="Note (ex: 14/20)"
                       value={n.grade}
                       onChange={(e) => updateNote(idx, 'grade', e.target.value)}
-                      className="w-40 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c1ff72]"
+                      className="w-40 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime"
                     />
                     {notes.length > 1 && (
                       <button
@@ -573,7 +573,7 @@ Réponds UNIQUEMENT avec le JSON.`
                 type="button"
                 onClick={submitNotes}
                 disabled={notes.every(n => !n.subject.trim() || !n.grade.trim())}
-                className="mt-4 w-full px-4 py-3 rounded-lg bg-[#c1ff72] text-black border border-gray-200 disabled:opacity-50"
+                className="mt-4 w-full px-4 py-3 rounded-lg bg-lime text-black border border-gray-200 disabled:opacity-50"
               >
                 Analyser
               </button>
@@ -609,7 +609,7 @@ Réponds UNIQUEMENT avec le JSON.`
                     <ul className="space-y-1 text-sm">
                       {selectedFilieres.map(i => (
                         <li key={i} className="flex items-center gap-2">
-                          <span className="text-[#c1ff72]"><FaCheck className="w-3 h-3" /></span>
+                          <span className="text-lime"><FaCheck className="w-3 h-3" /></span>
                           {sanitizeText(filieres[i]?.degree)}
                         </li>
                       ))}
@@ -626,7 +626,7 @@ Réponds UNIQUEMENT avec le JSON.`
                     type="button"
                     onClick={onValidate}
                     disabled={saving}
-                    className="mt-4 w-full px-4 py-3 rounded-lg bg-[#c1ff72] text-black border border-gray-200 disabled:opacity-60"
+                    className="mt-4 w-full px-4 py-3 rounded-lg bg-lime text-black border border-gray-200 disabled:opacity-60"
                   >
                     {saving ? 'Validation…' : 'Continuer'}
                   </button>
@@ -650,12 +650,12 @@ Réponds UNIQUEMENT avec le JSON.`
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce"><FaTrophy className="w-5 h-5 text-yellow-600" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tes filières et tes notes sont enregistrées.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activités</button>
-              <button onClick={() => navigate('/app/niveau/8')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer</button>
+              <button onClick={() => navigate('/app/niveau/8')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer</button>
             </div>
             {/* Subtle confetti dots */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden">

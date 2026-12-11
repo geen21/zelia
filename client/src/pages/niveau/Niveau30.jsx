@@ -284,7 +284,7 @@ export default function Niveau30() {
                   <button
                     type="button"
                     onClick={onIntroContinue}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto"
                   >
                     Voir mon bilan
                   </button>
@@ -295,7 +295,7 @@ export default function Niveau30() {
                     type="button"
                     onClick={onFinish}
                     disabled={bilanLoading || finishing}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto disabled:opacity-60"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto disabled:opacity-60"
                   >
                     Terminer le module
                   </button>
@@ -317,7 +317,7 @@ export default function Niveau30() {
               <p className="text-text-secondary mb-3">Modules completes :</p>
               {LEVELS_SUMMARY.map((lvl) => (
                 <div key={lvl.level} className="flex items-center gap-3 p-2 rounded-lg bg-gray-50 border border-gray-100">
-                  <div className="w-8 h-8 bg-[#c1ff72] rounded-full flex items-center justify-center text-sm font-bold"><FaClipboardList className="w-4 h-4" /></div>
+                  <div className="w-8 h-8 bg-lime rounded-full flex items-center justify-center text-sm font-bold"><FaClipboardList className="w-4 h-4" /></div>
                   <div className="flex-1">
                     <div className="font-medium text-sm">{lvl.title}</div>
                     <div className="text-xs text-text-secondary capitalize">{lvl.type}</div>
@@ -363,12 +363,12 @@ export default function Niveau30() {
       {showSuccess && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce text-xl"><FaClipboardList className="w-5 h-5" /></div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce text-xl"><FaClipboardList className="w-5 h-5" /></div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Tu as complete le module d'orientation. Bravo pour ton parcours !</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => navigate('/app/activites')} className="px-4 py-2 rounded-lg bg-white text-gray-900 border border-gray-200">Retour aux activites</button>
-              <button onClick={() => navigate('/app/niveau/31')} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200">Continuer l'aventure</button>
+              <button onClick={() => navigate('/app/niveau/31')} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200">Continuer l'aventure</button>
             </div>
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <div className="absolute w-2 h-2 bg-pink-400 rounded-full left-6 top-8 animate-ping" />

@@ -8,6 +8,7 @@ import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } fr
 import { buildOrientationQuestionnaireContext } from '../utils/orientationQuestionnaireContext.js'
 import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
 import { zeliaGeminiText } from '../utils/zeliaGemini.js'
+import { AXES, PERSONAS } from '../../client/src/lib/personas.js'
 import { PERSONALITY_SECTION_TITLES, readPersonalitySections } from '../../client/src/lib/orientationPersonality.js'
 
 const personalitySummary = [
@@ -61,10 +62,25 @@ test('the same persona can support different study signals, and balanced answers
   const practical = buildOrientationQuestionnaireContext([...approach, interests])
   const musical = buildOrientationQuestionnaireContext([...approach, { ...interests, response: 'Pas du tout' }])
   assert.equal(practical.persona.slug, musical.persona.slug)
-  assert.deepEqual(practical.strengths, ['Essayer par toi-même'])
+  assert.deepEqual(practical.strengths, ['Pragmatisme'])
   assert.deepEqual(practical.signals, { r717: 'Réparer les micros' })
   assert.deepEqual(musical.signals, { r717: 'Composer la musique' })
   assert.deepEqual(buildOrientationQuestionnaireContext([approach[0], { ...approach[1], response: 'Carrément' }]).strengths, [])
+  // Every persona card trait (both individual strengths and homepage persona examples) must be a single quality word.
+  for (const persona of PERSONAS) {
+    for (const trait of persona.traits) {
+      assert.match(trait, /^[\p{L}]+$/u, `Persona trait must be a single word: ${persona.slug} -> ${trait}`)
+    }
+    const allPoleResponses = AXES.flatMap(({ id, poles }, index) => [
+      comparison(700 + index * 2, id, poles[0], poles[1], 'A', 'B', persona.signature[id] === poles[0] ? 'Carrément' : 'Pas du tout'),
+      comparison(701 + index * 2, id, poles[1], poles[0], 'B', 'A', persona.signature[id] === poles[1] ? 'Carrément' : 'Pas du tout')
+    ])
+    const { strengths } = buildOrientationQuestionnaireContext(allPoleResponses)
+    assert.ok(strengths.length > 0)
+    for (const quality of strengths) {
+      assert.match(quality, /^[\p{L}]+$/u, `Portrait strength must be a single quality word: ${quality}`)
+    }
+  }
 })
 
 test('analysis recovers the latest persisted preferences when the request lacks them', () => {

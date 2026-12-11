@@ -196,15 +196,15 @@ export default function EcolesPartenaires({ embedded = false } = {}) {
               tabIndex={0}
               onClick={() => navigate(`/app/ecoles-partenaires/${f.id}`)}
               onKeyDown={(e) => handleCardKeyDown(e, f.id)}
-              className={`bg-white border rounded-2xl p-4 text-left hover:shadow-lg hover:border-gray-300 transition-all group focus:outline-none focus:ring-2 focus:ring-[#c1ff72] cursor-pointer ${
+              className={`bg-white border rounded-2xl p-4 text-left hover:shadow-lg hover:border-gray-300 transition-all group focus:outline-none focus:ring-2 focus:ring-lime cursor-pointer ${
                 highlightId === f.id
-                  ? 'border-[#c1ff72] ring-2 ring-[#c1ff72] shadow-lg'
+                  ? 'border-lime ring-2 ring-lime shadow-lg'
                   : 'border-gray-200'
               }`}
             >
               <div className="flex items-start gap-3">
                 {/* Icon box */}
-                <div className="w-12 h-12 shrink-0 bg-gray-100 rounded-xl flex items-center justify-center group-hover:bg-[#c1ff72] transition-colors">
+                <div className="w-12 h-12 shrink-0 bg-gray-100 rounded-xl flex items-center justify-center group-hover:bg-lime transition-colors">
                   <PiGraduationCapBold className="w-6 h-6 text-gray-600 group-hover:text-black transition-colors" />
                 </div>
 
@@ -213,7 +213,7 @@ export default function EcolesPartenaires({ embedded = false } = {}) {
                   <div className="flex items-start justify-between gap-2 mb-1">
                     <h3 className="font-bold text-sm leading-tight line-clamp-2 flex-1">{f.formation_name}</h3>
                     {f.match_score != null && (
-                      <span className="shrink-0 text-[10px] font-bold bg-[#c1ff72] text-black px-1.5 py-0.5 rounded-full border border-black/10">
+                      <span className="shrink-0 text-[10px] font-bold bg-lime text-black px-1.5 py-0.5 rounded-full border border-black/10">
                         {f.match_score}%
                       </span>
                     )}

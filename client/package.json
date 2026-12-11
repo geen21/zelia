@@ -12,6 +12,7 @@
     "verify:outbound-urls": "node --test scripts/verify-outbound-urls.test.mjs",
     "verify:analytics": "node --test scripts/verify-analytics.test.mjs && node scripts/verify-analytics-ui.mjs",
     "preview": "vite preview",
+    "verify:palette": "node scripts/verify-unified-palette.mjs",
     "verify:landing-ui": "node scripts/verify-landing-ui.mjs",
     "verify:public-nav": "node scripts/verify-public-navigation.mjs",
     "verify:unified-ui": "node scripts/verify-unified-ui.mjs",

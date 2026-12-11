@@ -18,7 +18,7 @@ export const PERSONAS = [
     slug: 'explorateur-creatif',
     name: "L'Explorateur Créatif",
     tagline: 'Tu observes le monde avec des yeux neufs et tu transformes tout ce que tu croises en idée.',
-    traits: ['Empathie', 'Imagination', 'Sens du détail', 'Curiosité'],
+    traits: ['Empathie', 'Imagination', 'Observation', 'Curiosité'],
     domaines: ['Création', 'Voyage & découverte', 'Culture & environnement'],
     signature: { hands_mind: 'tete', solo_team: 'solo', creative_structured: 'creatif', field_office: 'terrain', risk_safety: 'audace' },
     portrait: {
@@ -34,7 +34,7 @@ export const PERSONAS = [
     slug: 'batisseur',
     name: 'Le Bâtisseur',
     tagline: 'Tu aimes le concret : quand tu construis quelque chose, il tient debout et il sert à tout le monde.',
-    traits: ['Fiabilité', 'Sens pratique', 'Persévérance', 'Esprit d\u2019équipe'],
+    traits: ['Fiabilité', 'Pragmatisme', 'Persévérance', 'Coopération'],
     domaines: ['Technique & artisanat', 'Construction', 'Production'],
     signature: { hands_mind: 'mains', solo_team: 'equipe', creative_structured: 'structure', field_office: 'terrain', risk_safety: 'securite' },
     portrait: {
@@ -82,7 +82,7 @@ export const PERSONAS = [
     slug: 'protecteur',
     name: 'Le Protecteur',
     tagline: 'Tu veilles sur les autres : ta force tranquille rassure et fait avancer tout le monde.',
-    traits: ['Bienveillance', 'Sang-froid', 'Sens du devoir', 'Écoute'],
+    traits: ['Bienveillance', 'Calme', 'Loyauté', 'Écoute'],
     domaines: ['Santé & social', 'Sécurité', 'Environnement'],
     signature: { hands_mind: 'mains', solo_team: 'equipe', creative_structured: 'creatif', field_office: 'terrain', risk_safety: 'securite' },
     portrait: {
@@ -98,7 +98,7 @@ export const PERSONAS = [
     slug: 'observateur',
     name: "L'Observateur",
     tagline: 'Rien ne t\u2019échappe. Tu captes les détails et tu en fais des idées qui comptent.',
-    traits: ['Curiosité', 'Finesse', 'Indépendance', 'Créativité calme'],
+    traits: ['Curiosité', 'Finesse', 'Indépendance', 'Créativité'],
     domaines: ['Recherche', 'Écriture & analyse', 'Qualité & expertise'],
     signature: { hands_mind: 'tete', solo_team: 'solo', creative_structured: 'creatif', field_office: 'bureau', risk_safety: 'securite' },
     portrait: {
@@ -114,7 +114,7 @@ export const PERSONAS = [
     slug: 'createur',
     name: 'Le Créateur',
     tagline: 'Tu fabriques des choses que personne n\u2019avait imaginées : ton style, tes règles.',
-    traits: ['Originalité', 'Sensibilité', 'Audace', 'Savoir-faire'],
+    traits: ['Originalité', 'Sensibilité', 'Audace', 'Ingéniosité'],
     domaines: ['Arts & design', "Artisanat d'art", 'Mode & image'],
     signature: { hands_mind: 'mains', solo_team: 'solo', creative_structured: 'creatif', field_office: 'bureau', risk_safety: 'audace' },
     portrait: {
@@ -130,7 +130,7 @@ export const PERSONAS = [
     slug: 'competiteur',
     name: 'Le Compétiteur',
     tagline: 'Tu vises haut et tu embarques ton équipe avec toi : le dépassement, c\u2019est ton moteur.',
-    traits: ['Détermination', 'Leadership', 'Énergie', 'Goût du défi'],
+    traits: ['Détermination', 'Leadership', 'Énergie', 'Ambition'],
     domaines: ['Sport & performance', 'Commerce terrain', 'Logistique & challenge'],
     signature: { hands_mind: 'mains', solo_team: 'equipe', creative_structured: 'structure', field_office: 'terrain', risk_safety: 'audace' },
     portrait: {
@@ -162,7 +162,7 @@ export const PERSONAS = [
     slug: 'eclaireur',
     name: "L'Éclaireur",
     tagline: 'Tu avances avec méthode dans l’inconnu : tu observes, tu vérifies et tu trouves le passage.',
-    traits: ['Esprit d’analyse', 'Autonomie', 'Courage', 'Précision'],
+    traits: ['Analyse', 'Autonomie', 'Courage', 'Précision'],
     domaines: ['Investigation & terrain', 'Environnement', 'Logistique'],
     signature: { hands_mind: 'tete', solo_team: 'solo', creative_structured: 'structure', field_office: 'terrain', risk_safety: 'audace' },
     portrait: {
@@ -178,7 +178,7 @@ export const PERSONAS = [
     slug: 'artisan-visionnaire',
     name: "L'Artisan Visionnaire",
     tagline: 'Tu imagines avec tes mains : tu préfères créer quelque chose de concret qui porte ta patte.',
-    traits: ['Savoir-faire', 'Créativité', 'Indépendance', 'Audace'],
+    traits: ['Ingéniosité', 'Créativité', 'Indépendance', 'Audace'],
     domaines: ["Artisanat d'art", 'Cuisine & création', 'Paysage & design'],
     signature: { hands_mind: 'mains', solo_team: 'solo', creative_structured: 'creatif', field_office: 'terrain', risk_safety: 'audace' },
     portrait: {
@@ -194,7 +194,7 @@ export const PERSONAS = [
     slug: 'coordinateur',
     name: 'Le Coordinateur',
     tagline: 'Tu fais circuler les idées et les moyens pour qu’un projet avance vraiment, du plan à la réalisation.',
-    traits: ['Organisation', 'Énergie', 'Sens pratique', 'Leadership'],
+    traits: ['Organisation', 'Énergie', 'Pragmatisme', 'Leadership'],
     domaines: ['Organisation & logistique', 'Production', 'Événementiel'],
     signature: { hands_mind: 'mains', solo_team: 'equipe', creative_structured: 'structure', field_office: 'bureau', risk_safety: 'audace' },
     portrait: {

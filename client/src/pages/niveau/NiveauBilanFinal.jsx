@@ -270,12 +270,12 @@ export default function NiveauBilanFinal() {
 
               <div className="mt-4 flex flex-col gap-3">
                 {phase === STEP_INTRO && (
-                  <button onClick={onIntroContinue} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto">
+                  <button onClick={onIntroContinue} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto">
                     Voir le bilan final
                   </button>
                 )}
                 {phase === STEP_BILAN && (
-                  <button onClick={onFinish} disabled={finishing} className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto disabled:opacity-50">
+                  <button onClick={onFinish} disabled={finishing} className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto disabled:opacity-50">
                     Terminer le parcours
                   </button>
                 )}
@@ -356,7 +356,7 @@ export default function NiveauBilanFinal() {
               const animDuration = 3 + Math.random() * 4
               const delay = Math.random() * 2
               const size = 6 + Math.random() * 6
-              const colors = ['#c1ff72', '#000000', '#ffffff', '#9ca3af']
+              const colors = ['#d6fb8c', '#000000', '#ffffff', '#6b6660']
               const color = colors[Math.floor(Math.random() * colors.length)]
               return (
                 <div
@@ -378,19 +378,19 @@ export default function NiveauBilanFinal() {
 
           <div className="relative w-full max-w-sm mx-6 animate-[scaleIn_0.4s_ease-out_forwards]">
             <div className="bg-white rounded-[2rem] p-8 text-center shadow-2xl relative overflow-hidden">
-              <div className="absolute -top-24 -right-24 w-48 h-48 bg-[#c1ff72] rounded-full blur-[60px] opacity-40 pointer-events-none"></div>
-              <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-[#c1ff72] rounded-full blur-[60px] opacity-40 pointer-events-none"></div>
+              <div className="absolute -top-24 -right-24 w-48 h-48 bg-lime rounded-full blur-[60px] opacity-40 pointer-events-none"></div>
+              <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-lime rounded-full blur-[60px] opacity-40 pointer-events-none"></div>
 
               <div className="relative mx-auto mb-6 w-24 h-24">
-                <div className="absolute inset-0 bg-[#c1ff72] rounded-full animate-ping opacity-20"></div>
-                <div className="relative w-24 h-24 rounded-full p-[3px] bg-gradient-to-tr from-[#c1ff72] to-transparent">
+                <div className="absolute inset-0 bg-lime rounded-full animate-ping opacity-20"></div>
+                <div className="relative w-24 h-24 rounded-full p-[3px] bg-gradient-to-tr from-lime to-transparent">
                   <img
                     src={avatarUrl}
                     alt="Zelia Avatar"
                     className="w-full h-full rounded-full object-cover border-2 border-white bg-gray-100"
                   />
                 </div>
-                <div className="absolute -bottom-2 -right-2 bg-black text-[#c1ff72] text-xs font-bold px-3 py-1 rounded-full border-[3px] border-white">
+                <div className="absolute -bottom-2 -right-2 bg-black text-lime text-xs font-bold px-3 py-1 rounded-full border-[3px] border-white">
                   BILAN
                 </div>
               </div>
@@ -405,7 +405,7 @@ export default function NiveauBilanFinal() {
               <div className="flex flex-col gap-3">
                 <button
                   onClick={() => navigate('/app/profile')}
-                  className="group w-full py-4 px-6 rounded-xl bg-black text-[#c1ff72] font-bold text-lg hover:bg-gray-900 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-xl"
+                  className="group w-full py-4 px-6 rounded-xl bg-black text-lime font-bold text-lg hover:bg-gray-900 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-xl"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3" />

@@ -329,7 +329,7 @@ export default function Niveau3() {
                 <div className="mt-4">
                   <button
                     onClick={handleIntroNext}
-                    className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto"
+                    className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto"
                   >
                     {introIdx === introMessages.length - 1 ? 'Commencer' : 'Suivant'}
                   </button>
@@ -358,7 +358,7 @@ export default function Niveau3() {
                   const wrong = revealed && active && i !== currentQuestion.correctIndex
                   const base = 'w-full text-left px-4 py-3 rounded-lg border transition'
                   const cls = correct
-                    ? `${base} bg-[#c1ff72] text-black border-gray-200`
+                    ? `${base} bg-lime text-black border-gray-200`
                     : wrong
                       ? `${base} bg-red-50 text-red-800 border-red-200`
                       : active
@@ -386,7 +386,7 @@ export default function Niveau3() {
                   <button
                     type="button"
                     onClick={nextQuestion}
-                    className="sm:ml-auto px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200 w-full sm:w-auto"
+                    className="sm:ml-auto px-4 py-2 rounded-lg bg-lime text-black border border-gray-200 w-full sm:w-auto"
                   >
                     {qIdx === questions.length - 1 ? 'Terminer' : 'Question suivante'}
                   </button>
@@ -400,7 +400,7 @@ export default function Niveau3() {
       {showSuccess && !pathname.includes('/outils') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="relative bg-white border border-gray-200 rounded-2xl p-8 shadow-2xl text-center max-w-md w-11/12">
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-[#c1ff72] rounded-full flex items-center justify-center shadow-md animate-bounce">🏆</div>
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 bg-lime rounded-full flex items-center justify-center shadow-md animate-bounce">🏆</div>
             <h3 className="text-2xl font-extrabold mb-2">Module terminé !</h3>
             <p className="text-text-secondary mb-4">Bien joué. Tu as déconstruit 6 idées reçues du monde du travail.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -412,7 +412,7 @@ export default function Niveau3() {
               </button>
               <button
                 onClick={() => navigate('/app/niveau/4')}
-                className="px-4 py-2 rounded-lg bg-[#c1ff72] text-black border border-gray-200"
+                className="px-4 py-2 rounded-lg bg-lime text-black border border-gray-200"
               >
                 Continuer
               </button>

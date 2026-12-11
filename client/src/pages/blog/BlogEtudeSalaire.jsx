@@ -111,13 +111,13 @@ export default function BlogEtudeSalaire() {
           Spoiler : le salaire rêvé d’un ado est plus raisonnable que tu ne le crois.
         </p>
         <p>
-          Chez Zelia, dans le parcours d’orientation pour ados, on demande régulièrement ce qu’ils considèrent être “un bon salaire”.
-          On pose aussi pas mal de questions au fil de l’eau pour les rendre acteurs de leur orientation : se questionner, s’auto-évaluer, mettre des mots sur leurs priorités.
+          Chez Zelia, dans le parcours d’orientation pour ados, je demande régulièrement ce qu’ils considèrent être “un bon salaire”.
+          Je pose aussi pas mal de questions au fil de l’eau pour les rendre acteurs de leur orientation : se questionner, s’auto-évaluer, mettre des mots sur leurs priorités.
         </p>
         <p>
-          On a donc déjà pu demander à une cinquantaine de jeunes, entre 15 et 18 ans, ce qu’ils considèrent comme un "bon salaire".
+          J’ai donc déjà pu demander à une cinquantaine de jeunes, entre 15 et 18 ans, ce qu’ils considèrent comme un "bon salaire".
           Résultat : des réponses surprenantes, parfois très hautes (10 000 €, 15 000 €…), mais dans l’ensemble assez réalistes.
-          On t’explique tout ça avec des chiffres clairs, des graphes, et des mots simples.
+          Je t’explique tout ça avec des chiffres clairs, des graphes, et des mots simples.
         </p>
       </section>
 
@@ -171,7 +171,7 @@ export default function BlogEtudeSalaire() {
           La vision du marché du travail est plutôt réaliste, voire déjà informée.
         </p>
         <p>
-          C’est une preuve que les jeunes ne sont pas si “déconnectés” qu’on le pense.
+          C’est une preuve que les jeunes ne sont pas aussi “déconnectés” qu’ils le paraissent.
         </p>
       </section>
 
@@ -195,7 +195,7 @@ export default function BlogEtudeSalaire() {
           C’est plutôt aligné avec le salaire médian des actifs en France (autour de 2 100 € net).
         </p>
         <p>
-          Mais on observe une dispersion importante, signe que :
+          Mais j’observe une dispersion importante, signe que :
         </p>
         <ul>
           <li>Le rapport à l’argent varie selon l’environnement familial.</li>
@@ -205,12 +205,12 @@ export default function BlogEtudeSalaire() {
       </section>
 
       <section>
-        <h2>Ce qu’on pense chez Zelia</h2>
+        <h2>Ce que je pense chez Zelia</h2>
         <p>
           Que tu vises un métier passion, un métier d’avenir, ou un travail qui a du sens : ce qui compte, c’est que ton orientation te corresponde vraiment.
           Ce n’est pas une question de salaire uniquement. C’est une question d’épanouissement.
         </p>
-        <p>Chez Zelia, on t’aide à découvrir :</p>
+        <p>Chez Zelia, je t’aide à découvrir :</p>
         <ul>
           <li>Les métiers qui recrutent en 2025</li>
           <li>Les métiers sans diplômes, mais qui ont de l’impact</li>
@@ -227,7 +227,7 @@ export default function BlogEtudeSalaire() {
       </section>
 
       <section className="bg-light p-4 rounded-3 mb-5">
-        <h3>FAQ — questions qu’on entend souvent</h3>
+        <h3>FAQ — questions que j’entends souvent</h3>
         <div className="mb-3">
           <strong>Q : Un bon salaire, c’est combien aujourd’hui ?</strong>
           <p>
@@ -241,7 +241,7 @@ export default function BlogEtudeSalaire() {
           </p>
         </div>
         <div className="mb-3">
-          <strong>Q : Est-ce qu’on peut bien gagner sa vie sans diplôme ?</strong>
+          <strong>Q : Peux-tu bien gagner ta vie sans diplôme ?</strong>
           <p>
             Oui. Certains métiers sans diplômes sont en tension (BTP, logistique, tech…).
           </p>

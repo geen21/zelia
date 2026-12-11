@@ -12,7 +12,7 @@ export const editorialPosts = [
     slug: 'parcoursup-2027-dates-nouveautes',
     title: 'Parcoursup 2027 : les dates clés et ce qui change avant sa fin en 2028',
     metaTitle: 'Parcoursup 2027 : dates clés et nouveautés avant 2028',
-    description: 'Parcoursup 2027 ouvre le 18 janvier. Les dates à retenir, ce qui change dès cette année et ce que l’on sait de son remplacement prévu en 2028.',
+    description: 'Parcoursup 2027 ouvre le 18 janvier. Les dates à retenir, ce qui change dès cette année et ce que je sais de son remplacement prévu en 2028.',
     category: 'Parcoursup',
     accent: '#6d28d9',
     accentSoft: '#ede9fe',
@@ -25,7 +25,7 @@ export const editorialPosts = [
         heading: 'Parcoursup existe-t-il toujours en 2027 ?',
         paragraphs: [
           'Oui. Si tu es en terminale cette année, c’est bien sur Parcoursup que tu formuleras tes vœux. Une annonce de remplacement ne supprime pas la procédure qui te concerne : garde donc un œil sur le calendrier Parcoursup 2027.',
-          'Cet automne, Parcoursup est revenu souvent dans les revendications des lycéens mobilisés. Le 26 octobre 2026, les ministres de l’Éducation nationale et de l’Enseignement supérieur ont annoncé qu’en 2028, la plateforme serait remplacée par un nouveau système d’admission, plus simple, construit avec les lycéens et les enseignants. À ce jour, on ne sait pas encore à quoi il ressemblera.',
+          'Cet automne, Parcoursup est revenu souvent dans les revendications des lycéens mobilisés. Le 26 octobre 2026, les ministres de l’Éducation nationale et de l’Enseignement supérieur ont annoncé qu’en 2028, la plateforme serait remplacée par un nouveau système d’admission, plus simple, construit avec les lycéens et les enseignants. À ce jour, personne ne sait encore à quoi il ressemblera.',
           'Pour toi qui passes le bac en 2027, la procédure ne change pas de fonctionnement en cours de route. Neuf des onze mesures annoncées s’appliquent dès cette session, mais elles ajoutent surtout de l’information et de la transparence.'
         ],
         links: [{ slug: 'blocus-lycee-legal-risques', label: 'Comprendre les mobilisations lycéennes' }]
@@ -84,8 +84,8 @@ export const editorialPosts = [
     parents: 'Le bon moment pour en parler, c’est maintenant, pas en mars. De décembre à janvier, votre ado peut explorer les fiches formations, repérer leur taux d’accès et noter les journées portes ouvertes. Aidez-le à construire plusieurs options, sans choisir à sa place. La date à ne pas manquer pour les vœux reste le 11 mars.',
     faq: [
       { question: 'Parcoursup est-il supprimé ?', answer: 'Pas pour 2027. Le gouvernement a annoncé son remplacement par un nouveau système à partir de 2028.' },
-      { question: 'Combien de vœux peut-on faire sur Parcoursup 2027 ?', answer: 'Jusqu’à 10 vœux, plus 10 vœux supplémentaires pour des formations en apprentissage.' },
-      { question: 'Quand reçoit-on les réponses ?', answer: 'À partir du 1er juin 2027, avec une pause pendant les épreuves écrites du bac.' }
+      { question: 'Combien de vœux peux-tu faire sur Parcoursup 2027 ?', answer: 'Jusqu’à 10 vœux, plus 10 vœux supplémentaires pour des formations en apprentissage.' },
+      { question: 'Quand reçois-tu les réponses ?', answer: 'À partir du 1er juin 2027, avec une pause pendant les épreuves écrites du bac.' }
     ],
     related: ['prepa-cpge-c-est-quoi', 'nombre-eleves-par-classe-lycee', 'bac-5-premier-emploi-insertion'],
     sources: [
@@ -181,7 +181,7 @@ export const editorialPosts = [
   {
     ...publication,
     slug: 'blocus-lycee-legal-risques',
-    title: 'Blocus au lycée : c’est quoi, est-ce légal et qu’est-ce qu’on risque ?',
+    title: 'Blocus au lycée : c’est quoi, est-ce légal et qu’est-ce que tu risques ?',
     metaTitle: 'Blocus au lycée : légal ou pas, et quels risques ?',
     description: 'Blocus au lycée : ce que c’est, ce que dit la loi, les sanctions possibles et ce qui s’est passé à l’automne 2026. Les faits, sans parti pris.',
     category: 'Vie au lycée',
@@ -239,7 +239,7 @@ export const editorialPosts = [
       },
       {
         id: 'risques',
-        heading: 'Qu’est-ce qu’on risque concrètement ?',
+        heading: 'Qu’est-ce que tu risques concrètement ?',
         bullets: [
           'Des sanctions disciplinaires : avertissement, blâme, mesure de responsabilisation, exclusion temporaire de huit jours maximum ou exclusion définitive. Cette dernière ne peut être décidée que par un conseil de discipline. Toute sanction doit être écrite et proportionnée aux faits.',
           'Des absences relevées, ainsi que des cours ou des devoirs à rattraper.',
@@ -250,7 +250,7 @@ export const editorialPosts = [
     ],
     parents: 'Avec un enfant mineur, prenez le temps de discuter de sa sécurité et des conséquences possibles. Plutôt que d’interdire ou d’encourager sans échange, demandez-lui pourquoi il veut participer et comment il compte rester joignable. Le règlement intérieur et l’équipe du lycée sont les bons interlocuteurs pour les questions propres à l’établissement.',
     faq: [
-      { question: 'Peut-on être exclu pour avoir participé à un blocus ?', answer: 'C’est possible, mais l’exclusion définitive exige un conseil de discipline et doit rester proportionnée aux faits.' },
+      { question: 'Peux-tu être exclu pour avoir participé à un blocus ?', answer: 'C’est possible, mais l’exclusion définitive exige un conseil de discipline et doit rester proportionnée aux faits.' },
       { question: 'Le lycée peut-il fermer à cause d’un blocus ?', answer: 'Oui, une fermeture temporaire ou une adaptation des cours peut être décidée pour la sécurité de tous. Suis les consignes officielles de ton établissement.' },
       { question: 'Les blocus sont-ils plus fréquents qu’avant ?', answer: 'Les mobilisations lycéennes reviennent régulièrement en France. Celle de l’automne 2026 a été l’une des plus larges de ces dernières années.' }
     ],
@@ -269,13 +269,13 @@ export const editorialPosts = [
     slug: 'prepa-cpge-c-est-quoi',
     title: 'Prépa (CPGE) : c’est quoi, pour qui, et est-ce vraiment l’enfer ?',
     metaTitle: 'Prépa (CPGE) : c’est quoi, pour qui, et c’est dur ?',
-    description: 'Classe prépa : comment ça marche, les filières, qui est admis via Parcoursup et ce qu’on y vit vraiment. Tout ce qu’il faut savoir avant de choisir.',
+    description: 'Classe prépa : comment ça marche, les filières, qui est admis via Parcoursup et ce que tu y vis vraiment. Tout ce qu’il faut savoir avant de choisir.',
     category: 'Études supérieures',
     accent: '#047857',
     accentSoft: '#d1fae5',
     cover: { value: '2 ans', label: 'Pour préparer les concours', detail: 'La prépa, sans les idées reçues', icon: 'ph-graduation-cap' },
     videoTitle: 'Zéro bullshit, la prépa de Gaspard',
-    summary: 'Une classe préparatoire aux grandes écoles (CPGE), ce sont deux années d’études après le bac, dans un lycée, pour préparer les concours des écoles d’ingénieurs, de commerce ou des écoles normales supérieures. On y entre sur dossier via Parcoursup. 87 100 étudiants étaient en prépa à la rentrée 2025. C’est exigeant, mais pas réservé à une élite de génies.',
+    summary: 'Une classe préparatoire aux grandes écoles (CPGE), ce sont deux années d’études après le bac, dans un lycée, pour préparer les concours des écoles d’ingénieurs, de commerce ou des écoles normales supérieures. Tu y entres sur dossier via Parcoursup. 87 100 étudiants étaient en prépa à la rentrée 2025. C’est exigeant, mais pas réservé à une élite de génies.',
     sections: [
       {
         id: 'filieres',
@@ -335,16 +335,16 @@ export const editorialPosts = [
         id: 'passerelles',
         heading: 'Et si ça ne marche pas ?',
         paragraphs: [
-          'La prépa n’est pas un quitte ou double. Si tu ne décroches pas l’école visée, tu peux refaire une deuxième année, sous réserve d’acceptation : on parle notamment de 5/2 en sciences ou de cubes.',
+          'La prépa n’est pas un quitte ou double. Si tu ne décroches pas l’école visée, tu peux refaire une deuxième année, sous réserve d’acceptation : je parle notamment de 5/2 en sciences ou de cubes.',
           'Tu peux aussi rejoindre l’université. Les années de prépa permettent de valider des crédits pour entrer en deuxième ou troisième année de licence, selon les validations et conventions. Des écoles recrutent après un bac+2 ou un bac+3. Renseigne-toi sur les passerelles avant d’en avoir besoin.'
         ]
       }
     ],
     parents: 'La question n’est pas « mon enfant est-il assez brillant ? », mais « a-t-il envie de deux ans de travail intense et cadré ? ». Les journées portes ouvertes, généralement entre janvier et mars, permettent d’échanger directement avec les étudiants et de parler des conditions concrètes de vie.',
     faq: [
-      { question: 'Peut-on entrer en prépa avec un bac technologique ?', answer: 'Oui, des filières sont faites pour cela, comme ECT pour le commerce ou TSI pour les sciences.' },
+      { question: 'Peux-tu entrer en prépa avec un bac technologique ?', answer: 'Oui, des filières sont faites pour cela, comme ECT pour le commerce ou TSI pour les sciences.' },
       { question: 'La prépa est-elle payante ?', answer: 'Pas en lycée public. Il faut prévoir les droits d’inscription dans l’université partenaire, sous réserve des exonérations applicables.' },
-      { question: 'Peut-on quitter la prépa en cours de route ?', answer: 'Oui. Les crédits validés et les conventions avec les universités permettent d’envisager une poursuite en licence ou une réorientation. L’admission dépend du dossier et de la formation visée.' }
+      { question: 'Peux-tu quitter la prépa en cours de route ?', answer: 'Oui. Les crédits validés et les conventions avec les universités permettent d’envisager une poursuite en licence ou une réorientation. L’admission dépend du dossier et de la formation visée.' }
     ],
     related: ['parcoursup-2027-dates-nouveautes', 'bac-5-premier-emploi-insertion', 'choisir-ses-etudes-sans-pression'],
     sources: [

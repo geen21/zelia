@@ -1,7 +1,7 @@
 // Answer formats for the orientation questionnaire.
 // Shared by the client flow and server/routes/analysis.js: keep it dependency-free.
 //
-// v5 embeds the comparison in the statement. Agreement options include `alternative`:
+// v5/v6 embed the comparison in the statement. Agreement options include `alternative`:
 // disagreement favours that alternative, not an absolute lack of interest in both activities.
 // v4 dilemmas show two activities and store the selected activity.
 // The initial four-option v4 format remains readable, but also displays only two choices.

@@ -24,7 +24,7 @@ const __dirname = dirname(__filename)
 
 const DIST = resolve(__dirname, '..', 'dist')
 const ORIGIN = 'https://zelia.io'
-const SITE_NAME = 'Zelia'
+const SITE_NAME = 'zélia'
 const LOCALE = 'fr_FR'
 const DEFAULT_IMAGE = `${ORIGIN}/assets/images/logo-dark.png`
 
@@ -48,13 +48,13 @@ const staticPublicPages = [
       '@graph': [
         {
           '@type': 'Organization',
-          name: 'Zélia',
+          name: 'zélia',
           url: `${ORIGIN}/`,
           logo: DEFAULT_IMAGE
         },
         {
           '@type': 'WebSite',
-          name: 'Zélia',
+          name: 'zélia',
           url: `${ORIGIN}/`
         }
       ]

@@ -10,6 +10,7 @@ import { LoadingState } from './ui/Primitives.jsx'
 import { EDITORIAL_SLUGS } from './pages/blog/blogPostCards.js'
 import { usePageTracking } from './lib/usePageTracking.js'
 import { TOOLBOX_ITEMS } from './lib/levelMapping.js'
+import RouteScrollManager from './components/RouteScrollManager.jsx'
 
 const Login = lazy(() => import('./pages/Login.jsx'))
 const Register = lazy(() => import('./pages/Register.jsx'))
@@ -153,6 +154,7 @@ function App() {
     <HelmetProvider>
       <BrowserRouter>
         <PageTracker />
+        <RouteScrollManager />
         <ZeliaTheme>
         <Suspense fallback={<LoadingState label="Chargement de Zélia…" />}>
         <Routes>

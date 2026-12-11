@@ -92,7 +92,7 @@ export function rankPartnerFormations(partners = [], { analysis, profile = {}, u
       const levelMatches = preferredLevels.has(inferFormationStudyLevel(candidate))
       const relevance = scoreFormationRelevance({ raw: { formation_name: partner.formation_name } }, relevanceProfile, { levelMatches })
       if (relevance.coverage < MIN_PARTNER_TITLE_COVERAGE) return null
-      const ranked = { ...partner, match_score: relevance.score }
+      const ranked = { ...partner, match_score: relevance.score, match_reason: relevance.reason }
       return { partner: ranked, rank: getPartnerRankScore(ranked), local: isSameCity(userCity, partner.city) }
     })
     .filter(Boolean)

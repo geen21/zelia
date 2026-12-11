@@ -31,7 +31,7 @@ export default function BlogQuestionnaire() {
     <BlogArticleLayout post={post} aside={aside}>
       <section>
         <p className="lead">
-          Je sais pas si t’as remarqué ? Mais à l’école, on t’apprend à résoudre une équation, à écrire sans faute, à connaître les dates de la Révolution française. Ce qui est déjà pas mal, c’est sûr…
+          Je sais pas si t’as remarqué ? Mais à l’école, les cours t’apprennent à résoudre une équation, à écrire sans faute, à connaître les dates de la Révolution française. Ce qui est déjà pas mal, c’est sûr…
         </p>
         <img 
           src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&h=400&fit=crop" 
@@ -45,7 +45,7 @@ export default function BlogQuestionnaire() {
           Et pourtant, c’est la base de tout. Comment choisir un métier, une formation ou même un projet de vie si tu ne sais pas ce qui te fait vibrer ? C’est la réalité de nombreux élèves comme toi, je te rassure.
         </p>
         <p>
-          Encore pire, c’est qu’on te fait croire que c’est toi le problème. Que si t’es perdu, c’est parce que t’as “pas d’idée”, ou que t’es “pas assez motivé”. Alors que la vérité, c’est que le système actuel est un peu mal foutu.
+          Encore pire, c’est que le système te fait croire que c’est toi le problème. Que si t’es perdu, c’est parce que t’as “pas d’idée”, ou que t’es “pas assez motivé”. Alors que la vérité, c’est que le système actuel est un peu mal foutu.
         </p>
       </section>
 
@@ -53,7 +53,7 @@ export default function BlogQuestionnaire() {
         <h2>Un système pensé pour orienter, pas pour comprendre</h2>
         <p>
           L’école française a été construite pour former des élèves, pas pour révéler des personnes.
-          Depuis toujours, elle trie, elle classe, elle oriente. Dès la 3e, on te demande de “choisir ta voie”. Mais tu choisis sur quoi en vrai, sur quelle base ? Sur des notes, sur des cases, sur des attentes. Pas sur toi à proprement parler.
+          Depuis toujours, elle trie, elle classe, elle oriente. Dès la 3e, elle te demande de “choisir ta voie”. Mais tu choisis sur quoi en vrai, sur quelle base ? Sur des notes, sur des cases, sur des attentes. Pas sur toi à proprement parler.
         </p>
         <p>Je te partage quelques stats intéressantes. Selon une étude de L’Étudiant (2023) :</p>
         <ul>
@@ -88,7 +88,7 @@ export default function BlogQuestionnaire() {
           className="img-fluid rounded my-4 w-100"
         />
         <p>
-          Les profs, les conseillers d’orientation, ils font ce qu’ils peuvent — mais ils n’ont pas le temps, c’est le grand problème. On dit qu’il y a en France 1 conseiller d’orientation pour 1500 élèves, c’est juste dingue. Et surtout, déconnecté de la réalité de l’emploi.
+          Les profs, les conseillers d’orientation, ils font ce qu’ils peuvent — mais ils n’ont pas le temps, c’est le grand problème. En France, le chiffre de 1 conseiller d’orientation pour 1500 élèves circule souvent, et c’est juste dingue. Et surtout, déconnecté de la réalité de l’emploi.
         </p>
         <p>
           Résultat : tu peux être nul en maths mais génial en créativité, mauvais à l’écrit mais doué pour convaincre, ou introverti mais ultra stratégique — et personne ne le verra.
@@ -96,28 +96,28 @@ export default function BlogQuestionnaire() {
       </section>
 
       <section>
-        <h2>Ce qu’on ne te dit jamais sur l’orientation</h2>
+        <h2>Ce que le système ne te dit jamais sur l’orientation</h2>
         <p>
-          On te parle de “Parcoursup”, de “filières”, de “bac général ou techno”. Mais encore une fois, jamais de toi. Jamais de qui tu es, de ta motivation profonde, de ce qui fait que tu aimerais te lever le matin.
+          Tu entends parler de “Parcoursup”, de “filières”, de “bac général ou techno”. Mais encore une fois, jamais de toi. Jamais de qui tu es, de ta motivation profonde, de ce qui fait que tu aimerais te lever le matin.
         </p>
         <p>
           Tant que tu ne te connais pas, toutes tes décisions seront floues. Tu peux faire un “bon choix” sur le papier, et te réveiller à 25 ans en te disant “j’aurais peut-être du faire autre chose”.
         </p>
         <p>
-          C’est pas de ta faute. C’est juste qu’on t’a jamais appris à te poser les bonnes questions.
+          C’est pas de ta faute. C’est juste que tu n’as jamais appris à te poser les bonnes questions.
         </p>
       </section>
 
       <section>
-        <h2>Et si on apprenait à se découvrir avant de choisir ?</h2>
+        <h2>Et si tu apprenais à te découvrir avant de choisir ?</h2>
         <p>
           C’est là que Zelia change la donne.
         </p>
         <p>
-          Zelia, c’est pas un simple test d’orientation, un truc chiant qu’on t’oblige à faire basé sur des méthodes anciennes et dépassées. C’est une aventure. Quelque chose de ludique, une sorte de quête pour te découvrir pas à pas.
+          Zelia, c’est pas un simple test d’orientation, un truc chiant imposé sans raison, basé sur des méthodes anciennes et dépassées. C’est une aventure. Quelque chose de ludique, une sorte de quête pour te découvrir pas à pas.
         </p>
         <p>
-          On y a intégré des quiz, des missions, de la gamification, et une IA, notre chère Zélia, qui te parle comme un pote ou une pote — pas comme un prof ou un parent.
+          J’y ai intégré des quiz, des missions, de la gamification, et une IA, notre chère Zélia, qui te parle comme un pote ou une pote — pas comme un prof ou un parent.
         </p>
         <img 
           src="https://images.unsplash.com/photo-1611532736597-de2d4265fba3?w=800&h=400&fit=crop" 
@@ -128,7 +128,7 @@ export default function BlogQuestionnaire() {
           Tu réponds, tu affines, tu compares des pistes, puis tu gardes ce qui te ressemble. Et tu te rends compte que ton orientation, c’est toi qui la façonne.
         </p>
         <p>
-          Pour être honnête, on ne t’aide même pas à trouver le travail parfait, le job de tes rêves. On t’aide à trouver le métier idéal, celui qui est fait pour toi, qui te correspond. Un métier ou plusieurs métiers avec le ou lesquel(s) tu pourrais matcher. Parce qu’avant de “choisir ta voie”, tu dois d’abord te rencontrer.
+          Pour être honnête, je ne t’aide même pas à trouver le travail parfait, le job de tes rêves. Je t’aide à trouver le métier idéal, celui qui est fait pour toi, qui te correspond. Un métier ou plusieurs métiers avec le ou lesquel(s) tu pourrais matcher. Parce qu’avant de “choisir ta voie”, tu dois d’abord te rencontrer.
         </p>
         <div className="my-5 text-center">
           <Link to="/avatar" className="btn btn-primary btn-lg">

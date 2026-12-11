@@ -80,7 +80,7 @@
   border: 2px solid var(--ui-line);
   border-radius: 18px;
   background: var(--ui-lime);
-  box-shadow: 3px 3px 0 var(--ui-line);
+  box-shadow: var(--ui-shadow);
 }
 
 .formation-detail-icon svg {

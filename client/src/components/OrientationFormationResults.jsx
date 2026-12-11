@@ -76,12 +76,14 @@ export default function OrientationFormationResults({ formations, partners, reta
         const level = partner ? offer.diploma_level
           : getNationalAcademicGrade(raw) === 'master' ? 'Grade master' : getDiplomaFamily(raw) || raw.tc
         const score = partner ? offer.match_score : offer.matchScore
+        const reason = partner ? offer.match_reason : offer.matchReason
         const id = partner ? `partner-${offer.id}` : offer.id
         const liked = likedIds.has(id)
         const name = [title, partner ? school : raw.etab_nom, city].filter(Boolean).join(', ')
         return <>
           <div className="formation-lead-head"><strong>{title}</strong>{score != null && <span className="formation-lead-score">{score}%</span>}</div>
           {!partner && raw.etab_nom && <p className="formation-lead-subtitle">{raw.etab_nom}</p>}
+          {reason && <p className="formation-lead-subtitle">En lien avec : {reason}</p>}
           <div className="formation-lead-meta">{level && <span className="formation-lead-chip">{level}</span>}{city && <span className="formation-lead-chip"><i className="ph ph-map-pin" aria-hidden="true" />{city}</span>}</div>
           <FormationInterestButton id={id} name={name} liked={liked} disabled={disabled} onToggleLike={onToggleLike} />
         </>

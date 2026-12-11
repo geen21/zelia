@@ -68,7 +68,7 @@ export default function Niveau32() {
   const firstName = profile?.first_name || 'toi'
 
   const dialogues = useMemo(() => [
-    { text: `${firstName}, on va regarder les compétences utiles pour ton métier.`, durationMs: 2200 },
+    { text: `${firstName}, je vais regarder avec toi les compétences utiles pour ton métier.`, durationMs: 2200 },
     { text: `Les bonnes skills t'aident à progresser plus vite et à te démarquer.`, durationMs: 2200 },
     { text: `Voici une petite liste de compétences à développer en priorité...`, durationMs: 2200 },
   ], [firstName])

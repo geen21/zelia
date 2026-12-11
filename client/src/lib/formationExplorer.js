@@ -114,7 +114,7 @@ export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
       key: `national-${raw.id}`, id: raw.id, source: 'national',
       title: getNationalFormationTitle(raw), school: raw.etab_nom, city: raw.commune || raw.departement,
       level: getNationalAcademicGrade(raw) === 'master' ? 'Grade master' : getDiplomaFamily(raw) || (level ? `Bac +${level}` : ''),
-      score: recommended ? relevance.score : null, reason: recommended ? relevance.matchedGroups[0] : '',
+      score: recommended ? relevance.score : null, reason: recommended ? relevance.reason : '',
       href: `/formations/${getFormationSlug(raw)}`, externalHref: externalFormationHref(raw.etab_url || raw.fiche),
       raw
     }

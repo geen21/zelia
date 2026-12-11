@@ -401,7 +401,12 @@ try {
           if (dashboardGamesOnly) await page.getByRole('link', { name: "Retour à l'accueil", exact: true }).click()
         }
         if (tool.id === 'entretien') {
-          await page.getByLabel('Ta réponse au coach').fill('Mon dernier projet était un site pour mon association.')
+          const answer = page.getByLabel('Ta réponse au coach')
+          await expect(answer).toBeVisible()
+          const answerBox = await answer.boundingBox()
+          assert.ok(answerBox && answerBox.width > 100, `Interview input must be usable at ${viewport.width}px.`)
+          await answer.fill('Mon dernier projet était un site pour mon association.')
+          await expect(answer).toHaveValue('Mon dernier projet était un site pour mon association.')
           await page.getByRole('button', { name: 'Envoyer', exact: true }).click()
           await expect(page.getByText('Peux-tu me donner un exemple de projet concret ?', { exact: true })).toBeVisible()
           if (dashboardGamesOnly) {

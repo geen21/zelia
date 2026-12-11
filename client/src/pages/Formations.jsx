@@ -3,7 +3,7 @@ import axios from 'axios'
 import apiClient from '../lib/api'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 
-const FORMATION_LOADING_MESSAGE = 'Ne quitte pas la page, on cherche parmi 127 498 formations rien que pour toi ;)'
+const FORMATION_LOADING_MESSAGE = 'Ne quitte pas la page, je cherche parmi 127 498 formations rien que pour toi ;)'
 
 export default function Formations({ embedded = false } = {}){
 	const [q, setQ] = useState('')

@@ -7,7 +7,7 @@ const SITUATIONS = [
     id: 'pivot',
     title: 'Situation 1 : Le Pivot Technologique',
     type: 'truefalse',
-    context: "Tu as passé deux jours à préparer une présentation sur un logiciel spécifique. Arrivé en réunion, ton tuteur te dit : \"On change d'outil, on passe sur cette nouvelle application dès maintenant\".",
+    context: "Tu as passé deux jours à préparer une présentation sur un logiciel spécifique. Arrivé en réunion, ton tuteur te dit : \"Je change d'outil, je passe sur cette nouvelle application dès maintenant\".",
     question: "L'adaptabilité, c'est accepter immédiatement le changement sans poser de questions, même si tu ne maîtrises pas le nouvel outil.",
     options: ['Vrai', 'Faux'],
     correctIndex: 1,
@@ -47,7 +47,7 @@ const SITUATIONS = [
     id: 'comfort',
     title: 'Situation 4 : Sortir de sa zone de confort',
     type: 'qcm',
-    context: "Tu as postulé pour être vendeur. En arrivant, on te dit que l'équipe d'inventaire est en sous-effectif et on te demande d'aller compter des stocks en réserve toute la journée.",
+    context: "Tu as postulé pour être vendeur. En arrivant, ton responsable te dit que l'équipe d'inventaire est en sous-effectif et te demande d'aller compter des stocks en réserve toute la journée.",
     question: 'Ta réaction :',
     options: [
       "Désolé, j'ai été embauché pour vendre, pas pour compter des cartons.",
@@ -55,7 +55,7 @@ const SITUATIONS = [
       "C'est différent de ce qui était prévu, mais c'est l'occasion de voir l'envers du décor du magasin."
     ],
     correctIndex: 2,
-    explanation: "C'est ce qu'on appelle le Growth Mindset. L'adaptabilité est une question de perception : voir une corvée comme un apprentissage."
+    explanation: "C'est ce que j’appelle le Growth Mindset. L'adaptabilité est une question de perception : voir une corvée comme un apprentissage."
   },
   {
     id: 'lateral',

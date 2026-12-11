@@ -44,7 +44,7 @@ export const blogPosts = [
   },
   {
     slug: 'pourquoi-ecole-ne-t-aide-pas',
-    title: 'Pourquoi l’école ne t’aide pas à te connaître (et ce qu’on te cache sur l’orientation)',
+    title: 'Pourquoi l’école ne t’aide pas à te connaître (et ce que le système te cache sur l’orientation)',
     description: 'L’école t’apprend à résoudre des équations, mais pas à savoir qui tu es. Découvre pourquoi le système actuel ne t’aide pas à trouver ta voie.',
     category: 'Orientation',
     readingTime: '5 min',

@@ -74,7 +74,7 @@ export default function MetierPage({ initialDocument }) {
     <Container as="main" id="metier-content" className="metier-container">
       {!data ? <section className="metier-empty">
         {state.path === path && state.missing ? <>
-          <p className="metier-eyebrow">On explore une autre piste ?</p>
+          <p className="metier-eyebrow">Je t’aide à explorer une autre piste ?</p>
           <h1>Ce métier n’est pas disponible</h1>
           <p>Cette adresse ne correspond pas à une fiche publiée.</p>
           <Link className="metier-button" to="/metiers/">Explorer les métiers</Link>
@@ -92,7 +92,7 @@ export default function MetierPage({ initialDocument }) {
           <header className="metier-hero ui-enter">
             <p className="metier-eyebrow">Ton futur, pas une case</p>
             <h1>Un métier d’avenir.<br /><span>Et pourquoi pas le tien ?</span></h1>
-            <p>Découvre les métiers et comment l’intelligence artificielle les transforme. Ensuite, on regarde ensemble ce qui te ressemble.</p>
+            <p>Découvre les métiers et comment l’intelligence artificielle les transforme. Ensuite, je regarde avec toi ce qui te ressemble.</p>
             <Link to="/orientation" className="metier-button">Trouver ma voie <span aria-hidden="true">↗</span></Link>
           </header>
           <p className="metier-count">{data.total.toLocaleString('fr-FR')} métiers à explorer · page {data.number} sur {data.totalPages}</p>

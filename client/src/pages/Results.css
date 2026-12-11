@@ -73,7 +73,7 @@
   font-size: 13px;
   font-weight: 750;
   text-decoration: none;
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .results-pill:hover {
@@ -285,7 +285,7 @@
   .results-page > .bilan-card {
     padding: 20px 18px;
     border-radius: 22px;
-    box-shadow: 3px 3px 0 var(--ui-ink);
+    box-shadow: var(--ui-shadow);
   }
 
   .results-pill span {

@@ -464,7 +464,7 @@
 .hero-art__blob {
   border: 2px solid var(--ui-line);
   background: var(--ui-lime);
-  box-shadow: 8px 8px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
   animation: ui-float 6s var(--ui-ease) infinite;
 }
 
@@ -504,7 +504,7 @@
   border-radius: 999px;
   background: var(--ui-surface);
   color: var(--ui-ink);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
   transition:
     transform var(--ui-motion-fast) var(--ui-ease),
     box-shadow var(--ui-motion-fast) ease,
@@ -514,14 +514,14 @@
 .blog-filter:hover {
   transform: translate(-1px, -1px);
   border-color: var(--ui-line);
-  box-shadow: 3px 3px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow-hover);
 }
 
 .blog-filter.is-active {
   border-color: var(--ui-line);
   background: var(--ui-violet);
   color: var(--ui-surface);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .blog-filter:focus-visible {
@@ -548,7 +548,7 @@
 .blog-featured:hover {
   transform: translate(-2px, -2px);
   border-color: var(--ui-line);
-  box-shadow: 6px 6px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow-hover);
 }
 
 .blog-page__grid .blog-card--visual,
@@ -680,7 +680,7 @@
   border: 1.5px solid var(--ui-line);
   border-radius: 999px;
   background: var(--ui-lime);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
   color: var(--ui-ink);
   animation: blog-cover-sticker-float 5.4s var(--ui-ease) infinite;
 }
@@ -908,7 +908,7 @@
   border: 1.5px solid var(--ui-line);
   border-radius: 3px;
   background: var(--ui-lime);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .blog-article__main :is(p, ul, ol) {
@@ -942,7 +942,7 @@
 
 .blog-article__cta:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .blog-article__back {
@@ -1050,7 +1050,7 @@
 .editorial-related__grid > a {
   background: var(--ui-soft);
   color: var(--ui-ink);
-  box-shadow: 3px 3px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .editorial-related__grid > a:hover {

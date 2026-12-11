@@ -38,7 +38,7 @@
   border: 2px solid var(--ui-line);
   border-radius: 32px;
   background: var(--ui-lime-soft);
-  box-shadow: 6px 6px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .school-hero-copy { max-width: 680px; min-width: 0; }
@@ -348,7 +348,7 @@
     margin-top: 20px;
     padding: 24px 20px;
     border-radius: 24px;
-    box-shadow: 4px 4px 0 var(--ui-ink);
+    box-shadow: var(--ui-shadow);
   }
   .school-hero-actions { flex-direction: column; }
   .school-hero-actions > * { width: 100%; }

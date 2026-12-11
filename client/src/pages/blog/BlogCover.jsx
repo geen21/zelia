@@ -7,7 +7,7 @@ export default function BlogCover({ post, featured = false }) {
       {post.cover ? (
         <div className="blog-cover__insight">
           <div className="blog-cover__insight-top">
-            <span>Zelia décrypte</span>
+            <span>zélia décrypte</span>
             <i className={`ph ${post.cover.icon}`} />
           </div>
           <strong className="blog-cover__value">{post.cover.value}</strong>

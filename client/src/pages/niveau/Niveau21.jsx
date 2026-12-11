@@ -91,7 +91,7 @@ function normalizeFilieres(raw) {
 function fallbackFaisabilite() {
   return {
     ok: true,
-    message: 'Tes choix restent cohérents. On les garde comme pistes de travail et on les affinera dans les prochains modules.'
+    message: 'Tes choix restent cohérents. Je les garde comme pistes de travail et je les affinerai dans les prochains modules.'
   }
 }
 
@@ -276,7 +276,7 @@ Réponds UNIQUEMENT avec le JSON, sans texte autour.`
   // Second round of dialogues after filières selection
   const [confirmDialogueIndex, setConfirmDialogueIndex] = useState(0)
   const confirmDialogues = [
-    { text: `Super alors on avance comme ça ${firstName}, on va vraiment appuyer sur ces filières là durant la suite de ton parcours.`, durationMs: 2200 },
+    { text: `Super, alors je poursuis comme ça ${firstName} et je vais vraiment appuyer sur ces filières-là durant la suite de ton parcours.`, durationMs: 2200 },
     { text: `Est-ce que tu peux m'indiquer tes notes aujourd'hui par matière ? Je te dirai honnêtement si ces notes sont envisageables pour toi.`, durationMs: 2500 },
     { text: `Tu n'es pas obligé de mettre toutes les matières mais les plus importantes.`, durationMs: 1800 }
   ]

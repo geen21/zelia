@@ -48,7 +48,7 @@ function useTypewriter(message, durationMs) {
 
 const SCHOOL_SEARCH_LIMIT = 20
 const MIN_RECOMMENDED_SCHOOLS = 5
-const SCHOOL_LOADING_MESSAGE = 'Ne quitte pas la page, on cherche parmi 127 498 formations rien que pour toi ;)'
+const SCHOOL_LOADING_MESSAGE = 'Ne quitte pas la page, je cherche parmi 127 498 formations rien que pour toi ;)'
 
 function formationKey(formation) {
   const nm = Array.isArray(formation?.nm) ? formation.nm.find(Boolean) : formation?.nm
@@ -133,11 +133,11 @@ export default function Niveau23() {
 
   const dialogueText = (() => {
     if (phase === 'loading') return SCHOOL_LOADING_MESSAGE
-    if (phase === 'intro') return `Bon avec tout ce qu'on s'est dit ${firstName}, je peux désormais te proposer une liste d'écoles qui te correspondent bien !`
+    if (phase === 'intro') return `Bon, avec tout ce que tu m’as raconté ${firstName}, je peux désormais te proposer une liste d'écoles qui te correspondent bien !`
     if (phase === 'list') return 'Voici la liste :'
-    if (phase === 'selected') return 'Super, si ces écoles te plaisent, on peut te mettre directement en lien avec elles !'
-    if (phase === 'contact') return "Tu acceptes qu'on donne quelques informations à ces écoles afin qu'elles te contactent ?"
-    if (phase === 'end') return 'Très bien, bon on avance bien, tu as désormais les écoles, les métiers que tu veux faire, on avance super bien !'
+    if (phase === 'selected') return 'Super, si ces écoles te plaisent, je peux te mettre directement en lien avec elles !'
+    if (phase === 'contact') return "Tu acceptes que je donne quelques informations à ces écoles afin qu'elles te contactent ?"
+    if (phase === 'end') return 'Très bien, tu progresses vraiment bien : tu as désormais les écoles et les métiers que tu veux faire !'
     return ''
   })()
 

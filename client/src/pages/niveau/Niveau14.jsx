@@ -63,7 +63,6 @@ function formatProfileContext(profile) {
   add('Prénom', profile.first_name || profile.prenom)
   add('Nom', profile.last_name || profile.nom)
   add('Âge', profile.age)
-  add('Genre', profile.gender || profile.genre)
   add('Département', profile.department || profile.departement)
   add('École/Formation', profile.school || profile.ecole)
   add('Téléphone', profile.phone_number || profile.numero_telephone || profile.numeroTelephone)
@@ -210,10 +209,10 @@ export default function Niveau14() {
   }, [profile])
 
   const dialogue = useMemo(() => {
-    const line1 = `On va te générer une lettre de motivation${firstName ? ` ${firstName}` : ''} !`
+    const line1 = `Je vais te générer une lettre de motivation${firstName ? ` ${firstName}` : ''} !`
     return ([
       { type: 'text', text: line1, durationMs: 1800 },
-      { type: 'text', text: "Avec ce qu'on s'est dit ensemble ça va m'aider pour te générer ta lettre de motivation parfaite", durationMs: 2600 },
+      { type: 'text', text: "Avec ce que tu m’as raconté, je vais pouvoir te générer ta lettre de motivation parfaite", durationMs: 2600 },
       { type: 'text', text: "Choisis un métier et je te prépare une lettre de motivation adaptée.", durationMs: 2000 }
     ])
   }, [firstName])

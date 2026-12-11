@@ -123,7 +123,7 @@ export default function Lettre(){
 					</div>
 					<div className="lettre-submit">
 						<button className="lettre-generate" onClick={generate} disabled={loading || (!selected && !query)}>
-							{loading ? 'On génère...' : 'Générer'}
+							{loading ? 'Je génère...' : 'Générer'}
 						</button>
 					</div>
 					{error && <p className="tool-error lettre-form-error" role="alert">{error}</p>}

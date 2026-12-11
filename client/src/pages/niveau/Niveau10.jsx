@@ -156,7 +156,7 @@ export default function Niveau10() {
   }, [navigate])
 
   const bubble = useMemo(() => {
-    if (phase === STEP_INTRO) return { text: "Avant d'obtenir ton bilan, on aimerait avoir ton avis :", durationMs: 1400 }
+    if (phase === STEP_INTRO) return { text: "Avant d'obtenir ton bilan, j’aimerais avoir ton avis :", durationMs: 1400 }
     if (phase === STEP_Q1) return { text: "As-tu obtenu des idées intéressantes pour ton parcours pro grâce à moi ?", durationMs: 1600 }
     if (phase === STEP_Q2) return { text: "Tu recommanderais l'application à tes amis ?", durationMs: 1200 }
     return { text: 'Voici ton bilan', durationMs: 800 }
@@ -966,8 +966,8 @@ function Niveau10Legacy_DISABLED() {
       setStatusBanner({
         tone: 'success',
         text: data?.alreadyJoined
-          ? 'Tu es déjà sur la liste d’attente. On revient très vite vers toi !'
-          : 'Inscription confirmée ! On t’avertit dès que Zélia+ est prêt.'
+          ? 'Tu es déjà sur la liste d’attente. Je reviens très vite vers toi !'
+          : 'Inscription confirmée ! Je t’avertis dès que Zélia+ est prêt.'
       })
       setError('')
     } catch (err) {
@@ -1039,7 +1039,7 @@ function Niveau10Legacy_DISABLED() {
         <div className="rounded-3xl border border-gray-200 bg-white p-6 text-sm shadow-card md:p-8">
           <h2 className="text-xl font-bold text-gray-900">Tu as atteint le dernier niveau</h2>
           <p className="mt-3 text-gray-600">
-            Tu as atteint le dernier niveau de cette version gratuite :) Si tu souhaites continuer pour approfondir tes connaissances (rencontres métiers, jobs, inspirations, mini exercices pour préciser tes choix...), inscris-toi sur la liste d’attente et on te prévient quand tout est prêt !
+            Tu as atteint le dernier niveau de cette version gratuite :) Si tu souhaites continuer pour approfondir tes connaissances (rencontres métiers, jobs, inspirations, mini exercices pour préciser tes choix...), inscris-toi sur la liste d’attente et je te préviens quand tout est prêt !
           </p>
           <p className="mt-3 text-gray-600">
             Tu pourras activer Zélia+.
@@ -1062,7 +1062,7 @@ function Niveau10Legacy_DISABLED() {
             <div className="flex-1">
               <div className="relative w-full rounded-2xl bg-black px-5 py-4 text-white md:px-6 md:py-5">
                 <p className="min-h-[3.5rem] whitespace-pre-wrap text-base leading-relaxed md:text-lg">
-                  Insère les e-mails des personnes qui peuvent te donner accès à Zélia+. On leur envoie ton dossier en PDF.
+                  Insère les e-mails des personnes qui peuvent te donner accès à Zélia+. Je leur envoie ton dossier en PDF.
                 </p>
                 <div className="absolute -left-2 top-6 h-0 w-0 border-b-8 border-r-8 border-t-8 border-b-transparent border-r-black border-t-transparent" />
               </div>
@@ -1234,7 +1234,7 @@ function Niveau10Legacy_DISABLED() {
 
               {waitlistJoined && (
                 <p className="text-sm text-gray-500">
-                  Inscription enregistrée{waitlistJoinDateLabel ? ` le ${waitlistJoinDateLabel}` : ''}. On te tient informé·e par e-mail.
+                  Inscription enregistrée{waitlistJoinDateLabel ? ` le ${waitlistJoinDateLabel}` : ''}. Je te tiens informé·e par e-mail.
                 </p>
               )}
 

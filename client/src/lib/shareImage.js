@@ -1,11 +1,13 @@
 const ZELIA_COLORS = {
-  bg: '#f7f9fc',
-  accent1: '#c1ff72',
-  accent2: '#f68fff',
-  text: '#000000'
+  bg: '#fbf8f3',
+  accent1: '#d6fb8c',
+  accent2: '#f7c6ee',
+  text: '#141414'
 }
 
 const DEFAULT_LOGO_PATH = '/assets/images/logo-dark.png'
+const DISPLAY_FONT_STACK = '"Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
+const BODY_FONT_STACK = '"Nunito", system-ui, sans-serif'
 
 const ZELIA_ARCHETYPE_KEYS = {
   'ZL-01': 'visionnaire',
@@ -174,20 +176,10 @@ async function ensureCanvasFontsLoaded() {
     await clashFace.load()
     document.fonts.add(clashFace)
 
-    try {
-      const bricolageFace = new FontFace(
-        'Bricolage Grotesque',
-        'url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap")'
-      )
-      await bricolageFace.load()
-      document.fonts.add(bricolageFace)
-    } catch (bricolageError) {
-      console.warn('Bricolage Grotesque not available, using ShareClashGrotesk', bricolageError)
-    }
-
-    await document.fonts.load('800 88px "Bricolage Grotesque", "ShareClashGrotesk"')
-    await document.fonts.load('800 64px "Bricolage Grotesque", "ShareClashGrotesk"')
-    await document.fonts.load('800 48px "Bricolage Grotesque", "ShareClashGrotesk"')
+    await document.fonts.load(`800 88px ${DISPLAY_FONT_STACK}`)
+    await document.fonts.load(`800 64px ${DISPLAY_FONT_STACK}`)
+    await document.fonts.load(`800 48px ${DISPLAY_FONT_STACK}`)
+    await document.fonts.load(`600 50px ${BODY_FONT_STACK}`)
   } catch (error) {
     console.warn('Canvas font load failed, falling back to system fonts', error)
   }
@@ -277,7 +269,7 @@ export async function generateZeliaShareImage({
     ctx.fillStyle = colors.accent1
     ctx.fillRect(0, 0, width, 80)
 
-    ctx.fillStyle = '#c1ff72'
+    ctx.fillStyle = ZELIA_COLORS.accent1
     ctx.fillRect(0, height - 200, width, 200)
 
     try {
@@ -297,7 +289,7 @@ export async function generateZeliaShareImage({
     const title = shareData.zeliaProfile || analysis?.personalityType || 'Profil Zélia'
     
     ctx.fillStyle = colors.text
-    ctx.font = '800 120px "Bricolage Grotesque", "ShareClashGrotesk", system-ui, -apple-system, sans-serif'
+    ctx.font = `800 120px ${DISPLAY_FONT_STACK}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
 
@@ -352,13 +344,13 @@ export async function generateZeliaShareImage({
       ? shareData.qualities
       : deriveTopCompetences(analysis, 3)
 
-    ctx.font = '800 80px "Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
+    ctx.font = `800 80px ${DISPLAY_FONT_STACK}`
     ctx.fillStyle = colors.text
     ctx.textAlign = 'center'
     const qualitiesY = titleY + 150
     ctx.fillText('Tes qualités', width / 2, qualitiesY)
 
-    ctx.font = '600 32px system-ui, -apple-system, sans-serif'
+    ctx.font = `600 32px ${BODY_FONT_STACK}`
     let qualityY = qualitiesY + 80
     qualities.forEach((quality, index) => {
       const padX = 30
@@ -375,7 +367,7 @@ export async function generateZeliaShareImage({
 
       const pillGradient = ctx.createLinearGradient(x, y, x + pillW, y + pillH)
       const color1 = index % 2 === 0 ? colors.accent1 : colors.accent2
-      const color2 = index % 2 === 0 ? '#a8f542' : '#e859d9'
+      const color2 = index % 2 === 0 ? ZELIA_COLORS.accent1 : ZELIA_COLORS.accent2
       pillGradient.addColorStop(0, color1)
       pillGradient.addColorStop(1, color2)
 
@@ -390,8 +382,8 @@ export async function generateZeliaShareImage({
       ctx.closePath()
       ctx.fill()
 
-      ctx.fillStyle = '#000'
-      ctx.font = '600 32px system-ui, -apple-system, sans-serif'
+      ctx.fillStyle = colors.text
+      ctx.font = `600 32px ${BODY_FONT_STACK}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       textLines.forEach((lineText, lineIndex) => {
@@ -409,10 +401,10 @@ export async function generateZeliaShareImage({
 
     const skillsTitleY = qualityY + 20
     ctx.fillStyle = colors.text
-    ctx.font = '800 80px "Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
+    ctx.font = `800 80px ${DISPLAY_FONT_STACK}`
     ctx.fillText('Top compétences', width / 2 + 20, skillsTitleY)
 
-    ctx.font = '600 50px system-ui, -apple-system, sans-serif'
+    ctx.font = `600 50px ${BODY_FONT_STACK}`
     ctx.fillStyle = colors.text
     let skillsY = skillsTitleY + 80
 
@@ -427,15 +419,15 @@ export async function generateZeliaShareImage({
       ctx.arc(circleX, circleY, 25, 0, Math.PI * 2)
       ctx.fill()
 
-      ctx.fillStyle = '#000'
-      ctx.font = '700 28px system-ui, sans-serif'
+      ctx.fillStyle = ZELIA_COLORS.text
+      ctx.font = `700 28px ${BODY_FONT_STACK}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText(String(index + 1), circleX, circleY - 2)
       ctx.restore()
 
       ctx.fillStyle = colors.text
-      ctx.font = '600 50px system-ui, -apple-system, sans-serif'
+      ctx.font = `600 50px ${BODY_FONT_STACK}`
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
       ctx.fillText(label, width / 2 - 200, skillsY + 5)
@@ -483,7 +475,7 @@ export async function generatePersonaShareCard({
     canvas.height = height
     const ctx = canvas.getContext('2d')
 
-    ctx.fillStyle = '#fffbf7'
+    ctx.fillStyle = ZELIA_COLORS.bg
     ctx.fillRect(0, 0, width, height)
 
     const cardX = 70
@@ -491,7 +483,7 @@ export async function generatePersonaShareCard({
     const cardW = width - cardX * 2
     const cardH = height - 150
     const centerX = width / 2
-    const posterBackground = persona.avatar?.bg || '#fffbf7'
+    const posterBackground = persona.avatar?.bg || ZELIA_COLORS.bg
 
     // Keep the same persona identity and colors as the on-screen card.
     ctx.fillStyle = posterBackground
@@ -500,14 +492,14 @@ export async function generatePersonaShareCard({
     ctx.strokeStyle = 'rgba(0,0,0,0.08)'
     ctx.lineWidth = 3
     ctx.stroke()
-    ctx.fillStyle = '#c1ff72'
+    ctx.fillStyle = ZELIA_COLORS.accent1
     drawRoundedRect(ctx, cardX + 80, cardY, cardW - 160, 14, 7)
     ctx.fill()
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    ctx.fillStyle = '#6b7280'
-    ctx.font = '800 30px "Bricolage Grotesque", system-ui, sans-serif'
+    ctx.fillStyle = '#6b6660'
+    ctx.font = `800 30px ${DISPLAY_FONT_STACK}`
     ctx.fillText('TON PROFIL ZÉLIA', centerX, cardY + 70)
 
     if (avatarUrl) {
@@ -529,8 +521,8 @@ export async function generatePersonaShareCard({
       }
     }
 
-    ctx.fillStyle = '#000'
-    ctx.font = '800 78px "Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
+    ctx.fillStyle = ZELIA_COLORS.text
+    ctx.font = `800 78px ${DISPLAY_FONT_STACK}`
     const nameLines = wrapText(ctx, persona.name || '', cardW - 130).slice(0, 2)
     let cursorY = cardY + 410
     nameLines.forEach((line) => {
@@ -538,8 +530,8 @@ export async function generatePersonaShareCard({
       cursorY += 84
     })
 
-    ctx.fillStyle = '#4b5563'
-    ctx.font = '500 33px "Bricolage Grotesque", system-ui, sans-serif'
+    ctx.fillStyle = '#6b6660'
+    ctx.font = `500 33px ${BODY_FONT_STACK}`
     const taglineLines = wrapText(ctx, persona.tagline || '', cardW - 170).slice(0, 3)
     cursorY += 16
     taglineLines.forEach((line) => {
@@ -549,7 +541,7 @@ export async function generatePersonaShareCard({
 
     const drawPills = (items, colors, top) => {
       if (!items.length) return top
-      ctx.font = '700 29px "Bricolage Grotesque", system-ui, sans-serif'
+      ctx.font = `700 29px ${BODY_FONT_STACK}`
       const gap = 16
       const padX = 26
       const pillH = 60
@@ -573,7 +565,7 @@ export async function generatePersonaShareCard({
           ctx.fillStyle = color
           drawRoundedRect(ctx, x, top + rowIndex * (pillH + 14), pill.pillW, pillH, pillH / 2)
           ctx.fill()
-          ctx.fillStyle = color === '#111827' ? '#c1ff72' : '#000'
+          ctx.fillStyle = color === '#141414' ? ZELIA_COLORS.accent1 : ZELIA_COLORS.text
           ctx.textBaseline = 'middle'
           ctx.fillText(pill.item, x + pill.pillW / 2, top + rowIndex * (pillH + 14) + pillH / 2 + 2)
           ctx.textBaseline = 'top'
@@ -587,15 +579,15 @@ export async function generatePersonaShareCard({
     const domaines = (persona.domaines || []).slice(0, 3)
     if (traits.length) {
       ctx.fillStyle = 'rgba(0,0,0,0.45)'
-      ctx.font = '800 24px "Bricolage Grotesque", system-ui, sans-serif'
+      ctx.font = `800 24px ${DISPLAY_FONT_STACK}`
       ctx.fillText('COMPETENCES CLES', centerX, cursorY + 32)
-      cursorY = drawPills(traits, ['#c1ff72', '#f68fff', '#111827'], cursorY + 78)
+      cursorY = drawPills(traits, [ZELIA_COLORS.accent1, ZELIA_COLORS.accent2, '#141414'], cursorY + 78)
     }
     if (domaines.length) {
       ctx.fillStyle = 'rgba(0,0,0,0.45)'
-      ctx.font = '800 24px "Bricolage Grotesque", system-ui, sans-serif'
+      ctx.font = `800 24px ${DISPLAY_FONT_STACK}`
       ctx.fillText('OU TU PEUX EXCELLER', centerX, cursorY + 22)
-      ctx.font = '700 27px "Bricolage Grotesque", system-ui, sans-serif'
+      ctx.font = `700 27px ${BODY_FONT_STACK}`
       const domainLines = domaines.map((domaine) => `✓  ${domaine}`)
       drawPills(domainLines, ['rgba(255,255,255,0.72)'], cursorY + 66)
     }
@@ -607,8 +599,8 @@ export async function generatePersonaShareCard({
       const logoH = (logoImg.height / logoImg.width) * logoW
       ctx.drawImage(logoImg, centerX - logoW / 2, height - 90 - logoH / 2, logoW, logoH)
     } catch {
-      ctx.fillStyle = '#000'
-      ctx.font = '800 42px "Bricolage Grotesque", "ShareClashGrotesk", system-ui, sans-serif'
+      ctx.fillStyle = ZELIA_COLORS.text
+      ctx.font = `800 42px ${DISPLAY_FONT_STACK}`
       ctx.fillText('zelia.fr', centerX, height - 110)
     }
 

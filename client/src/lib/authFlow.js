@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
-import { orientationAPI, usersAPI } from './api'
+import { usersAPI } from './api'
 import { SCHOOL_SHARING_VERSION } from './schoolSharing'
+import { currentProgressAnswers } from './orientationBank.js'
+import { readOrientationAttempt } from './orientationAttempt.js'
 
 const AUTH_AFTER_KEY = 'zelia_auth_after'
 const REGISTRATION_CONSENT_KEY = 'registration_consent'
@@ -31,7 +33,8 @@ export function resolveAuthAfter(explicitAfter = '') {
 
 export function getAuthTarget(after = '') {
   const resolved = resolveAuthAfter(after)
-  if (resolved === 'orientation-analysis') return '/orientation'
+  if (resolved === 'orientation-analysis' || (readOrientationAttempt()?.status !== 'saved' &&
+    Object.keys(currentProgressAnswers(getStoredJson('answers_progress'))).length)) return '/orientation'
   if (resolved === 'results' || localStorage.getItem('answers_cache')) return '/app/results'
   return '/app'
 }
@@ -40,6 +43,8 @@ export function getOnboardingCache() {
   const avatarConfig = getStoredJson('avatar_cfg')
   const avatarUrl = localStorage.getItem('avatar_url') || ''
   const answersPayload = getStoredJson('answers_cache', {})
+  const progressAnswers = currentProgressAnswers(getStoredJson('answers_progress'))
+  const cachedAnswers = answersPayload?.answers ?? answersPayload?.responses
   const microProfile = getStoredJson('orientation_micro_profile', {})
   const registrationDepartment = getStoredJson('registration_department', {})
   const registrationConsent = getStoredJson(REGISTRATION_CONSENT_KEY, {})
@@ -48,11 +53,9 @@ export function getOnboardingCache() {
     avatarData: avatarConfig && avatarUrl
       ? { ...avatarConfig, url: avatarUrl, provider: 'dicebear/lorelei' }
       : null,
-    answers: Array.isArray(answersPayload?.answers)
-      ? answersPayload.answers
-      : Array.isArray(answersPayload?.responses)
-        ? answersPayload.responses
-        : [],
+    answers: Array.isArray(cachedAnswers)
+      ? cachedAnswers.filter((entry) => entry && Object.hasOwn(progressAnswers, entry.question_id) && progressAnswers[entry.question_id] === entry.answer)
+      : [],
     microProfile: microProfile && typeof microProfile === 'object' ? microProfile : {},
     registrationDepartment: registrationDepartment && typeof registrationDepartment === 'object'
       ? registrationDepartment
@@ -132,7 +135,7 @@ export function clearOnboardingCache() {
   localStorage.removeItem(AUTH_AFTER_KEY)
 }
 
-export async function persistAuthSessionAndOnboarding({ after = '', profileData = null, submitAnswers = true } = {}) {
+export async function persistAuthSessionAndOnboarding({ after = '', profileData = null } = {}) {
   const { data } = await supabase.auth.getSession()
   const session = data?.session
   if (!session?.access_token) throw new Error('Session Supabase introuvable')
@@ -140,6 +143,8 @@ export async function persistAuthSessionAndOnboarding({ after = '', profileData 
   localStorage.setItem('supabase_auth_token', session.access_token)
 
   const cache = getOnboardingCache()
+  const attempt = readOrientationAttempt()
+  const ownsDraft = !attempt?.userId || attempt.userId === session.user?.id
   const updates = { ...(profileData || {}) }
   if (cache.registrationDepartment?.code) {
     updates.department = cache.registrationDepartment.code
@@ -154,13 +159,12 @@ export async function persistAuthSessionAndOnboarding({ after = '', profileData 
     updates.contact_preference = Boolean(cache.registrationConsent.accept_data_transfer)
     updates.institution_data = {
       ...(updates.institution_data || {}),
-      newsletter_opt_in: Boolean(cache.registrationConsent.newsletter_opt_in),
       accept_terms: Boolean(cache.registrationConsent.accept_terms),
       accept_data_transfer: Boolean(cache.registrationConsent.accept_data_transfer),
       terms_accepted_at: cache.registrationConsent.terms_accepted_at || new Date().toISOString()
     }
   }
-  if (cache.avatarData) {
+  if (ownsDraft && cache.avatarData) {
     updates.avatar_json = cache.avatarData
     updates.avatar = cache.avatarData.url || cache.avatarData.provider
   }
@@ -181,23 +185,14 @@ export async function persistAuthSessionAndOnboarding({ after = '', profileData 
     department: cache.registrationDepartment?.code || cache.microProfile?.department || '',
     department_name: cache.registrationDepartment?.name || cache.microProfile?.department_name || ''
   })
-  if (microEntries.length) {
+  const target = getAuthTarget(after)
+  if (ownsDraft && target !== '/orientation' && !attempt && microEntries.length) {
     await usersAPI.saveExtraInfo(microEntries).catch((error) => {
       console.warn('Micro profile onboarding save failed:', error)
     })
   }
 
-  const resolvedAfter = resolveAuthAfter(after)
-  const resumeOrientation = resolvedAfter === 'orientation-analysis'
-
-  if (submitAnswers && cache.answers.length && !resumeOrientation) {
-    await orientationAPI.submitInitialAnswers(cache.answers).catch((error) => {
-      console.warn('Questionnaire onboarding submit failed:', error)
-    })
-  }
-
-  const target = getAuthTarget(after)
-  if (resumeOrientation) {
+  if (target === '/orientation') {
     localStorage.setItem('orientation_resume_after_auth', 'analysis')
     localStorage.removeItem(AUTH_AFTER_KEY)
   } else {

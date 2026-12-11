@@ -18,7 +18,7 @@ const DIALOGUE_STEPS = [
   },
   {
     id: 'intro-3',
-    text: 'Ici, on avance avec honnêteté pour viser juste.',
+    text: 'Ici, je t’aide à avancer avec honnêteté pour viser juste.',
     durationMs: 800
   },
   {

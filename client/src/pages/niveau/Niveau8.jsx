@@ -342,7 +342,7 @@ export default function Niveau8() {
                   {phase === 'intro' ? (
                     <>{typed}</>
                   ) : phase === 'watch' ? (
-                    <>Regarde la vidéo à droite, puis on continue.</>
+                    <>Regarde la vidéo à droite, puis je continue avec toi.</>
                   ) : null}
                 </div>
                 <div className="absolute -left-2 top-6 w-0 h-0 border-t-8 border-b-8 border-r-8 border-t-transparent border-b-transparent border-r-black" />

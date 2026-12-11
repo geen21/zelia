@@ -92,9 +92,12 @@ export function pageFor(query, max = 200) {
 }
 
 export function redactLead(lead, admin = false) {
-  if (lead.revealed || admin) return lead
+  const redacted = { ...lead }
+  delete redacted.genre
+  delete redacted.gender
+  if (lead.revealed || admin) return redacted
   return {
-    ...lead,
+    ...redacted,
     nom: lead.nom ? `${lead.nom[0]}***` : '',
     email: '***@***',
     ...(lead.telephone !== undefined ? { telephone: lead.telephone ? '•• •• •• •• ••' : '' } : {})

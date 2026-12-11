@@ -545,7 +545,7 @@ export default function Niveau4() {
       {phase === 'generating' && (
         <div className="tool-panel n4-card n4-state">
           <div className="n4-dots" aria-hidden="true"><span /><span /><span /></div>
-          <p>On analyse tes réponses, ça peut prendre jusqu'à une minute…</p>
+          <p>J’analyse tes réponses, ça peut prendre jusqu'à une minute…</p>
         </div>
       )}
 

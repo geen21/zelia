@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import express from 'express'
 import { PGlite } from '@electric-sql/pglite'
 import { renderCallbackCalendar, createOrientationCallbacksRouter } from '../routes/orientationCallbacks.js'
+import { createAdminRouter } from '../routes/admin.js'
 
 const first = '00000000-0000-4000-8000-000000000001'
 const second = '00000000-0000-4000-8000-000000000002'
@@ -132,4 +133,67 @@ test('the advisor can use a private booking number or reuse the partner number w
     { p_user: second, p_slot: slot.id, p_phone: '07 11 22 33 44' },
     { p_user: first, p_slot: slot.id, p_phone: phone }
   ], 'Only the booking RPC receives the number; no school selection or profile is written.')
+})
+
+test('the back-office slot list names each student so the advisor knows who to invite', async (t) => {
+  const slot = (suffix, status, user, startsAt) => ({
+    id: `00000000-0000-4000-8000-0000000000${suffix}`, starts_at: startsAt, status, user_id: user,
+    phone: user ? '+33688715250' : null, booked_at: user ? '2099-12-10T12:58:00Z' : null, created_at: '2099-12-01T09:00:00Z'
+  })
+  const rows = [
+    slot('21', 'booked', first, '2099-12-15T13:00:00Z'), slot('22', 'cancelled', first, '2099-12-14T13:00:00Z'),
+    slot('23', 'completed', second, '2099-12-13T13:00:00Z'), slot('24', 'open', null, '2099-12-16T13:00:00Z')
+  ]
+  const reads = []
+  const lookups = []
+  let lookupError = null
+  const db = {
+    from(table) {
+      const read = { table, filters: [] }
+      reads.push(read)
+      return {
+        select(fields) { read.fields = fields; return this },
+        in(field, values) { read.filters.push([field, values]); return this },
+        gt() { return this }, eq() { return this }, ilike() { return this }, order() { return this }, range() { return this },
+        then: (resolve) => Promise.resolve(table === 'profiles'
+          ? { data: [{ id: first, first_name: 'Camille', last_name: 'Martin' }], error: null }
+          : { data: rows, count: rows.length, error: null }).then(resolve)
+      }
+    },
+    auth: {
+      admin: {
+        async getUserById(id) {
+          lookups.push(id)
+          return lookupError ? { data: { user: null }, error: lookupError }
+            : { data: { user: { id, email: id === first ? 'camille@example.com' : 'eleve@example.com' } }, error: null }
+        }
+      }
+    }
+  }
+  const app = express()
+  app.use(createAdminRouter({
+    db, authenticateToken(req, res, next) { req.user = { id: first }; next() },
+    requirePlatformAdmin(req, res, next) { next() }, isProtectedAdmin: () => false
+  }))
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() }))
+  const list = () => fetch(`http://127.0.0.1:${server.address().port}/orientation-callbacks?status=all`)
+
+  const response = await list()
+  assert.equal(response.status, 200)
+  assert.deepEqual((await response.json()).items, [
+    { ...rows[0], first_name: 'Camille', last_name: 'Martin', email: 'camille@example.com' },
+    { ...rows[1], first_name: 'Camille', last_name: 'Martin', email: 'camille@example.com' },
+    { ...rows[2], first_name: null, last_name: null, email: 'eleve@example.com' },
+    rows[3]
+  ], 'Booked slots carry the student identity; a student without a profile still has an email; open slots stay anonymous.')
+  assert.deepEqual(lookups, [first, second], 'One Auth lookup per student, not per slot.')
+  assert.deepEqual(reads.filter(({ table }) => table === 'profiles').map(({ fields, filters }) => ({ fields, filters })),
+    [{ fields: 'id,first_name,last_name', filters: [['id', [first, second]]] }], 'Only names are read from profiles.')
+
+  t.mock.method(console, 'error', () => {})
+  lookupError = { status: 404, message: 'User not found' }
+  const failed = await list()
+  assert.equal(failed.status, 500, 'A failed lookup never returns a list missing its student or a misleading 404.')
 })

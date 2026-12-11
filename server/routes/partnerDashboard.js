@@ -124,7 +124,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
     let detail = null
     if (lead.detailedAllowed && (lead.revealed || admin)) {
       const [profile, answers, extraInfo, analysis] = await Promise.all([
-        checked(db.from('profiles').select('first_name,last_name,age,gender,department,school,phone_number').eq('id', lead.user_id).maybeSingle()),
+        checked(db.from('profiles').select('first_name,last_name,age,department,school,phone_number').eq('id', lead.user_id).maybeSingle()),
         readAll(() => db.from('user_responses').select('id,question_id,response,questions(content)').eq('user_id', lead.user_id).eq('questionnaire_type', 'inscription').order('question_id').order('id')),
         readAll(() => db.from('informations_complementaires').select('question_id,question_text,answer_text,created_at,id').eq('user_id', lead.user_id)
           .like('question_id', 'orientation_%').neq('question_id', 'orientation_final_selection').neq('question_id', 'orientation_recommendations').order('created_at', { ascending: false }).order('id', { ascending: false })),

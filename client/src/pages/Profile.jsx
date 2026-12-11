@@ -31,7 +31,6 @@ const editableFields = [
   { key: 'firstName', label: 'Prénom', type: 'text', placeholder: 'Ton prénom', autoComplete: 'given-name' },
   { key: 'lastName', label: 'Nom', type: 'text', placeholder: 'Ton nom', autoComplete: 'family-name' },
   { key: 'age', label: 'Âge', type: 'number', placeholder: 'ex: 18' },
-  { key: 'gender', label: 'Genre', type: 'text', placeholder: 'ex: Femme / Homme / Autre' },
   { key: 'department', label: 'Département', type: 'text', placeholder: 'ex: 75' },
   { key: 'school', label: 'École / Formation', type: 'text', placeholder: 'Ton établissement', autoComplete: 'organization' },
   { key: 'phoneNumber', label: 'Téléphone', type: 'tel', placeholder: 'ex: 06 12 34 56 78', autoComplete: 'tel' }
@@ -42,7 +41,6 @@ function mapProfileToForm(profile) {
     firstName: profile?.first_name || profile?.prenom || '',
     lastName: profile?.last_name || profile?.nom || '',
     age: profile?.age != null ? String(profile.age) : '',
-    gender: profile?.gender || profile?.genre || '',
     department: profile?.department || profile?.departement || '',
     school: profile?.school || profile?.ecole || '',
     phoneNumber: profile?.phone_number || profile?.numero_telephone || profile?.numeroTelephone || ''
@@ -488,7 +486,6 @@ export default function Profile() {
         first_name: formData.firstName.trim() || null,
         last_name: formData.lastName.trim() || null,
         age: formData.age ? Number(formData.age) : null,
-        gender: formData.gender || null,
         department: formData.department || null,
         school: formData.school || null,
         phone_number: formData.phoneNumber || null
@@ -519,7 +516,7 @@ export default function Profile() {
         </header>
         <div className="zp-card zp-state" role={error ? 'alert' : 'status'} aria-busy={loading}>
           <i className={`ph ${error ? 'ph-warning-circle' : 'ph-spinner-gap zp-spin'}`} aria-hidden="true" />
-          <h2>{error ? 'Petit contretemps…' : 'On prépare ton espace…'}</h2>
+          <h2>{error ? 'Petit contretemps…' : 'Je prépare ton espace…'}</h2>
           <p>{error || 'Encore un instant, ton profil arrive.'}</p>
           {error && <button type="button" className="zp-button zp-button--ink" onClick={() => window.location.reload()}>Réessayer</button>}
         </div>
@@ -728,7 +725,7 @@ export default function Profile() {
                     <button type="button" onClick={handleShareStory} className="zp-button zp-button--pink" disabled={!shareImageUrl || shareLoading || sharing}><i className="ph ph-share-network" aria-hidden="true" />{sharing ? 'Partage…' : 'Partager mon visuel'}</button>
                     <button type="button" onClick={handleRegenerateShareImage} className="zp-text-link" disabled={shareLoading}><i className="ph ph-arrow-clockwise" aria-hidden="true" />{shareLoading ? 'Patiente…' : 'Régénérer'}</button>
                   </div>
-                  <p className="zp-share-tip">Une story ? Pense à taguer <strong>@zelia</strong> pour qu'on puisse la repartager.</p>
+                  <p className="zp-share-tip">Une story ? Pense à taguer <strong>@zelia</strong> pour que je puisse la repartager.</p>
                   {(resolvedAnalysis?.updatedAt || analysis?.updatedAt) && <p className="zp-updated">Mis à jour le {new Date(resolvedAnalysis?.updatedAt || analysis?.updatedAt).toLocaleDateString('fr-FR')}</p>}
                 </div>
               </div>

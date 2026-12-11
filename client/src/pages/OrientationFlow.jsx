@@ -51,16 +51,20 @@ import { buildNationalRelevanceProfile, getNationalStudyLevels, nationalSearchNo
 import { DEPARTMENTS, getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
 import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
-import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers, getPersonaBySlug } from '../lib/personas.js'
+import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers } from '../lib/personas.js'
 import { getAnswerChoiceIndex, getAnswerChoices, isAgreementQuestion, isDilemmaQuestion } from '../lib/questionScale.js'
+import {
+  currentProgressAnswers, isCurrentOrientationBank,
+  ORIENTATION_PROGRESS_VERSION as ANSWERS_PROGRESS_VERSION, ORIENTATION_QUESTION_LIMIT as QUESTION_LIMIT
+} from '../lib/orientationBank.js'
+import { getOrientationMilestone } from '../lib/orientationMilestones.js'
 import { trackOrientationEvent } from '../lib/analytics.js'
+import { attemptError, beginOrientationAttempt, forgetOrientationAttempt, generateAndConfirm, isSavedAnalysis, readAttempt, readOrientationAttempt, updateOrientationAttempt } from '../lib/orientationAttempt.js'
 import { normalizeExtraInfoEntries } from '../lib/userContext.js'
 import { ZELIA_MASCOT_SRC } from '../lib/brandAssets.js'
 import './OrientationFlow.css'
 
-const QUESTION_LIMIT = 20
 const ANSWERS_PROGRESS_KEY = 'answers_progress'
-const ANSWERS_PROGRESS_VERSION = `orientation-flow-v5-${QUESTION_LIMIT}`
 const RESULTS_SESSION_KEY = 'orientation_result_session'
 const FINAL_SELECTION_QUESTION_ID = 'orientation_final_selection'
 const QUESTION_SEGMENTS = 4
@@ -84,15 +88,12 @@ const ANALYSIS_ERROR_MESSAGES = new Map([
   ['ORIENTATION_PREFERENCES_UNAVAILABLE', 'Tes préférences n’ont pas pu être relues.'],
   ['ORIENTATION_ANALYSIS_INCOMPLETE', 'Ton bilan n’a pas pu être terminé.'],
   ['ORIENTATION_ANALYSIS_UNAVAILABLE', 'La préparation du bilan est momentanément indisponible.'],
-  ['ORIENTATION_ANALYSIS_TIMEOUT', 'Ton bilan met plus de temps que prévu.']
+  ['ORIENTATION_ANALYSIS_TIMEOUT', 'Ton bilan met plus de temps que prévu.'],
+  ['ORIENTATION_STATUS_UNAVAILABLE', 'Impossible de vérifier si ton bilan a été enregistré.'],
+  ['ORIENTATION_ATTEMPT_SUPERSEDED', 'Un autre passage a remplacé celui-ci.']
 ])
-const DEFAULT_PROFILE_IDENTITY = { firstName: '', lastName: '', gender: '' }
+const DEFAULT_PROFILE_IDENTITY = { firstName: '', lastName: '' }
 const FORMATION_ANCHOR_STOPWORDS = new Set(['formation', 'formations', 'piste', 'parcours', 'etude', 'etudes', 'ecole', 'ecoles', 'universite', 'lycee', 'cfa', 'iut', 'cnam', 'greta', 'diplome', 'metier', 'metiers', 'professionnel', 'professionnelle', 'initiale', 'alternance', 'bts', 'but', 'dut', 'licence', 'bachelor', 'master', 'mastere', 'mba', 'msc', 'ingenieur', 'de', 'du', 'des', 'en', 'et', 'a', 'au', 'aux', 'le', 'la', 'les', 'pour', 'avec', 'dans', 'niveau', 'vise'])
-
-const FALLBACK_QUESTION_OPTIONS = [
-  { label: 'Non', value: 'non' },
-  { label: 'Oui', value: 'oui' }
-]
 
 const FORMATION_PREFERENCE_OPTIONS = [
   { label: 'BTS', value: 'bts', icon: PiCertificate, description: 'BTS, BTSA et BTS maritimes' },
@@ -350,8 +351,7 @@ function getStoredJson(key, fallback, storage = localStorage) {
 function normalizeProfileIdentity(value = {}) {
   return {
     firstName: String(value.firstName || value.first_name || value.prenom || '').trim(),
-    lastName: String(value.lastName || value.last_name || value.nom || '').trim(),
-    gender: String(value.gender || value.genre || '').trim()
+    lastName: String(value.lastName || value.last_name || value.nom || '').trim()
   }
 }
 
@@ -360,8 +360,7 @@ function mergeProfileIdentity(current = DEFAULT_PROFILE_IDENTITY, incoming = DEF
   const incomingIdentity = normalizeProfileIdentity(incoming)
   return {
     firstName: currentIdentity.firstName || incomingIdentity.firstName,
-    lastName: currentIdentity.lastName || incomingIdentity.lastName,
-    gender: currentIdentity.gender || incomingIdentity.gender
+    lastName: currentIdentity.lastName || incomingIdentity.lastName
   }
 }
 
@@ -434,16 +433,14 @@ function selectPartnerCandidatesForFinal(rawPartners = [], profile = {}, departm
 
 function getStoredAnswersProgress() {
   const stored = getStoredJson(ANSWERS_PROGRESS_KEY, null)
-  if (stored?.version === ANSWERS_PROGRESS_VERSION && stored.answers && typeof stored.answers === 'object') {
-    return stored.answers
-  }
+  const answers = currentProgressAnswers(stored)
+  if (Object.keys(answers).length) return answers
 
-  if (stored) {
-    localStorage.removeItem(ANSWERS_PROGRESS_KEY)
-    localStorage.removeItem('answers_cache')
-    localStorage.removeItem('orientation_resume_after_auth')
-    sessionStorage.removeItem(RESULTS_SESSION_KEY)
-  }
+  localStorage.removeItem(ANSWERS_PROGRESS_KEY)
+  localStorage.removeItem('answers_cache')
+  localStorage.removeItem('orientation_resume_after_auth')
+  sessionStorage.removeItem(RESULTS_SESSION_KEY)
+  forgetOrientationAttempt()
   return {}
 }
 
@@ -468,14 +465,6 @@ function cleanQuestionText(raw) {
 
 function getAnalysisBlock(results) {
   return results?.inscriptionResults || results || null
-}
-
-function hasAnalysisContent(results) {
-  const analysis = getAnalysisBlock(results)
-  return Boolean(analysis && (
-    [analysis.personalityAnalysis, analysis.skillsAssessment].some((value) => typeof value === 'string' && value.trim()) ||
-    [analysis.jobRecommendations, analysis.studyRecommendations].some((value) => Array.isArray(value) && value.length)
-  ))
 }
 
 function selectionKey(ids) {
@@ -530,7 +519,7 @@ function restoreSelectedFormation(candidate) {
       ...raw, id: candidate.rawId || raw.id, formation_name: raw.formation_name || title,
       school_name: raw.school_name || candidate.schoolName, city: raw.city || candidate.city,
       department: raw.department || candidate.department,
-      link: raw.link || candidate.link, match_score: candidate.matchScore
+      link: raw.link || candidate.link, match_score: candidate.matchScore, match_reason: candidate.matchReason
     })
   }
   return {
@@ -539,7 +528,7 @@ function restoreSelectedFormation(candidate) {
       etab_nom: raw.etab_nom || candidate.schoolName, commune: raw.commune || candidate.city,
       etab_url: raw.etab_url || candidate.link, match_score: candidate.matchScore
     }),
-    id: candidate.id
+    id: candidate.id, matchReason: candidate.matchReason
   }
 }
 
@@ -1182,6 +1171,7 @@ function serializeFinalCandidate(candidate, requestMoreInformation = candidate?.
     requestMoreInformation: candidate.type === 'formation' && requestMoreInformation,
     sharingVersion: candidate.type === 'formation' && requestMoreInformation ? SCHOOL_SHARING_VERSION : null,
     matchScore: candidate.matchScore || null,
+    matchReason: candidate.matchReason || candidate.raw?.match_reason || '',
     detail: {
       typeLabel: details.typeLabel,
       title: details.title,
@@ -1529,6 +1519,7 @@ export default function OrientationFlow() {
   const newFormationsHeadingRef = useRef(null)
   const selectionInFlight = useRef(false)
   const analysisInFlight = useRef(false)
+  const analysisMounted = useRef(true)
   const submittedAnalysis = useRef(null)
   const orientationStepTrackingRef = useRef('')
   const formationsViewedRef = useRef(false)
@@ -1545,12 +1536,13 @@ export default function OrientationFlow() {
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [questionDirection, setQuestionDirection] = useState('forward')
+  const [milestoneMessage, setMilestoneMessage] = useState('')
   const [answers, setAnswers] = useState(() => getStoredAnswersProgress())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [dragX, setDragX] = useState(0)
-  const [avatarUrl, setAvatarUrl] = useState(() => localStorage.getItem('avatar_url') || buildLoreleiUrl({ seed: 'zelia' }))
-  const [persona, setPersona] = useState(() => getPersonaBySlug(localStorage.getItem('orientation_persona') || ''))
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [persona, setPersona] = useState(null)
   const [userDepartment, setUserDepartment] = useState(() => getStoredDepartment())
   const [analysisData, setAnalysisData] = useState(null)
   const [intent, setIntent] = useState('')
@@ -1675,7 +1667,7 @@ export default function OrientationFlow() {
 
   const hydrateProfileIdentity = useCallback((profile) => {
     const incomingIdentity = normalizeProfileIdentity(profile)
-    if (!incomingIdentity.firstName && !incomingIdentity.lastName && !incomingIdentity.gender) return
+    if (!incomingIdentity.firstName && !incomingIdentity.lastName) return
 
     setProfileIdentity((current) => {
       const nextIdentity = mergeProfileIdentity(current, incomingIdentity)
@@ -1774,12 +1766,12 @@ export default function OrientationFlow() {
       persona: personaObj?.slug || null,
       personaName: personaObj?.name || null
     }
-    await usersAPI.updateProfile({ avatar: url, avatar_json: avatarData }).catch((saveError) => {
+    await usersAPI.updateProfile({ avatar: url, avatar_json: avatarData }, { timeout: 10000 }).catch((saveError) => {
       console.warn('Avatar profile save failed', saveError)
     })
   }, [])
 
-  const runInitialAnalysis = async (sourceQuestions = questions, finalMicroProfile = microProfile) => {
+  const runInitialAnalysis = async (sourceQuestions = questions, finalMicroProfile = microProfile, retry = false) => {
     if (analysisInFlight.current) return
     analysisInFlight.current = true
     focusStepRef.current = true
@@ -1787,16 +1779,15 @@ export default function OrientationFlow() {
     setPhase('analysis')
     setBusyMessage('Préparation de ton bilan…')
     const afterAuth = localStorage.getItem('orientation_resume_after_auth') === 'analysis'
-    const savedSession = !afterAuth && getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
+    let attempt
+    let reopening = false
     let analysisStage = 'auth'
     try {
+      attempt = await beginOrientationAttempt(ANSWERS_PROGRESS_VERSION)
+      const loginToken = () => localStorage.getItem('supabase_auth_token') || localStorage.getItem('token')
+      const initialToken = loginToken()
       const user = await getAuthenticatedUser()
-      if (savedSession && savedSession.userId !== user?.id) {
-        sessionStorage.removeItem(RESULTS_SESSION_KEY)
-        setInfoIndex(0)
-        setPhase('info')
-        return
-      }
+      if (!analysisMounted.current || readOrientationAttempt()?.id !== attempt.id) throw attemptError('ORIENTATION_ATTEMPT_SUPERSEDED')
       if (!user) {
         submittedAnalysis.current = null
         trackOrientationEvent('orientation_registration_required', {
@@ -1806,8 +1797,26 @@ export default function OrientationFlow() {
         goToAuth('/register')
         return
       }
+      if (attempt.userId && attempt.userId !== user.id) {
+        forgetOrientationAttempt()
+        sessionStorage.removeItem(RESULTS_SESSION_KEY)
+        for (const key of [ANSWERS_PROGRESS_KEY, 'answers_cache', 'orientation_micro_profile', 'orientation_resume_after_auth', 'orientation_persona', 'avatar_url']) {
+          localStorage.removeItem(key)
+        }
+        window.location.reload()
+        return
+      }
+      attempt = updateOrientationAttempt(attempt, { userId: user.id })
+      const checkCurrent = async () => {
+        if (!analysisMounted.current || readOrientationAttempt()?.id !== attempt.id ||
+            (loginToken() !== initialToken && (await getAuthenticatedUser())?.id !== user.id)) {
+          throw attemptError('ORIENTATION_ATTEMPT_SUPERSEDED')
+        }
+      }
+      const savedSession = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
+      const hasSelection = attempt.hasSelection || (savedSession?.attemptId === attempt.id && savedSession.hasSelection)
 
-      const readProfile = () => usersAPI.getProfile().then(({ data }) => data?.profile, (profileError) => {
+      const readProfile = () => usersAPI.getProfile({ timeout: 10000 }).then(({ data }) => data?.profile, (profileError) => {
         console.warn('Orientation profile read failed', profileError)
         return null
       })
@@ -1818,36 +1827,51 @@ export default function OrientationFlow() {
         return department
       }
 
-      if (savedSession) {
+      if (attempt.status !== 'draft') {
         analysisStage = 'results'
-        const [{ data }, profile, selectionResponse] = await Promise.all([
-          orientationAPI.getResults(),
-          readProfile(),
-          savedSession.hasSelection ? usersAPI.getExtraInfo() : null
-        ])
-        if (!hasAnalysisContent(data?.results)) throw new Error('Missing saved orientation analysis')
-        if (savedSession.hasSelection) {
-          const entry = normalizeExtraInfoEntries(selectionResponse).find(({ question_id }) => question_id === FINAL_SELECTION_QUESTION_ID)
-          const candidates = JSON.parse(entry?.answer_text ?? 'null')
-          if (!Array.isArray(candidates)) throw new Error('Missing saved orientation selection')
-          const savedFormations = candidates.filter((candidate) => candidate?.type === 'formation' && candidate.requestMoreInformation === true && candidate.id)
-          const ids = new Set(savedFormations.map((candidate) => candidate.id))
-          setEarlierFormations(savedFormations.map(restoreSelectedFormation))
-          setLikedFormationIds(ids)
-          setConfirmedSelectionKey(selectionKey(ids))
+        reopening = attempt.status === 'saved'
+        const data = await readAttempt(orientationAPI, attempt.id)
+        if (data.attempt.status === 'superseded') throw attemptError('ORIENTATION_ATTEMPT_SUPERSEDED')
+        if (data.attempt.status === 'saved' && isSavedAnalysis(data.results?.inscriptionResults)) {
+          const profile = await readProfile()
+          await checkCurrent()
+          updateOrientationAttempt(attempt, { status: 'saved' })
+          sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ userId: user.id, attemptId: attempt.id, hasSelection }))
+          localStorage.removeItem('orientation_resume_after_auth')
+          if (hasSelection) {
+            analysisStage = 'selection'
+            const selections = await usersAPI.getExtraInfo({ timeout: 10000 })
+            const entry = normalizeExtraInfoEntries(selections).find(({ question_id }) => question_id === FINAL_SELECTION_QUESTION_ID)
+            const candidates = JSON.parse(entry?.answer_text ?? 'null')
+            if (!Array.isArray(candidates) || candidates.some((candidate) => candidate?.attemptId !== attempt.id)) throw new Error('Missing matching selection')
+            const savedFormations = candidates.filter((candidate) => candidate.type === 'formation' && candidate.requestMoreInformation === true && candidate.id)
+            const ids = new Set(savedFormations.map((candidate) => candidate.id))
+            setEarlierFormations(savedFormations.map(restoreSelectedFormation))
+            setLikedFormationIds(ids)
+            setConfirmedSelectionKey(selectionKey(ids))
+          }
+          await checkCurrent()
+          applyProfile(profile)
+          setAnalysisData(data.results)
+          focusStepRef.current = true
+          setPhase('results')
+          return
         }
-        applyProfile(profile)
-        setAnalysisData(data.results)
-        focusStepRef.current = true
-        setPhase('results')
-        return
+        if ((data.attempt.status === 'missing' && attempt.status !== 'submitting') || reopening || data.attempt.status === 'saved') {
+          throw attemptError('ORIENTATION_STATUS_UNAVAILABLE')
+        }
+        if (data.attempt.status !== 'missing') {
+          attempt = updateOrientationAttempt(attempt, { status: 'submitted' })
+          submittedAnalysis.current = attempt
+        }
+        if (data.attempt.status === 'failed' && !retry) throw attemptError(data.attempt.code || 'ORIENTATION_ANALYSIS_UNAVAILABLE')
       }
 
       trackOrientationEvent('orientation_analysis_started', {
         orientation_step: 'analysis',
         orientation_action: 'generate'
       })
-      if (submittedAnalysis.current?.userId !== user.id) {
+      if (attempt.status !== 'submitted') {
         submittedAnalysis.current = null
         analysisStage = 'submit_answers'
         setBusyMessage('Enregistrement de tes réponses…')
@@ -1855,12 +1879,7 @@ export default function OrientationFlow() {
           answers: sourceQuestions.map((question) => ({ question_id: question.id, answer: answers[question.id] }))
         }
         localStorage.setItem('answers_cache', JSON.stringify(payload))
-        const {
-          persona: computedPersona,
-          profile: computedPersonaProfile,
-          axisStrength: computedAxisStrength,
-          topInterests: computedTopInterests
-        } = computePersonaFromAnswers(sourceQuestions, answers)
+        const { persona: computedPersona } = computePersonaFromAnswers(sourceQuestions, answers)
         const personaAvatarUrl = buildLoreleiUrl(buildPersonaAvatarConfig(computedPersona.slug, profileIdentity.firstName || 'zelia'), 360)
         setPersona(computedPersona)
         setAvatarUrl(personaAvatarUrl)
@@ -1869,32 +1888,37 @@ export default function OrientationFlow() {
         await savePersonaToProfile(computedPersona, personaAvatarUrl)
         const department = applyProfile(await readProfile())
         await saveMicroProfile(finalMicroProfile, department)
-        await orientationAPI.submitInitialAnswers(payload.answers)
-        submittedAnalysis.current = {
-          userId: user.id,
+        attempt = updateOrientationAttempt(attempt, {
+          status: 'submitting',
           orientationProfile: {
             personaSlug: computedPersona.slug,
-            personaName: computedPersona.name,
-            axes: computedPersonaProfile,
-            axisStrength: computedAxisStrength,
-            interests: computedTopInterests,
             formationPreference: buildFormationPreferenceSignal(finalMicroProfile),
             careerDomains: buildCareerDomainSignal(finalMicroProfile),
             searchProfile: buildOrientationSearchProfile(finalMicroProfile)
           }
+        })
+        await checkCurrent()
+        try {
+          if (attempt.status === 'submitting') await orientationAPI.submitInitialAnswers(payload.answers, attempt.id, user.id)
+        } catch (submitError) {
+          if ([400, 401, 403, 409].includes(submitError.response?.status)) throw submitError
+          const { attempt: serverAttempt } = await readAttempt(orientationAPI, attempt.id)
+          if (!['submitted', 'generating', 'saved', 'failed'].includes(serverAttempt.status)) throw submitError
         }
+        attempt = updateOrientationAttempt(attempt, { status: 'submitted' })
+        submittedAnalysis.current = attempt
       }
       analysisStage = 'generate'
       setBusyMessage('Préparation de ton portrait et de tes pistes…')
-      const { data } = await orientationAPI.generateInitialAnalysis({
-        orientationProfile: submittedAnalysis.current.orientationProfile
-      })
+      await checkCurrent()
+      const analysis = await generateAndConfirm(orientationAPI, attempt.id, attempt.orientationProfile, user.id)
+      await checkCurrent()
       analysisStage = 'results'
-      if (!hasAnalysisContent(data?.analysis)) throw new Error('Missing generated orientation analysis')
-      sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ userId: user.id, hasSelection: false }))
+      updateOrientationAttempt(attempt, { status: 'saved' })
+      sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ userId: user.id, attemptId: attempt.id, hasSelection: false }))
       localStorage.removeItem('orientation_resume_after_auth')
       submittedAnalysis.current = null
-      setAnalysisData(data.analysis)
+      setAnalysisData(analysis)
       setLikedFormationIds(new Set())
       setConfirmedSelectionKey(null)
       setPartnerContactOpen(false)
@@ -1914,8 +1938,9 @@ export default function OrientationFlow() {
       focusStepRef.current = true
       setPhase('results')
     } catch (analysisError) {
+      if (!analysisMounted.current) return
       const status = analysisError.response?.status
-      const code = analysisError.response?.data?.code
+      const code = analysisError.response?.data?.code || analysisError.code
       console.error('Orientation analysis error', {
         stage: analysisStage, status, ...(ANALYSIS_ERROR_MESSAGES.has(code) && { code })
       })
@@ -1924,7 +1949,9 @@ export default function OrientationFlow() {
         orientation_error_stage: analysisStage
       })
       focusStepRef.current = true
-      if (savedSession) setError('Ton bilan n’a pas pu être rouvert. Réessaie dans un instant.')
+      if (code === 'ORIENTATION_ATTEMPT_SUPERSEDED') setError(ANALYSIS_ERROR_MESSAGES.get(code))
+      else if (analysisStage === 'selection') setError('Ton bilan est enregistré, mais tes choix de formations n’ont pas pu être relus.')
+      else if (reopening) setError('Ton bilan n’a pas pu être rouvert. Réessaie dans un instant.')
       else if (analysisStage === 'submit_answers') setError('Tes réponses n’ont pas pu être enregistrées. Réessaie dans un instant.')
       else setError(ANALYSIS_ERROR_MESSAGES.get(code) || 'Ton bilan n’a pas pu être préparé. Réessaie dans un instant.')
     } finally {
@@ -1935,17 +1962,13 @@ export default function OrientationFlow() {
 
   useEffect(() => {
     let cancelled = false
+    analysisMounted.current = true
     ;(async () => {
       try {
         setLoading(true)
-        const { data } = await orientationAPI.getInitialQuestions(QUESTION_LIMIT)
+        const { data: compactQuestions } = await orientationAPI.getInitialQuestions(QUESTION_LIMIT)
         if (cancelled) return
-        const compactQuestions = Array.isArray(data)
-          ? data.slice(0, QUESTION_LIMIT).map((question) => (
-            getAnswerChoices(question).length ? question : { ...question, options: FALLBACK_QUESTION_OPTIONS }
-          ))
-          : []
-        if (!compactQuestions.length) throw new Error('No orientation questions available')
+        if (!isCurrentOrientationBank(compactQuestions)) throw new Error('Current orientation question bank unavailable')
         setQuestions(compactQuestions)
 
         const firstMissing = compactQuestions.findIndex((question) => getAnswerChoiceIndex(question, answers[question.id]) === -1)
@@ -1954,7 +1977,7 @@ export default function OrientationFlow() {
             orientation_source: localStorage.getItem('orientation_resume_after_auth') === 'analysis' ? 'after_auth' : 'saved_progress'
           })
         }
-        if (firstMissing === -1 && (localStorage.getItem('orientation_resume_after_auth') === 'analysis' || sessionStorage.getItem(RESULTS_SESSION_KEY))) {
+        if (firstMissing === -1 && (localStorage.getItem('orientation_resume_after_auth') === 'analysis' || readOrientationAttempt()?.version === ANSWERS_PROGRESS_VERSION)) {
           runInitialAnalysis(compactQuestions)
           return
         }
@@ -1982,7 +2005,7 @@ export default function OrientationFlow() {
         if (!cancelled) setLoading(false)
       }
     })()
-    return () => { cancelled = true }
+    return () => { cancelled = true; analysisMounted.current = false }
   }, [])
 
   const persistAnswer = useCallback((questionId, value) => {
@@ -2011,7 +2034,9 @@ export default function OrientationFlow() {
       orientation_answer_count: choices.length,
       orientation_question_format: isAgreementQuestion(currentQuestion) ? 'agreement' : isDilemmaQuestion(currentQuestion) ? 'dilemma' : 'legacy'
     })
-    persistAnswer(currentQuestion.id, picked.answer)
+    const nextAnswers = persistAnswer(currentQuestion.id, picked.answer)
+    setMilestoneMessage(Object.hasOwn(answers, currentQuestion.id) ? '' :
+      getOrientationMilestone(questions, nextAnswers, questionIndex + 1))
     dragStartRef.current = null
     setDragX(0)
     setQuestionDirection('forward')
@@ -2029,7 +2054,7 @@ export default function OrientationFlow() {
     } else {
       setQuestionIndex(questionIndex + 1)
     }
-  }, [currentQuestion, persistAnswer, phase, questionIndex, questions.length])
+  }, [answers, currentQuestion, persistAnswer, phase, questionIndex, questions])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -2100,6 +2125,7 @@ export default function OrientationFlow() {
     focusStepRef.current = true
     if (phase === 'questions') {
       if (questionIndex > 0) {
+        setMilestoneMessage('')
         dragStartRef.current = null
         setDragX(0)
         setQuestionDirection('backward')
@@ -2117,6 +2143,8 @@ export default function OrientationFlow() {
       return
     }
     if (phase === 'results') {
+      forgetOrientationAttempt()
+      submittedAnalysis.current = null
       sessionStorage.removeItem(RESULTS_SESSION_KEY)
       setQuestionDirection('backward')
       setQuestionIndex(Math.max(0, questions.length - 1))
@@ -2256,7 +2284,7 @@ export default function OrientationFlow() {
       .filter((card) => !hasSignals || card.score != null)
       .sort((a, b) => (b.score || 0) - (a.score || 0))
     const candidates = cards.map((card, index) => ({
-      ...normalizeFormation(card.raw, index), title: card.title, matchScore: card.score
+      ...normalizeFormation(card.raw, index), title: card.title, matchScore: card.score, matchReason: card.reason
     }))
     return {
       candidates: candidates.filter(isDatabaseCandidate),
@@ -2439,10 +2467,11 @@ export default function OrientationFlow() {
     setSavingSelection(true)
     setSelectionSaveError('')
     const ids = new Set(selectedFormations.map((candidate) => candidate.id))
+    const attemptId = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)?.attemptId
     const candidates = [
       ...formationCandidates.map((candidate) => serializeFinalCandidate(candidate, ids.has(candidate.id))),
       ...jobRecommendations.map((candidate) => serializeFinalCandidate(candidate, false))
-    ]
+    ].map((candidate) => ({ ...candidate, attemptId }))
     try {
       const { data } = await usersAPI.saveOrientationSelection(candidates, partnerPhone)
       if (data?.message !== 'Saved') throw new Error('Missing orientation selection confirmation')
@@ -2457,7 +2486,10 @@ export default function OrientationFlow() {
     try {
       localStorage.setItem(FINAL_SELECTION_QUESTION_ID, JSON.stringify(candidates))
       const savedSession = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)
-      if (savedSession) sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ ...savedSession, hasSelection: true }))
+      if (savedSession && readOrientationAttempt()?.id === savedSession.attemptId) {
+        updateOrientationAttempt({ id: savedSession.attemptId }, { hasSelection: true })
+        sessionStorage.setItem(RESULTS_SESSION_KEY, JSON.stringify({ ...savedSession, hasSelection: true }))
+      }
     } catch (storageError) {
       console.warn('Orientation selection cache update failed', storageError)
     }
@@ -2537,9 +2569,8 @@ export default function OrientationFlow() {
       { question_id: 'orientation_strong_subjects', question_text: 'Matières fortes', answer_text: JSON.stringify(profile.strong_subjects || []) },
       { question_id: 'orientation_formation_preferences', question_text: 'Formats de formation à privilégier', answer_text: JSON.stringify(profile.formation_preferences || []) },
       { question_id: 'orientation_career_domains', question_text: 'Domaines professionnels attirants', answer_text: JSON.stringify(profile.career_domains || []) }
-    ].filter((entry) => entry.question_id === STUDY_DEPARTMENT_QUESTION_ID || entry.answer_text && entry.answer_text !== '[]')
-    if (!entries.length) return
-    await usersAPI.saveExtraInfo(entries)
+    ].filter((entry) => entry.question_id === STUDY_DEPARTMENT_QUESTION_ID || entry.answer_text)
+    await usersAPI.saveExtraInfo(entries, { timeout: 10000 })
   }
 
   const renderAvatarFace = (className = 'message-avatar') => (
@@ -2593,6 +2624,9 @@ export default function OrientationFlow() {
               ? "Choisis l'activité que tu préfères, pas celle qui fait bonne impression."
               : 'Réponds au choix proposé, pas à ce qui fait bonne impression.'}</p>
           )}
+          <div role="status" aria-live="polite" aria-atomic="true" className="question-milestone-status">
+            {milestoneMessage && <p className="question-milestone"><PiFlagCheckered aria-hidden="true" />{milestoneMessage}</p>}
+          </div>
         </div>
       </div>
     )
@@ -2601,7 +2635,7 @@ export default function OrientationFlow() {
   const renderBusy = () => (
     <div className="orientation-stage compact">
       <div className={`orientation-card message-card${loading ? '' : ' analysis-wait-card'}`}>
-        <h1 ref={stageHeadingRef} tabIndex={-1}>{loading ? 'Ton test d’orientation' : 'On prépare ton bilan'}</h1>
+        <h1 ref={stageHeadingRef} tabIndex={-1}>{loading ? 'Ton test d’orientation' : 'Je prépare ton bilan'}</h1>
         <OrientationLoading label={loading ? 'Chargement des questions…' : busyMessage} illustrated={!loading} />
       </div>
     </div>
@@ -2707,6 +2741,7 @@ export default function OrientationFlow() {
               <small>Formation</small>
               <i className="ph ph-graduation-cap persona-portrait-emoji" aria-hidden="true" />
               <strong>{formation.title}</strong>
+              {formation.raw?.summary && <p>{formation.raw.summary}</p>}
             </div>
           ))}
         </div>
@@ -2738,7 +2773,6 @@ export default function OrientationFlow() {
   )
 
   const renderResults = () => {
-    const revealPersona = persona || computePersonaFromAnswers(questions, answers).persona
     return (
       <>
         {partnerContactOpen && (
@@ -2770,8 +2804,8 @@ export default function OrientationFlow() {
 
           <section className="results-portrait" id="bilan-portrait" tabIndex={-1} aria-labelledby="bilan-portrait-title">
             <PersonaRevealCard
-              persona={revealPersona}
-              avatarUrl={avatarUrl}
+              persona={persona}
+              avatarUrl={avatarUrl || analysisData?.avatarUrlBase}
               analysis={analysisBlock}
               headingId="bilan-portrait-title"
             />
@@ -2928,14 +2962,15 @@ export default function OrientationFlow() {
             {renderAvatarFace()}
             <div className="orientation-error-message" role="alert">
               <h1 ref={stageHeadingRef} tabIndex={-1}>{error}</h1>
-              {phase === 'analysis' && <p className="analysis-retry-note">{submittedAnalysis.current
+              {phase === 'analysis' && error !== ANALYSIS_ERROR_MESSAGES.get('ORIENTATION_ATTEMPT_SUPERSEDED') && <p className="analysis-retry-note">{submittedAnalysis.current
                 ? 'Tes réponses sont déjà enregistrées. Tu peux relancer la préparation sans refaire le test.'
                 : 'Pas besoin de refaire le test. Tu peux réessayer ici.'}</p>}
             </div>
             <button type="button" className="primary-action" onClick={() => {
-              if (phase === 'analysis') runInitialAnalysis()
+              if (error === ANALYSIS_ERROR_MESSAGES.get('ORIENTATION_ATTEMPT_SUPERSEDED')) navigate('/app/results')
+              else if (phase === 'analysis') runInitialAnalysis(questions, microProfile, true)
               else window.location.reload()
-            }}>Réessayer</button>
+            }}>{error === ANALYSIS_ERROR_MESSAGES.get('ORIENTATION_ATTEMPT_SUPERSEDED') ? 'Voir mon bilan actuel' : 'Réessayer'}</button>
           </div>
         </div>
       )

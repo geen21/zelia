@@ -265,7 +265,7 @@ export default function Niveau15() {
 
   const dialogue = useMemo(() => ([
     { type: 'text', text: "Ça n'est jamais tout blanc ou tout noir, il y a des points positifs et négatifs dans chaque métier", durationMs: 2600 },
-    { type: 'text', text: "On a toujours tendance à entendre le positif alors je te propose qu'on voit ensemble les bons et les mauvais côtés pour un métier donné", durationMs: 3000 },
+    { type: 'text', text: "Tu as parfois tendance à retenir seulement le positif, alors je te propose de voir ensemble les bons et les mauvais côtés d’un métier donné", durationMs: 3000 },
     { type: 'text', text: "Je vais te lister les 3 points les plus négatifs et les 3 points les plus positifs pour chaque métier", durationMs: 2600 },
     { type: 'text', text: "Choisis un métier et je t'affiche les points !", durationMs: 1500 }
   ]), [])

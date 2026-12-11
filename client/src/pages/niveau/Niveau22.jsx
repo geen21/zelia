@@ -8,7 +8,7 @@ import { FaEuroSign, FaHandHoldingDollar, FaTrophy } from 'react-icons/fa6'
 
 const INTRO_DIALOGUES = [
   {
-    text: "Dis-m'en un peu plus sur tes projections futures, on va essayer de budgétiser tes futures études.",
+    text: "Dis-m'en un peu plus sur tes projections futures, je vais essayer de budgétiser tes futures études.",
     durationMs: 2200
   },
   {

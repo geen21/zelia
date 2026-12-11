@@ -79,7 +79,7 @@
   border-radius: 999px;
   background: var(--ui-surface);
   color: var(--ui-ink);
-  box-shadow: 2px 2px 0 var(--ui-line);
+  box-shadow: var(--ui-shadow);
   font-size: 18px;
   transition: transform var(--ui-motion-fast) var(--ui-ease), background var(--ui-motion-fast) ease;
 }
@@ -139,7 +139,7 @@
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
-  box-shadow: 2px 2px 0 var(--ui-line);
+  box-shadow: var(--ui-shadow);
 }
 
 .dash-pill:nth-child(2) {
@@ -176,7 +176,7 @@
 
 .dash-chat-cta:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 7px 7px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow-hover);
 }
 
 .dash-chat-cta img {
@@ -303,7 +303,7 @@
   border-color: var(--ui-violet);
   background: var(--ui-pink);
   color: var(--ui-ink);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .dash-step-body {

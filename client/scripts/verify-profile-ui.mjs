@@ -116,6 +116,7 @@ try {
     const { context, page, state } = await prepare(390)
     const form = page.getByRole('form', { name: 'Informations personnelles' })
     await page.getByRole('button', { name: 'Modifier', exact: true }).click()
+    await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Prénom', { exact: true })).toBeFocused()
     await page.getByLabel('Prénom', { exact: true }).fill('Prénom temporaire')
     await page.getByRole('button', { name: 'Annuler', exact: true }).click()

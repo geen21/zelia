@@ -92,7 +92,7 @@ export default function Niveau16() {
   }, [profile])
 
   const messages = useMemo(() => ([
-    { text: `Aujourd'hui${firstName ? ` ${firstName}` : ''}, on va apprendre à faire ton CV, Nicolas va t'indiquer ce qu'il faut mettre en avant`, durationMs: 3000 },
+    { text: `Aujourd'hui${firstName ? ` ${firstName}` : ''}, je vais t’apprendre à faire ton CV ; Nicolas va t'indiquer ce qu'il faut mettre en avant`, durationMs: 3000 },
     { text: 'Comment se vendre ? Comment faire en sorte que le CV soit bien lisible etc...', durationMs: 2400 },
     { text: 'Je te laisse avec la vidéo !', durationMs: 1600 }
   ]), [firstName])
@@ -231,7 +231,7 @@ export default function Niveau16() {
             <div className="flex-1 w-full">
               <div className="relative bg-black text-white rounded-2xl p-4 md:p-5 w-full">
                 <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap min-h-[3.5rem]">
-                  {phase === 'intro' ? typed : 'Regarde la vidéo à droite, puis on continue.'}
+                  {phase === 'intro' ? typed : 'Regarde la vidéo à droite, puis je continue avec toi.'}
                 </div>
                 <div className="absolute -left-2 top-6 w-0 h-0 border-t-8 border-b-8 border-r-8 border-t-transparent border-b-transparent border-r-black" />
               </div>

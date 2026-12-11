@@ -83,7 +83,6 @@ function formatProfileContext(profile) {
   add('Prénom', profile.first_name || profile.prenom)
   add('Nom', profile.last_name || profile.nom)
   add('Âge', profile.age)
-  add('Genre', profile.gender || profile.genre)
   add('Département', profile.department || profile.departement)
   add('École/Formation', profile.school || profile.ecole)
   return rows.join('\n')
@@ -167,7 +166,7 @@ function LegacyNiveau19() {
     { text: 'Ok l\u00e0 je vais \u00eatre honn\u00eate avec toi, c\'est pas toujours facile \u00e0 entendre...', durationMs: 1800 },
     { text: 'Mais c\'est justement ce qui va te faire progresser le plus !', durationMs: 1600 },
     { text: 'Je vais te proposer 5 axes d\'am\u00e9lioration que j\'ai d\u00e9tect\u00e9s chez toi', durationMs: 2000 },
-    { text: `Allez on y va${firstName ? ` ${firstName}` : ''} ? Dis-moi si tu valides ou pas :)`, durationMs: 1800 }
+    { text: `Allez, prêt·e${firstName ? ` ${firstName}` : ''} ? Dis-moi si tu valides ou pas :)`, durationMs: 1800 }
   ]), [firstName])
 
   const currentDialogue = dialogue[Math.min(step, dialogue.length - 1)]
@@ -557,7 +556,7 @@ export default function Niveau19() {
     return (
       <div className="tool-panel">
         <div className="tool-error">
-          <h2>On n'a pas pu ouvrir cet outil</h2>
+          <h2>Je n'ai pas pu ouvrir cet outil</h2>
           <p>{loadError}</p>
           <button type="button" onClick={() => window.location.reload()} className="tool-secondary">
             Réessayer

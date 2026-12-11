@@ -1,9 +1,10 @@
 import React, { useDeferredValue, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { PiArrowClockwise, PiArrowSquareOut, PiMagnifyingGlass, PiCaretLeft, PiCaretRight, PiEye, PiPlus } from 'react-icons/pi'
+import { PiArrowClockwise, PiArrowSquareOut, PiMagnifyingGlass, PiCaretLeft, PiCaretRight, PiEye, PiPlus, PiVideoCamera } from 'react-icons/pi'
 import { adminApi, adminError } from '../../lib/adminApi'
 import { RecordPanel, EditForm, ConfirmAction } from './AdminControls'
 import { formationHref, isPartnerFormation, recommendedFormations, selectedFormations } from '../../lib/adminSelections'
+import { googleMeetInvitationHref } from '../../lib/adminCallbacks'
 import { withZeliaUtm } from '../../lib/outboundUrl.js'
 import Chart from 'react-apexcharts'
 import chartLocale from 'apexcharts/dist/locales/fr.json'
@@ -79,6 +80,8 @@ function callbackStatus(row) {
   return row.status === 'open' && Date.parse(row.starts_at) <= Date.now() ? 'Expiré' : callbackStatuses[row.status]
 }
 
+const studentName = (row) => [row.first_name, row.last_name].filter(Boolean).join(' ')
+
 export function AdminFormationRequests() {
   const resource = '/formation-requests'
   const [selected, setSelected] = useState(null)
@@ -124,7 +127,7 @@ export function AdminOrientationCallbacks() {
   const [selected, setSelected] = useState(null)
   const [creating, setCreating] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [status, setStatus] = useState('open')
+  const [status, setStatus] = useState('all')
   return <>
     <DataTable key={revision} title="Rendez-vous conseillers" resource={resource} params={{ status }}
       emptyText={status === 'open' ? 'Aucun créneau à venir. Publiez vos disponibilités pour permettre aux élèves de réserver.' : undefined}
@@ -133,25 +136,32 @@ export function AdminOrientationCallbacks() {
       columns={[
         { key: 'starts_at', label: 'Date et heure (Paris)', render: (row) => callbackDate.format(new Date(row.starts_at)) },
         { key: 'status', label: 'Statut', render: (row) => <Badge active={row.status === 'booked'}>{callbackStatus(row)}</Badge> },
+        { key: 'student', label: 'Élève', render: (row) => row.user_id ? <>{studentName(row) || row.email || '—'}{studentName(row) && row.email && <small className="bo-cell-detail">{row.email}</small>}</> : '—' },
         { key: 'phone', label: 'Téléphone' }
       ]} onView={(row, reload) => setSelected({ row, reload })} />
     {creating && <RecordPanel title="Publier un créneau" onClose={() => setCreating(false)}>{() => <>
       <p className="bo-muted">Créneau de 20 minutes, en heure de Paris.</p>
       <EditForm fields={[[ 'date', 'Date', 'date', true ], [ 'time', 'Heure de Paris', 'time', true ]]}
         submit={(payload) => adminApi.post(resource, payload)}
-        onSaved={() => { setCreating(false); setStatus('open'); setRevision((value) => value + 1) }} />
+        onSaved={() => { setCreating(false); setStatus('all'); setRevision((value) => value + 1) }} />
     </>}</RecordPanel>}
     {selected && <RecordPanel title="Détail du créneau" initial={{ item: selected.row }} onClose={() => setSelected(null)}>{({ item }) => {
       const change = (next, reason) => adminApi.patch(`${resource}/${item.id}`, { status: next, expectedStatus: item.status, reason })
       const done = () => { selected.reload(); setSelected(null) }
+      const invitation = item.status === 'booked' && Date.parse(item.starts_at) > Date.now() ? googleMeetInvitationHref(item) : ''
       return <>
         <dl className="bo-facts"><dt>Heure de Paris</dt><dd>{callbackDate.format(new Date(item.starts_at))}</dd>
-          <dt>Statut</dt><dd>{callbackStatus(item)}</dd><dt>Téléphone</dt><dd>{item.phone || '—'}</dd>
+          <dt>Statut</dt><dd>{callbackStatus(item)}</dd>
+          {item.user_id && <><dt>Élève</dt><dd>{studentName(item) || 'Nom non renseigné'}</dd>
+            <dt>Email</dt><dd>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : '—'}</dd></>}
+          <dt>Téléphone</dt><dd>{item.phone || '—'}</dd>
           {item.booked_at && <><dt>Réservé le</dt><dd>{callbackDate.format(new Date(item.booked_at))}</dd></>}
         </dl>
+        {invitation && <p className="bo-hint">Google Agenda s’ouvre avec l’élève déjà invité à ce créneau. Ajoutez la visioconférence Google Meet si elle ne l’est pas automatiquement, puis envoyez l’invitation.</p>}
         <div className="bo-actions">
+          {invitation && <a className="bo-button bo-primary" href={invitation} target="_blank" rel="noopener noreferrer" title="Ouvrir Google Agenda dans un nouvel onglet"><PiVideoCamera aria-hidden="true" />Créer l’invitation Google Meet</a>}
           {item.status === 'booked' && Date.parse(item.starts_at) <= Date.now() && <ConfirmAction label="Marquer comme traité" action={(reason) => change('completed', reason)} onDone={done} />}
-          {['open', 'booked'].includes(item.status) && <ConfirmAction label="Annuler le créneau" description={item.status === 'booked' ? 'Prévenez le jeune avant d’annuler : son agenda n’est pas synchronisé avec Zélia.' : undefined} action={(reason) => change('cancelled', reason)} onDone={done} danger />}
+          {['open', 'booked'].includes(item.status) && <ConfirmAction label="Annuler le créneau" description={item.status === 'booked' ? 'Prévenez le jeune avant d’annuler : son agenda n’est pas synchronisé avec Zélia. Supprimez aussi l’invitation Google Agenda si vous l’avez envoyée.' : undefined} action={(reason) => change('cancelled', reason)} onDone={done} danger />}
         </div>
       </>
     }}</RecordPanel>}
@@ -236,7 +246,7 @@ export function AdminUsers() {
   const [department,setDepartment] = useState('')
   const [activity,setActivity] = useState('all')
   const [selected,setSelected] = useState(null)
-  const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['gender','Genre'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
+  const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
   return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => row.account_type === 'school' ? '—' : <Badge active={Boolean(row.is_active_student)}>{row.is_active_student ? 'Actif' : 'Non actif'}</Badge> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
     {selected && <RecordPanel key={selected.row.id} title={nameLabel(selected.row)} path={`/users/${selected.row.id}`} onClose={() => setSelected(null)}>{(data,refresh) => <>
       <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : data.user.is_active_student ? 'Actif (≥ 1 formation validée)' : 'Non actif'}</dd><dt>Autorisation générale de partage</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd>

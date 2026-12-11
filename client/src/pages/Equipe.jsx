@@ -40,7 +40,7 @@ const FOUNDERS = [
       { label: "École d'ingénieur" },
       { label: "Aujourd'hui : CTO", accent: 'pink' }
     ],
-    bio: "Le cerveau tech de la bande. Il construit l'algo qui t'aide à mieux te connaître — celui qu'on aurait adoré avoir à 17 ans.",
+    bio: "Le cerveau tech de la bande. Il construit l'algo qui t'aide à mieux te connaître — celui que nous aurions adoré avoir à 17 ans.",
     linkedin: 'https://www.linkedin.com/in/joris-geerdes/',
     tone: 'lime',
     avatarTone: 'pink',
@@ -75,13 +75,13 @@ export default function Equipe() {
           <div className="equipe-hero-copy">
             <span className="equipe-hero-pill">L'équipe derrière zélia</span>
             <h1 id="equipe-title">
-              À 17 ans, on n'avait{' '}
+              À 17 ans, nous n'avions{' '}
               <span className="equipe-title-mark">aucune idée</span>{' '}
-              de ce qu'on voulait faire.
+              de ce que nous voulions faire.
             </h1>
             <p className="equipe-hero-lead">
               Des détours, des doutes, plusieurs jobs avant de trouver le bon.
-              Aujourd'hui on est heureux dans ce qu'on fait — et on a créé zélia pour que tu y
+              Aujourd'hui, nous sommes heureux dans ce que nous faisons — et nous avons créé zélia pour que tu y
               arrives <strong>plus vite que nous.</strong>
             </p>
             <ul className="equipe-hero-badges" aria-label="Zélia en bref">
@@ -117,7 +117,7 @@ export default function Equipe() {
               deux cerveaux complémentaires.
             </h2>
             <p>
-              L'un parle aux humains, l'autre parle aux machines. À deux, on couvre tout le
+              L'un parle aux humains, l'autre parle aux machines. À deux, nous couvrons tout le
               terrain.
             </p>
           </div>
@@ -173,7 +173,7 @@ export default function Equipe() {
         </section>
 
         <section className="equipe-cta-banner" aria-labelledby="equipe-cta-title">
-          <h2 id="equipe-cta-title">On a galéré pour que toi, tu n'aies pas à le faire.</h2>
+          <h2 id="equipe-cta-title">Nous avons galéré pour que toi, tu n'aies pas à le faire.</h2>
           <Link to="/orientation" className="primary-action zelia-button--lime equipe-cta-button">
             Faire le test — 5 min <FiArrowUpRight aria-hidden="true" />
           </Link>

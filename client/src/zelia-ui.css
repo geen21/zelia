@@ -59,7 +59,7 @@
   border-radius: var(--ui-radius);
   box-shadow: var(--ui-shadow);
 }
-.zelia-ui :is(.outils-tile, .fp-result-card, .metier-card):hover { border-color: var(--ui-ink); box-shadow: 6px 6px 0 var(--ui-ink); }
+.zelia-ui :is(.outils-tile, .fp-result-card, .metier-card):hover { border-color: var(--ui-ink); box-shadow: var(--ui-shadow-hover); }
 .zelia-ui :is(.fe-card-highlight, .formation-lead-card-partner) { box-shadow: inset 3px 0 0 var(--ui-lime), var(--ui-shadow); }
 .zelia-ui .outils-tile.is-completed { border-color: var(--ui-success); }
 .zelia-ui .zelia-card { padding: clamp(20px, 3vw, 28px); background: var(--ui-surface); min-width: 0; }

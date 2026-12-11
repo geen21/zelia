@@ -225,6 +225,7 @@ test('user registration no longer requires a phone; existing clients can still s
           first_name: 'Camille',
           last_name: 'Martin',
           gender: 'Femme',
+          newsletter_opt_in: true,
           department: '75',
           phone_number: ' \u202A+33\u00A06\u00A012\u00A034\u00A056\u00A078\u202C '
         },
@@ -235,6 +236,8 @@ test('user registration no longer requires a phone; existing clients can still s
     const withPhoneBody = await withPhoneRes.json()
     const userWithPhoneId = withPhoneBody.user.id
     assert.equal(fixture.createdUsers[0].user_metadata.phone_number, '+33 6 12 34 56 78')
+    assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'gender'), false)
+    assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'newsletter_opt_in'), false)
 
     const profileWithPhone = (await fixture.pg.query(
       'SELECT first_name, last_name, department, phone_number FROM public.profiles WHERE id = $1',
@@ -257,7 +260,6 @@ test('user registration no longer requires a phone; existing clients can still s
         userData: {
           first_name: 'Alex',
           last_name: 'Dupont',
-          gender: 'Homme',
           department: '69'
         }
       })
@@ -288,7 +290,6 @@ test('user registration no longer requires a phone; existing clients can still s
         userData: {
           first_name: 'Lou',
           last_name: 'Bernard',
-          gender: 'Autre',
           department: '33',
           phone_number: 'pas-un-numero'
         }
@@ -313,7 +314,6 @@ test('user registration fallback stores phone_number when DB trigger did not cre
         userData: {
           first_name: 'Inès',
           last_name: 'Moreau',
-          gender: 'Femme',
           department: '44',
           phone_number: '06 11 22 33 44'
         }

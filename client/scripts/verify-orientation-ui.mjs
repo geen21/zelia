@@ -4,31 +4,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, devices, expect } from '@playwright/test'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
+import { questions } from './fixtures/orientation-bank-v6.mjs'
 import { PERSONALITY_SECTION_TITLES } from '../src/lib/orientationPersonality.js'
-import { computePersonaFromAnswers } from '../src/lib/personas.js'
+import { getPersonaBySlug } from '../src/lib/personas.js'
 
 const base = process.env.ORIENTATION_TEST_URL || 'http://127.0.0.1:5187'
 const advisorUrl = `${base}/orientation?etape=conseiller`
 const output = join(tmpdir(), 'zelia-orientation-tests')
 await mkdir(output, { recursive: true })
-const agreementOptions = (value, alternative) => ['Pas du tout', 'Plutôt pas', 'Plutôt oui', 'Carrément']
-  .map((label, level) => ({ label, value, level, ...(alternative ? { alternative } : {}) }))
-const firstStatement = "Pour comprendre une panne, je préfère démonter l'objet plutôt qu'étudier son schéma."
-const longStatement = "Pour apprendre, je préfère comprendre la théorie plutôt qu'essayer par moi-même."
-const questions = Array.from({ length: 20 }, (_, index) => {
-  const content = index === 0 ? firstStatement : index === 1 ? longStatement : `Question ${index + 1}`
-  const base = { id: index + 1, content, contenu: content }
-  // Keep legacy formats covered alongside comparative agreement statements.
-  if (index === 19) return { ...base, category: 'hands_mind', options: [{ label: 'Construire', value: 'mains' }, { label: 'Analyser', value: 'tete' }] }
-  if (index === 18) return { ...base, category: 'interest', options: agreementOptions('S') }
-  return {
-    ...base,
-    category: index % 4 === 3 ? 'interest' : 'hands_mind',
-    options: agreementOptions(index % 4 === 3 ? 'R' : 'mains', index % 4 === 3 ? 'I' : 'tete')
-  }
-})
-const savedAnswers = Object.fromEntries(questions.map((q, index) => [q.id, getAnswerChoices(q)[index === 19 ? 1 : 0].answer]))
-const journeyAnalysis = { personalityAnalysis: 'Profil concret.', skillsAssessment: 'Précision.' }
+const firstStatement = questions[0].contenu
+const longStatement = questions[1].contenu
+const savedAnswers = Object.fromEntries(questions.map((q) => [q.id, getAnswerChoices(q)[0].answer]))
+const journeyAnalysis = { personalityAnalysis: 'Profil concret.', skillsAssessment: 'Précision.', jobRecommendations: [], studyRecommendations: [] }
 const user = { id: 'orientation-fixture', first_name: 'Camille', department: '75' }
 const avatarFixture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <rect width="100" height="100" rx="22" fill="#fbe7ef"/>
@@ -73,6 +60,19 @@ const partners = [
 ]
 const browser = await chromium.launch({ headless: true })
 
+async function openJourneyPage(page, path) {
+  const navigation = { waitUntil: 'domcontentloaded', timeout: 60000 }
+  if (path) await page.goto(`${base}${path}`, navigation)
+  else await page.reload(navigation)
+  // The app shell can finish navigation before React loads the requested route.
+  await page.locator('.orientation-flow, .register-page, .results-page').first().waitFor({ timeout: 60000 })
+}
+
+async function pauseGestureClock(page) {
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
+}
+
 async function prepareJourney(viewport, { authenticated = false, answered = false, reducedMotion = 'no-preference', questionnaire = questions, progressAnswers = savedAnswers, mobile = false, stayInPreferences = false } = {}) {
   const context = await browser.newContext({ ...(mobile ? devices['Pixel 7'] : {}), viewport, reducedMotion })
   const page = await context.newPage()
@@ -89,7 +89,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
     }
     if (authenticated || answered) {
       localStorage.setItem('answers_progress', JSON.stringify({
-        version: 'orientation-flow-v5-20',
+        version: 'orientation-flow-v6-20',
         answers: savedAnswers
       }))
     }
@@ -110,7 +110,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
       const path = url.pathname.replace(/^.*\/api/, '')
       let data = {}
       if (path === '/questionnaire/questions') {
-        assert.equal(url.searchParams.get('type'), 'inscription_v5')
+        assert.equal(url.searchParams.get('type'), 'inscription_v6')
         data = questionnaire
       }
       else if (path === '/auth/register') {
@@ -129,19 +129,29 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
         data = state.invalidSharing ? {} : { saved: true }
       } else if (path === '/questionnaire/submit') {
         state.submissions.push(request.postDataJSON())
+        state.attempt = { id: request.postDataJSON().attemptId, status: 'submitted' }
         data = { success: true }
       } else if (path === '/analysis/generate-analysis') {
         state.analyses += 1
         state.analysisRequests.push(request.postDataJSON())
+        state.attempt.status = 'generating'
+        if (state.lostAck) {
+          analysisReady.then(() => { state.attempt.status = 'saved' })
+          return route.abort('connectionreset')
+        }
         await analysisReady
         if (state.analysisFailure) {
           const { status, ...error } = state.analysisFailure
+          state.attempt = { id: state.attempt.id, status: 'failed', code: error.code }
           return route.fulfill({ status, json: error })
         }
-        data = { analysis: journeyAnalysis }
+        state.attempt.status = 'saved'
+        data = { attempt: state.attempt, analysis: journeyAnalysis }
       } else if (path === '/analysis/my-results') {
         state.resultReads += 1
-        data = { results: journeyAnalysis }
+        const id = url.searchParams.get('attemptId')
+        if (id && id !== state.attempt?.id) data = { attempt: { status: 'missing' }, results: null }
+        else data = { attempt: state.attempt, results: state.attempt?.status === 'saved' ? { inscriptionResults: journeyAnalysis } : state.previousResult || null }
       }
       else if (path === '/ecoles/matched') data = { matched: [] }
       else if (path === '/catalog/formations/search') data = { items: [] }
@@ -162,7 +172,6 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
 async function fillRegistration(page) {
   await page.getByLabel('Prénom', { exact: true }).fill('Camille')
   await page.getByLabel('Nom', { exact: true }).fill('Martin')
-  await page.getByLabel('Genre', { exact: true }).selectOption('Femme')
   await page.getByLabel('Département', { exact: true }).selectOption('75')
   await page.getByLabel('Email', { exact: true }).fill('camille@example.com')
   await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
@@ -214,7 +223,7 @@ async function verifyScopedFollowup() {
   })
   await context.route('**/api/ecoles/matched', (route) => route.fulfill({ json: { matched: [primary, secondary, primary] } }))
   await context.route('**/api/analysis/generate-analysis', (route) => route.fulfill({
-    json: { analysis: { ...journeyAnalysis, studyRecommendations: [{ degree: 'BTS Maintenance' }] } }
+    json: { attempt: { id: route.request().postDataJSON().attemptId, status: 'saved' }, analysis: { ...journeyAnalysis, studyRecommendations: [{ degree: 'BTS Maintenance' }] } }
   }))
   await context.route('**/api/catalog/formations/search**', (route) => {
     requests.push(new URL(route.request().url()).searchParams.get('departement'))
@@ -240,7 +249,7 @@ async function verifyScopedFollowup() {
   })
   try {
     releaseAnalysis()
-    await page.goto(`${base}/orientation`)
+    await openJourneyPage(page, '/orientation')
     const picker = page.getByLabel('Département d’études (facultatif)')
     const card = page.locator('.choice-card')
     await card.waitFor()
@@ -266,6 +275,7 @@ async function verifyScopedFollowup() {
     const partnerCards = page.locator('.formation-lead-card[data-source="partner"]')
     await expect(partnerCards).toHaveCount(1)
     assert.equal(preferences.find((entry) => entry.question_id === 'orientation_study_department').answer_text, '06')
+    assert.equal(preferences.find((entry) => entry.question_id === 'orientation_career_domains').answer_text, '[]', 'A new test without an attracting sector must clear earlier sector preferences')
     assert.ok(requests.length > 0 && requests.every((department) => department === 'Alpes-Maritimes'))
     await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(1)
     await partnerCards.locator('summary').click()
@@ -278,10 +288,10 @@ async function verifyScopedFollowup() {
     await expect(cannes).toHaveText('Validé')
     assert.equal(selected.length, 0)
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
-    const contact = page.getByRole('region', { name: 'On fait le lien avec les écoles' })
+    const contact = page.getByRole('region', { name: 'Je fais le lien avec les écoles' })
     await expect(contact.getByText(/L’école École Exemple \(Alpes-Maritimes\) va te contacter/)).toBeVisible()
     await expect(contact.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'On en parle avec un conseiller ?' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Je t’accompagne pour en parler avec un conseiller ?' })).toHaveCount(0)
     await expect(contact.locator('img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
     const input = contact.getByLabel('Numéro de téléphone')
     await expect(input).toHaveAttribute('type', 'tel')
@@ -300,7 +310,7 @@ async function verifyScopedFollowup() {
     assert.equal(selected[0].find((entry) => entry.rawId === primary.id).requestMoreInformation, false)
     assert.equal(selected[0].find((entry) => entry.rawId === secondary.id).requestMoreInformation, true)
 
-    const callback = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+    const callback = page.getByRole('region', { name: 'Je t’accompagne pour en parler avec un conseiller ?' })
     await expect(page).toHaveURL(advisorUrl)
     await expect(callback.getByRole('heading', { level: 1 })).toBeFocused()
     await expect(page.locator('.orientation-results-content')).toBeHidden()
@@ -352,14 +362,21 @@ async function verifyAnalysisWait() {
         code: compact ? 'ORIENTATION_ANALYSIS_UNAVAILABLE' : 'ORIENTATION_ANALYSIS_TIMEOUT',
         error: 'Technical details must not appear in the student interface.'
       }
+      await page.addInitScript(() => {
+        window.loadingTipsSeen = []
+        new MutationObserver(() => {
+          const text = document.querySelector('.loading-message')?.textContent
+          if (text && window.loadingTipsSeen.at(-1) !== text) window.loadingTipsSeen.push(text)
+        }).observe(document, { childList: true, subtree: true })
+      })
       await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded' })
-      await expect.poll(() => state.analyses).toBe(1)
+      await expect.poll(() => state.analyses, { timeout: 30000 }).toBe(1)
       const loading = page.locator('.orientation-loading')
       const bar = loading.getByRole('progressbar')
       const mascot = loading.locator('.loading-mascot')
       const decorations = loading.locator('.loading-mascot, .loading-sticker, .loading-spark')
       const message = loading.locator('.loading-message')
-      await expect(page.getByRole('heading', { name: 'On prépare ton bilan' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Je prépare ton bilan' })).toBeVisible()
       await expect(bar).toBeVisible()
       await expect(bar).not.toHaveAttribute('aria-valuenow', /./)
       await expect(loading.getByRole('status')).toHaveText('Préparation de ton portrait et de tes pistes…')
@@ -380,9 +397,12 @@ async function verifyAnalysisWait() {
           .map(({ transform }) => transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42)))
         assert.ok(mascotLift <= -8, 'The mascot should make a visible hop rather than just bobbing.')
         await expect(bar.locator('span')).toHaveCSS('animation-name', 'loadingSweep')
-        await expect(message).toHaveText('Pas besoin d’avoir tout décidé. Ton bilan te donne des pistes à essayer.')
-        await expect(message).toHaveText('Un même métier peut s’explorer par plusieurs chemins.')
         await expect(message).toHaveText('Tu pourras garder les formations qui t’intéressent, sans t’engager.')
+        assert.deepEqual(await page.evaluate(() => window.loadingTipsSeen), [
+          'Pas besoin d’avoir tout décidé. Ton bilan te donne des pistes à essayer.',
+          'Un même métier peut s’explorer par plusieurs chemins.',
+          'Tu pourras garder les formations qui t’intéressent, sans t’engager.'
+        ])
         await page.screenshot({ path: join(output, 'loading-mobile.png'), animations: 'disabled' })
       }
       releaseAnalysis()
@@ -403,6 +423,11 @@ async function verifyAnalysisWait() {
         'The error title and explanation must use the same full width as the retry button.')
       await expect(retry).toBeInViewport({ ratio: 1 })
       await page.screenshot({ path: join(output, `analysis-error-${compact ? 320 : 390}.png`) })
+      if (compact) {
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('alert')).toContainText('Tes réponses sont déjà enregistrées.', { timeout: 30000 })
+        assert.equal(state.analyses, 1, 'Reopening a failed passage must wait for an explicit retry.')
+      }
       state.analysisFailure = null
       await retry.click()
       await expect.poll(() => state.analyses).toBe(2)
@@ -411,7 +436,7 @@ async function verifyAnalysisWait() {
       assert.equal(state.profiles.length, 1, 'Retry must not rewrite the saved avatar')
       await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
       await expect(loading).toHaveCount(0)
-      assert.equal(state.resultReads, 0, 'A fresh successful analysis must not be fetched again.')
+      assert.equal(state.resultReads, compact ? 3 : 2, 'Read this passage after an ambiguous error, on reopening and before explicitly retrying.')
       assert.equal(state.sharing.length, 0, 'Existing users must not be asked for a new agreement.')
       assert.equal(state.registrations.length, 0)
       assert.deepEqual(state.errors, [])
@@ -423,13 +448,148 @@ async function verifyAnalysisWait() {
   }
 }
 
+async function verifyAttemptLifecycle() {
+  const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, { authenticated: true })
+  try {
+    state.lostAck = true
+    await context.addInitScript(() => {
+      window.badTransitions = []
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations) for (const node of mutation.addedNodes) {
+          if (node.nodeType === 1 && !node.matches('style, script, link') && (node.matches('.orientation-error-message') || node.querySelector('.orientation-error-message') ||
+            node.textContent.includes('Ancien bilan témoin'))) window.badTransitions.push(node.textContent)
+        }
+      }).observe(document, { childList: true, subtree: true })
+    })
+    const navigation = { waitUntil: 'domcontentloaded', timeout: 60000 }
+    const results = await context.newPage()
+    await results.goto(`${base}/app/results`, navigation)
+    await expect(results.getByText('Aucun résultat disponible')).toBeVisible({ timeout: 45000 })
+    assert.equal(state.analyses, 0, 'An empty Results page must never start a generation')
+    const readsBefore = state.resultReads
+    state.previousResult = { inscriptionResults: { ...journeyAnalysis, personalityAnalysis: 'Ancien bilan témoin' } }
+    await page.goto(`${base}/orientation`, navigation)
+    await expect.poll(() => state.resultReads, { timeout: 30000 }).toBeGreaterThan(readsBefore)
+    const reopened = await context.newPage()
+    await Promise.all([reopened.goto(`${base}/orientation`, navigation), results.reload(navigation)])
+    await expect(reopened.getByRole('heading', { name: 'Je prépare ton bilan' })).toBeVisible({ timeout: 30000 })
+    await expect(results.getByText('Recherche de ton bilan enregistré…')).toBeVisible({ timeout: 30000 })
+    releaseAnalysis()
+    for (const tab of [page, reopened]) await expect(tab.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
+    await expect(results.getByRole('region', { name: 'Ton analyse de personnalité' }).getByText('Profil concret.', { exact: true })).toBeVisible()
+    for (const tab of [page, reopened, results]) assert.deepEqual(await tab.evaluate(() => window.badTransitions), [])
+    await page.evaluate(() => {
+      const attempt = JSON.parse(localStorage.getItem('orientation_attempt'))
+      localStorage.setItem('orientation_attempt', JSON.stringify({ ...attempt, hasSelection: true }))
+    })
+    let restored = false
+    await context.route('**/api/users/profile/extra-info', (route) => route.request().method() === 'GET'
+      ? route.fulfill({ json: { entries: [{ question_id: 'orientation_final_selection', answer_text: restored ? '[]' : 'invalid' }] } })
+      : route.fallback())
+    await page.reload(navigation)
+    await expect(page.getByRole('alert')).toContainText('Ton bilan est enregistré, mais tes choix de formations n’ont pas pu être relus.', { timeout: 30000 })
+    restored = true
+    await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
+    assert.equal(state.analyses, 1)
+    assert.equal(state.submissions.length, 1)
+    assert.deepEqual(state.errors, [])
+    console.log('Late stored result: lost acknowledgement, concurrent reopening and read-only Results without false alerts.')
+  } finally { releaseAnalysis(); await context.close() }
+}
+
+if (process.argv.includes('--lifecycle-only')) {
+  try { await verifyAttemptLifecycle() }
+  finally { await browser.close() }
+  process.exit(0)
+}
+
 if (process.argv.includes('--loading-only')) {
   try { await verifyAnalysisWait() }
   finally { await browser.close() }
   process.exit(0)
 }
 
+async function verifyMilestones() {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const neutral = reducedMotion === 'reduce'
+    const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 320, height: 568 }, { reducedMotion, mobile: true })
+    try {
+      await page.goto(`${base}/orientation`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      await page.getByRole('button', { name: "C'est parti !", exact: true }).tap({ timeout: 60000 })
+      const step = page.locator('.flow-step-label')
+      const status = page.locator('.question-stage [role=status]')
+      await expect(status).toHaveAttribute('aria-live', 'polite')
+      await expect(status).toHaveAttribute('aria-atomic', 'true')
+      await page.evaluate(() => document.fonts.ready)
+      const network = []
+      const record = (request) => network.push(request.url())
+      async function offline(enabled) {
+        await context.setOffline(enabled)
+        if (enabled) page.on('request', record)
+        else page.off('request', record)
+      }
+      await offline(true)
+      await page.clock.install()
+      for (let n = 1; n <= 20; n++) {
+        await expect(step).toHaveText(`Question ${n} / 20`)
+        await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
+        await page.clock.runFor(160) // Ordinary repeat-tap guard; independent of the milestone animation.
+        await page.keyboard.press(neutral ? '2' : n === 2 ? '4' : '1')
+        if (n === 20) break
+        await expect(step).toHaveText(`Question ${n + 1} / 20`)
+        const nextHeading = page.getByRole('heading', { level: 1, name: questions[n].contenu, exact: true })
+        await expect(nextHeading).toBeFocused()
+        if (![5, 10, 15].includes(n)) {
+          await expect(status).toBeEmpty()
+          continue
+        }
+        await expect(status).toContainText({ 5: 'Déjà cinq réponses', 10: 'à mi-parcours', 15: 'Plus que cinq questions' }[n])
+        await expect(status).toContainText(neutral
+          ? { 5: 'ce qui te tente', 10: 'tu as le droit de nuancer', 15: 'Pas besoin de trancher' }[n]
+          : n === 5 ? 'Tes premiers choix sont tranchés' : 'le concret, la technique ou la nature')
+        await expect(status.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+        await expect(status).toBeInViewport({ ratio: 1 })
+        const cue = status.locator('p')
+        if (neutral) await expect(cue).toHaveCSS('animation-name', 'none')
+        else {
+          await expect(cue).not.toHaveCSS('animation-name', 'none')
+          await cue.evaluate((p) => p.getAnimations().forEach((animation) => { animation.pause(); animation.currentTime = 0 }))
+        }
+        if (n === 10 && !neutral) {
+          await page.getByRole('button', { name: 'Revenir en arrière' }).tap()
+          await expect(step).toHaveText('Question 10 / 20')
+          await expect(status).toBeEmpty()
+          await page.keyboard.press(neutral ? '3' : '2')
+          await expect(step).toHaveText('Question 11 / 20')
+          await expect(status).toBeEmpty()
+          await offline(false)
+          await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 })
+          await expect(step).toHaveText('Question 11 / 20', { timeout: 60000 })
+          await expect(status).toBeEmpty()
+          await offline(true)
+        }
+      }
+      await expect(page.locator('.question-milestone')).toHaveCount(0)
+      await expect(page.locator('.choice-card')).toBeVisible()
+      assert.deepEqual(network, [], 'Questions and encouragements must not issue any requests between answers.')
+      assert.deepEqual(state.errors, [])
+    } finally {
+      releaseAnalysis()
+      await context.close()
+    }
+  }
+  console.log('v6 milestones: 5/10/15 only, offline, nuanced answers, mobile, focus, reduced motion, back and reload verified.')
+}
+
+if (process.argv.includes('--milestones-only')) {
+  try { await verifyMilestones() }
+  finally { await browser.close() }
+  process.exit(0)
+}
+
 async function verifyQuestionnaire() {
+  await verifyMilestones()
   await verifyScopedFollowup()
   for (const draft of [['doctorat', 'voie_pro', 'master'], ['doctorat', 'voie_pro']]) {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, { answered: true })
@@ -437,7 +597,7 @@ async function verifyQuestionnaire() {
       await context.addInitScript(({ draft }) => {
         localStorage.setItem('orientation_micro_profile', JSON.stringify({ formation_preferences: draft }))
       }, { draft })
-      await page.goto(`${base}/orientation`)
+      await openJourneyPage(page, '/orientation')
       await expect(page.getByRole('heading', { name: "Tu es aujourd'hui en..." })).toBeVisible()
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_micro_profile')).formation_preferences), draft)
       for (let step = 0; step < 3; step += 1) {
@@ -494,10 +654,9 @@ async function verifyQuestionnaire() {
   {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 393, height: 851 }, { mobile: true })
     try {
-      await page.goto(`${base}/orientation`)
+      await openJourneyPage(page, '/orientation')
       await page.getByRole('button', { name: "C'est parti !", exact: true }).tap()
-      await page.clock.install()
-      await page.clock.pauseAt(new Date())
+      await pauseGestureClock(page)
       const stepLabel = page.locator('.flow-step-label')
       for (let index = 0; index < questions.length; index += 1) {
         await expect(stepLabel).toHaveText(`Question ${index + 1} / 20`)
@@ -545,7 +704,7 @@ async function verifyQuestionnaire() {
       const expectedAnswers = questions.map((question) => ({
         question_id: question.id, answer: getAnswerChoices(question)[0].answer
       }))
-      assert.deepEqual(state.registrations[0].questionnaireResponses, expectedAnswers)
+      assert.equal(state.registrations[0].questionnaireResponses, undefined)
       assert.deepEqual(state.submissions[0].answers, expectedAnswers)
       releaseAnalysis()
       await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
@@ -560,10 +719,9 @@ async function verifyQuestionnaire() {
   {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 393, height: 851 }, { mobile: true })
     try {
-      await page.goto(`${base}/orientation`)
+      await openJourneyPage(page, '/orientation')
       await page.getByRole('button', { name: "C'est parti !", exact: true }).tap()
-      await page.clock.install()
-      await page.clock.pauseAt(new Date())
+      await pauseGestureClock(page)
       const stepLabel = page.locator('.flow-step-label')
       const touch = await context.newCDPSession(page)
       const card = await page.locator('.question-card').boundingBox()
@@ -585,7 +743,7 @@ async function verifyQuestionnaire() {
       }
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 2 / 20')
-      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), { 1: 'Pas du tout' })
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), { 700: 'Pas du tout' })
 
       await page.keyboard.down('1')
       await page.keyboard.down('1')
@@ -621,7 +779,7 @@ async function verifyQuestionnaire() {
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 4 / 20')
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), {
-        1: 'Pas du tout', 2: 'Carrément', 3: 'Pas du tout'
+        700: 'Pas du tout', 701: 'Carrément', 702: 'Pas du tout'
       })
       assert.deepEqual(state.errors, [])
       console.log('android-input-transitions: cancelled gestures, rapid swipes, held keys, back during animation and answer changes verified.')
@@ -632,29 +790,20 @@ async function verifyQuestionnaire() {
   }
 
   for (const complete of [true, false]) {
-    const questionnaire = questions.map((question, index) => {
-      if (index === 4) return { ...question, options: null }
-      if (index === 10) return { ...question, options: [] }
-      if (index === 15) {
-        const { options, ...withoutOptions } = question
-        return withoutOptions
-      }
-      return question
-    })
-    const progressAnswers = { ...savedAnswers, 5: 'Oui', 11: 'Non', 16: 'Oui' }
-    if (!complete) progressAnswers[3] = 'Ancien choix incompatible'
+    const progressAnswers = { ...savedAnswers }
+    if (!complete) progressAnswers[702] = 'Ancien choix incompatible'
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, {
-      answered: true, questionnaire, progressAnswers
+      answered: true, progressAnswers
     })
     try {
-      await page.goto(`${base}/register?after=orientation-analysis`)
+      await openJourneyPage(page, '/register?after=orientation-analysis')
       await fillRegistration(page)
       await page.getByRole('checkbox').first().check()
       await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
       await expect(page).toHaveURL(`${base}/orientation`)
       if (complete) {
         await expect.poll(() => state.analyses).toBe(1)
-        assert.deepEqual(state.submissions[0].answers, questionnaire.map((question) => ({
+        assert.deepEqual(state.submissions[0].answers, questions.map((question) => ({
           question_id: question.id, answer: progressAnswers[question.id]
         })))
         releaseAnalysis()
@@ -666,28 +815,26 @@ async function verifyQuestionnaire() {
         assert.deepEqual(state.submissions, [])
       }
       assert.deepEqual(state.errors, [])
-      console.log(`registration-fallback-${complete ? 'complete' : 'incompatible'}: saved answers validated against displayed choices.`)
+      console.log(`registration-v6-${complete ? 'complete' : 'incompatible'}: saved answers validated against displayed choices.`)
     } finally {
       releaseAnalysis()
       await context.close()
     }
   }
 
-  for (const version of ['orientation-flow-v2-20', 'orientation-flow-v3-20', 'orientation-flow-v4-20', 'orientation-flow-v4-binary-20', 'orientation-flow-v5-20']) {
+  for (const version of ['orientation-flow-v2-20', 'orientation-flow-v3-20', 'orientation-flow-v4-20', 'orientation-flow-v4-binary-20', 'orientation-flow-v5-20', 'orientation-flow-v6-20']) {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 })
     try {
       await context.addInitScript(({ version }) => {
         localStorage.setItem('orientation_resume_after_auth', 'analysis')
         localStorage.setItem('answers_progress', JSON.stringify({
           version,
-          answers: { 300: 'Plutôt : Construire' }
+          answers: { 600: 'Carrément' }
         }))
       }, { version })
-      await page.goto(`${base}/orientation`)
-      if (version !== 'orientation-flow-v5-20') {
-        await page.getByRole('button', { name: "C'est parti !", exact: true }).click()
-        assert.equal(await page.evaluate(() => localStorage.getItem('orientation_resume_after_auth')), null)
-      }
+      await openJourneyPage(page, '/orientation')
+      await page.getByRole('button', { name: "C'est parti !", exact: true }).click()
+      assert.equal(await page.evaluate(() => localStorage.getItem('orientation_resume_after_auth')), null)
       await expect(page.getByRole('heading', { name: firstStatement, exact: true })).toBeVisible()
       assert.equal(state.analyses, 0, 'Stale answers must not trigger analysis.')
       assert.deepEqual(state.errors, [])
@@ -702,7 +849,7 @@ async function verifyQuestionnaire() {
     const { context, page, state, releaseAnalysis } = await prepareJourney(viewport, { reducedMotion })
     try {
       await page.clock.install()
-      await page.goto(`${base}/orientation`)
+      await openJourneyPage(page, '/orientation')
       await page.getByRole('button', { name: "C'est parti !", exact: true }).click()
       const progress = page.getByRole('progressbar', { name: 'Progression du questionnaire' })
       await expect(progress).toBeVisible()
@@ -718,7 +865,7 @@ async function verifyQuestionnaire() {
         await expect(page.locator('.scale-choice-label').first()).toHaveCSS('animation-name', 'none')
       }
       await assertStageLayout(page, questionLayout)
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers['1']), 'Pas du tout')
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[700]), 'Pas du tout')
       assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 4)
       await page.getByRole('button', { name: 'Revenir en arrière' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
@@ -730,7 +877,7 @@ async function verifyQuestionnaire() {
       await expect(page.locator('.scale-choice').first()).toHaveAccessibleName('Carrément')
       await page.keyboard.press('ArrowLeft')
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers['1']), 'Carrément')
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[700]), 'Carrément')
       assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 1)
       await page.getByRole('button', { name: 'Revenir en arrière' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
@@ -752,7 +899,7 @@ async function verifyQuestionnaire() {
       await page.screenshot({ path: join(output, `questions-comparison-${viewport.width}.png`) })
       await page.locator('.scale-choice').nth(1).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
-      await page.reload()
+      await openJourneyPage(page)
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
       await expect(page.getByRole('heading', { name: longStatement, exact: true })).toBeVisible()
       await expect(page.locator('.scale-choice').last()).toBeInViewport({ ratio: 1 })
@@ -765,7 +912,7 @@ async function verifyQuestionnaire() {
         await page.mouse.move(box.x + box.width / 2 + 130, box.y + box.height / 2, { steps: 8 })
         await page.mouse.up()
         await expect(progress).toHaveAttribute('aria-valuenow', '10')
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers['2']), 'Pas du tout')
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[701]), 'Pas du tout')
         await expect(card).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
         await page.clock.runFor(160)
         const nextBox = await card.boundingBox()
@@ -774,7 +921,7 @@ async function verifyQuestionnaire() {
         await page.mouse.move(nextBox.x + nextBox.width / 2 - 130, nextBox.y + nextBox.height / 2, { steps: 8 })
         await page.mouse.up()
         await expect(progress).toHaveAttribute('aria-valuenow', '15')
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers['3']), 'Carrément')
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[702]), 'Carrément')
       }
       while (await page.locator('.question-card').count()) {
         await page.clock.runFor(160)
@@ -784,15 +931,11 @@ async function verifyQuestionnaire() {
           await expect(page.locator('.scale-choice')).toHaveCount(4)
           const position = questionNumber - 3
           await page.keyboard.press(String(position))
-          assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('answers_progress')).answers[id], questionNumber), ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'][position - 1])
+          assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('answers_progress')).answers[id], questions[questionNumber - 1].id), ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'][position - 1])
           assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), position)
-        } else if (questionNumber === 19) {
-          await expect(page.locator('.question-prompt')).toHaveText('Ça te ressemble ?')
-          await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
-          await page.locator('.scale-choice').first().click()
         } else if (previousQuestion.startsWith('Question 20 ')) {
           await expect(page.locator('.question-prompt')).toHaveCount(0)
-          await expect(page.locator('.scale-choice')).toHaveText(['Construire', 'Analyser'])
+          await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
           await page.locator('.scale-choice').last().click()
         } else {
           await page.locator('.scale-choice').first().click()
@@ -865,21 +1008,26 @@ async function verifyQuestionnaire() {
       await expect(page).toHaveURL(`${base}/register?after=orientation-analysis`)
       if (viewport.width === 390) {
         await expect(page.getByRole('heading', { name: 'Découvre ton profil complet' })).toBeVisible()
+        await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
+        await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
         await fillRegistration(page)
         await page.getByRole('checkbox').first().check()
-        await expect(page.getByRole('checkbox').nth(1)).not.toBeChecked()
+        await expect(page.getByRole('checkbox')).toHaveCount(1)
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Registration overflow.')
         await page.screenshot({ path: join(output, 'registration-mobile.png') })
         await page.getByRole('button', { name: 'Voir mon profil complet', exact: true }).click()
         await expect(page).toHaveURL(`${base}/orientation`)
         await expect.poll(() => state.analyses).toBe(1)
-        assert.equal(state.registrations[0].questionnaireResponses.length, 20)
-        const storedAnswers = JSON.stringify(state.registrations[0].questionnaireResponses)
+        assert.equal(state.registrations[0].questionnaireResponses, undefined)
+        assert.equal(state.submissions[0].answers.length, 20)
+        const storedAnswers = JSON.stringify(state.submissions[0].answers)
         assert.ok(storedAnswers.includes('Plutôt oui'), `Nuanced agreement answer not stored: ${storedAnswers}`)
         assert.ok(!storedAnswers.includes('Clairement : ') && !storedAnswers.includes('Plutôt : '), 'Comparisons must store agreement labels, not activity labels.')
         assert.ok(storedAnswers.includes('Carrément'), `Agreement answer not stored: ${storedAnswers}`)
-        assert.ok(storedAnswers.includes('Analyser'), `Legacy answer not stored: ${storedAnswers}`)
-        assert.equal(state.registrations[0].newsletterOptIn, false)
+        assert.ok(storedAnswers.includes('Pas du tout'), `Alternative preference not stored: ${storedAnswers}`)
+        assert.equal(Object.hasOwn(state.registrations[0], 'newsletterOptIn'), false)
+        assert.equal(Object.hasOwn(state.registrations[0].userData, 'gender'), false)
+        assert.equal(Object.hasOwn(state.registrations[0].userData, 'newsletter_opt_in'), false)
         assert.deepEqual(state.sharing[0], { granted: true, version: 'orientation-dossier-v1' })
         releaseAnalysis()
         await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
@@ -895,12 +1043,13 @@ async function verifyQuestionnaire() {
   for (const failure of [null, 'profile', 'sharing', 'invalid-sharing']) {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: failure ? 390 : 1440, height: 844 }, { answered: true })
     try {
-      await page.goto(`${base}/register?after=orientation-analysis`)
+      await openJourneyPage(page, '/register?after=orientation-analysis')
       const checkboxes = page.getByRole('checkbox')
       await expect(page.locator('input[type=tel]')).toHaveCount(0)
-      await expect(checkboxes).toHaveCount(2)
+      await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
+      await expect(checkboxes).toHaveCount(1)
       await expect(checkboxes.nth(0)).not.toBeChecked()
-      await expect(checkboxes.nth(1)).not.toBeChecked()
       await expect(page.getByRole('button', { name: 'Tout valider' })).toHaveCount(0)
       await fillRegistration(page)
       await page.screenshot({ path: join(output, `registration-${failure || 'success'}.png`) })
@@ -908,8 +1057,6 @@ async function verifyQuestionnaire() {
       assert.equal(state.registrations.length, 0)
       assert.equal(await checkboxes.nth(0).evaluate((input) => input.validity.valueMissing), true)
       await checkboxes.nth(0).check()
-      const optedIn = failure === 'invalid-sharing'
-      if (optedIn) await checkboxes.nth(1).check()
       state.failProfile = failure === 'profile'
       state.failSharing = failure === 'sharing'
       state.invalidSharing = failure === 'invalid-sharing'
@@ -923,7 +1070,7 @@ async function verifyQuestionnaire() {
         state.failSharing = false
         state.invalidSharing = false
         if (failure === 'sharing') {
-          await page.reload()
+          await openJourneyPage(page)
           await expect(page.getByLabel('Email', { exact: true })).toHaveValue('camille@example.com')
           await fillRegistration(page)
           await page.getByRole('checkbox').first().check()
@@ -936,17 +1083,20 @@ async function verifyQuestionnaire() {
       const registration = state.registrations[0]
       assert.equal(registration.acceptTerms, true)
       assert.equal(registration.acceptDataTransfer, true)
-      assert.equal(registration.newsletterOptIn, optedIn)
+      assert.equal(Object.hasOwn(registration, 'newsletterOptIn'), false)
       assert.equal(Object.hasOwn(registration.userData, 'phone_number'), false)
+      assert.equal(Object.hasOwn(registration.userData, 'gender'), false)
+      assert.equal(Object.hasOwn(registration.userData, 'newsletter_opt_in'), false)
       const profile = state.profiles.findLast((item) => item.institution_data?.accept_terms)
       assert.equal(Object.hasOwn(profile, 'phone_number'), false)
+      assert.equal(Object.hasOwn(profile, 'gender'), false)
       assert.equal(profile.institution_data.accept_data_transfer, true)
-      assert.equal(profile.institution_data.newsletter_opt_in, optedIn)
+      assert.equal(Object.hasOwn(profile.institution_data, 'newsletter_opt_in'), false)
       assert.ok(Number.isFinite(Date.parse(profile.institution_data.terms_accepted_at)))
       assert.deepEqual(state.sharing.at(-1), { granted: true, version: 'orientation-dossier-v1' })
       assert.equal(await page.evaluate(() => localStorage.getItem('pending_registration_email')), null)
       assert.deepEqual(state.errors, [])
-      console.log(`registration-${failure || 'success'}: two boxes, optional emails, persisted agreement and recovery verified.`)
+      console.log(`registration-${failure || 'success'}: one required consent, persisted agreement and recovery verified.`)
     } finally {
       releaseAnalysis()
       await context.close()
@@ -954,6 +1104,7 @@ async function verifyQuestionnaire() {
   }
 
   await verifyAnalysisWait()
+  await verifyAttemptLifecycle()
 }
 
 if (process.argv.includes('--questionnaire-only')) {
@@ -1029,6 +1180,7 @@ try {
     const advisorBookings = []
     const advisorSlot = { id: 'b5efc9cc-ae7f-4e7d-9d9b-8eec00000001', starts_at: '2099-06-10T08:30:00Z' }
     let analysisRequests = 0
+    let savedAttempt
     let resultsReads = 0
     let selectionRequests = 0
     let advisorReads = 0
@@ -1047,7 +1199,7 @@ try {
         localStorage.setItem('orientation_resume_after_auth', 'analysis')
       }
       localStorage.setItem('answers_progress', JSON.stringify({
-        version: 'orientation-flow-v5-20',
+        version: 'orientation-flow-v6-20',
         answers: savedAnswers
       }))
       localStorage.setItem('orientation_micro_profile', JSON.stringify({
@@ -1073,6 +1225,10 @@ try {
     }
     if (scenario.name === 'desktop' || scenario.refresh) {
       analysis.personalitySummary = ['Tu aimes partir d’un cas concret.', 'Tu avances en essayant.', 'Compare deux projets qui utilisent la même technique.']
+      analysis.portrait = {
+        personaSlug: 'createur', avatarUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=fixture',
+        strengths: ['Essayer par toi-même'], explorations: ['BTS Maintenance']
+      }
       analysis.personalityAnalysis = PERSONALITY_SECTION_TITLES.map((title) =>
         `## ${title}\nEn cours ou en stage, regarde ce qui te donne envie de poser une question.`).join('\n\n')
     }
@@ -1084,7 +1240,8 @@ try {
       else if (path === '/questionnaire/submit') data = { success: true }
       else if (path === '/analysis/generate-analysis') {
         analysisRequests += 1
-        data = { analysis }
+        savedAttempt = { id: request.postDataJSON().attemptId, status: 'saved' }
+        data = { attempt: savedAttempt, analysis }
       }
       else if (path === '/users/me') data = { user }
       else if (path === '/users/profile') data = { profile: user }
@@ -1127,7 +1284,7 @@ try {
         data = { message: 'Saved' }
       } else if (path === '/analysis/my-results') {
         resultsReads += 1
-        data = { results: { inscriptionResults: analysis } }
+        data = { attempt: savedAttempt, results: { inscriptionResults: analysis } }
       }
       else if (path === '/ecoles/matched') {
         partnerRequests += 1
@@ -1166,11 +1323,7 @@ try {
     })
 
     try {
-      const firstPartnerResponse = page.waitForResponse((response) => response.url().endsWith('/api/ecoles/matched'))
-      const firstCatalogResponse = scenario.slowPartners
-        ? page.waitForResponse((response) => response.url().includes('/api/catalog/formations/search'))
-        : null
-      await page.goto(`${base}/orientation`)
+      await openJourneyPage(page, '/orientation')
       const board = page.getByRole('navigation', { name: 'Dans ton bilan' })
       const portrait = page.locator('#bilan-portrait')
       const personality = page.locator('#bilan-analyse')
@@ -1178,7 +1331,7 @@ try {
       const formationsSection = page.locator('#bilan-formations')
       const body = page.locator('.orientation-results-content')
       const barLocator = page.locator('.orientation-results-actions')
-      const advisor = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+      const advisor = page.getByRole('region', { name: 'Je t’accompagne pour en parler avec un conseiller ?' })
       const skipAdvisor = advisor.getByRole('button', { name: 'Continuer sans rendez-vous', exact: true })
       const returnFromAdvisor = async () => {
         await page.getByRole('button', { name: 'Retour au bilan', exact: true }).click()
@@ -1228,13 +1381,13 @@ try {
         const sections = await page.locator('.orientation-results-content > :is(#bilan-portrait, #bilan-formations, #bilan-analyse, #bilan-metiers)').evaluateAll((items) => items.map(({ id }) => id))
         assert.deepEqual(sections, ['bilan-portrait', 'bilan-formations', 'bilan-analyse', 'bilan-metiers'])
         if (analysis.personalitySummary) {
-          await expect(portrait.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary)
-          const expectedPersona = computePersonaFromAnswers(questions, savedAnswers).persona
+          await expect(portrait.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary.slice(1))
+          const expectedPersona = getPersonaBySlug(analysis.portrait.personaSlug)
           const poster = portrait.locator('.persona-card-poster')
           await expect(poster.getByRole('heading', { name: expectedPersona.name, exact: true })).toBeVisible()
-          await expect(poster.getByText(expectedPersona.tagline, { exact: true })).toBeVisible()
-          await expect(poster.locator('.persona-traits li')).toHaveText(expectedPersona.traits)
-          await expect(poster.locator('.persona-domain-list li')).toHaveText(expectedPersona.domaines)
+          await expect(poster.getByText(analysis.personalitySummary[0], { exact: true })).toBeVisible()
+          await expect(poster.locator('.persona-traits li')).toHaveText(analysis.portrait.strengths)
+          await expect(poster.locator('.persona-domain-list li')).toHaveText(analysis.portrait.explorations)
           assert.equal(await poster.evaluate((card) => card.style.getPropertyValue('--persona-poster-bg')), expectedPersona.avatar.bg)
           await expect(personality.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)
           const cardStyles = await page.locator('.orientation-results-content .bilan-card').evaluateAll((cards) => cards.map((card) => {
@@ -1251,21 +1404,25 @@ try {
       const partnerCards = page.locator('.formation-lead-card[data-source="partner"]')
       // Sponsored results must never be revealed before the national catalog results.
       await expect.poll(() => partnerRequests).toBeGreaterThan(0)
+      // The fixtures cannot respond until released; do not time out during earlier UI checks.
+      const firstResponsePath = scenario.slowPartners ? '/api/catalog/formations/search' : '/api/ecoles/matched'
+      const firstResponse = page.waitForResponse((response) => response.url().includes(firstResponsePath))
       if (scenario.slowPartners) {
         releaseCatalog()
-        await (await firstCatalogResponse).finished()
       } else {
         releasePartners()
-        await (await firstPartnerResponse).finished()
       }
+      await (await firstResponse).finished()
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       await expect(page.locator('.formation-lead-card')).toHaveCount(0)
       await expect(page.getByRole('alert')).toHaveCount(0)
       await expect(continueCta).toBeDisabled()
       assert.equal(savedRecommendations.length, 0, 'No partial recommendations snapshot while either source is pending.')
+      const remainingResponsePath = scenario.slowPartners ? '/api/ecoles/matched' : '/api/catalog/formations/search'
+      const remainingResponse = page.waitForResponse((response) => response.url().includes(remainingResponsePath))
       releaseCatalog()
       releasePartners()
-      await (await firstPartnerResponse).finished()
+      await (await remainingResponse).finished()
 
       if (scenario.masterCoverage) {
         const cmi = page.locator('.formation-lead-card[data-source="national"]', { hasText: 'Cursus Master en Ingénierie - Informatique' })
@@ -1331,8 +1488,18 @@ try {
           await expect(validation).toBeHidden()
         } else {
           await expect(hand).toHaveCSS('animation-name', 'formationDemoTap')
+          // Screenshots above can scroll the one-shot tutorial into view before this assertion.
+          const seekValidation = (fraction) => validation.evaluate((element, time) => {
+            const animation = element.getAnimations()[0]
+            animation.pause()
+            animation.currentTime = animation.effect.getComputedTiming().duration * time
+          }, fraction)
+          await seekValidation(0)
+          await expect(validation).toBeHidden()
+          await seekValidation(0.5)
           await expect(validation).toBeVisible()
           await expect(validation).toHaveText('Validé')
+          await seekValidation(1)
           await expect(validation).toBeHidden()
         }
       }
@@ -1389,7 +1556,7 @@ try {
       await formationsSection.evaluate((section) => {
         window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' })
       })
-      const contact = page.getByRole('region', { name: 'On fait le lien avec les écoles' })
+      const contact = page.getByRole('region', { name: 'Je fais le lien avec les écoles' })
       const prepareSelection = async () => {
         const requestsBefore = selectionRequests
         if (!selectPartners) return continueCta
@@ -1454,7 +1621,7 @@ try {
         await page.screenshot({ path: join(output, `${scenario.name}-advisor-step.png`) })
       }
       if (scenario.name === 'desktop') {
-        await page.reload()
+        await openJourneyPage(page)
         await expect(page).toHaveURL(advisorUrl)
         await expect(skipAdvisor).toBeEnabled()
         await expect(portrait).toBeHidden()
@@ -1606,22 +1773,36 @@ try {
         assert.ok(savedSelections[1].some((entry) => String(entry.rawId) === '9' && entry.requestMoreInformation))
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount + 1)
         refreshCatalog = ''
-        await page.reload()
+        await openJourneyPage(page)
         await expect(skipAdvisor).toBeEnabled()
         await returnFromAdvisor()
         await expect(retained.getByRole('button', { name: /Validé : BTS Maintenance 9/ })).toBeVisible()
-        await page.goto(`${base}/app/results`)
-        await expect(page.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary)
+        await openJourneyPage(page, '/app/results')
+        await expect(page.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary.slice(1))
+        await expect(page.locator('.persona-domain-list li')).toHaveText(analysis.portrait.explorations)
         await expect(page.getByRole('region', { name: 'Tes formations validées' }).getByText('BTS Maintenance 9', { exact: true })).toBeVisible()
         await expect(page.getByText('BTS Maintenance 10', { exact: true })).toHaveCount(0)
         await expect(page.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)
+      }
+      if (scenario.name === 'jobs-legacy') {
+        await context.route('**/api/analysis/my-results?*', (route) => route.fulfill({ json: {
+          results: { inscriptionResults: { ...analysis, personalityType: 'Le Créateur', studyRecommendations: ['BTS Photographie'] } }
+        } }))
+        await openJourneyPage(page, '/app/results')
+        await expect(page.locator('.orientation-personality-section p')).toHaveText([analysis.personalityAnalysis])
+        await expect(page.locator('.persona-profile-name')).toHaveText('Le Créateur')
+        await expect(page.locator('.persona-domain-list, .persona-traits')).toHaveCount(0)
+        const study = page.locator('.results-basic-card').filter({ has: page.getByRole('heading', { name: 'BTS Photographie' }) })
+        await expect(study).toBeVisible()
+        await expect(study.locator('p')).toHaveCount(0)
+        assert.equal(analysisRequests, 1, 'Reading an old result must not regenerate it.')
       }
       if (scenario.name === 'jobs-empty') {
         assert.deepEqual(finalSelection, [])
         await page.evaluate(() => {
           localStorage.setItem('orientation_final_selection', JSON.stringify([{ id: 'old', type: 'formation', title: 'Ancienne sélection locale' }]))
         })
-        await page.goto(`${base}/app/results`)
+        await openJourneyPage(page, '/app/results')
         await expect(page.getByRole('region', { name: 'Ton analyse de personnalité' }).getByText(analysis.personalityAnalysis, { exact: true })).toBeVisible()
         await expect(page.getByText('Ancienne sélection locale')).toHaveCount(0)
       }

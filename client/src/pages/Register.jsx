@@ -16,7 +16,6 @@ import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import { DEPARTMENTS } from '../lib/departments.js'
 import { queueAuthAnalyticsEvent, trackSiteEvent } from '../lib/analytics.js'
 
-const GENDER_OPTIONS = ['Femme', 'Homme', 'Non-binaire', 'Autre', 'Préfère ne pas répondre']
 const ORIENTATION_PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
 const ORIENTATION_PROFILE_IDENTITY_COMPLETE_KEY = 'orientation_profile_identity_complete'
 
@@ -25,11 +24,10 @@ function getStoredOrientationIdentity() {
     const stored = JSON.parse(localStorage.getItem(ORIENTATION_PROFILE_IDENTITY_KEY) || '{}')
     return {
       firstName: String(stored.firstName || stored.first_name || '').trim(),
-      lastName: String(stored.lastName || stored.last_name || '').trim(),
-      gender: String(stored.gender || '').trim()
+      lastName: String(stored.lastName || stored.last_name || '').trim()
     }
   } catch {
-    return { firstName: '', lastName: '', gender: '' }
+    return { firstName: '', lastName: '' }
   }
 }
 
@@ -41,7 +39,6 @@ export default function Register() {
     try { return JSON.parse(localStorage.getItem('registration_department') || '{}')?.code || '' } catch { return '' }
   })
   const [acceptTerms, setAcceptTerms] = useState(false)
-  const [newsletterOptIn, setNewsletterOptIn] = useState(false)
   const acceptDataTransfer = acceptTerms
   const [createdAccountEmail, setCreatedAccountEmail] = useState(() => localStorage.getItem('pending_registration_email') || '')
   const [error, setError] = useState('')
@@ -66,7 +63,6 @@ export default function Register() {
     persistDepartment()
     rememberRegistrationConsent({
       accept_terms: acceptTerms,
-      newsletter_opt_in: newsletterOptIn,
       accept_data_transfer: acceptDataTransfer,
       sharing_version: SCHOOL_SHARING_VERSION,
       terms_accepted_at: new Date().toISOString()
@@ -76,15 +72,14 @@ export default function Register() {
   function normalizedIdentity() {
     return {
       firstName: String(identity.firstName || '').trim(),
-      lastName: String(identity.lastName || '').trim(),
-      gender: String(identity.gender || '').trim()
+      lastName: String(identity.lastName || '').trim()
     }
   }
 
   function validateRegistrationBasics() {
     const completeIdentity = normalizedIdentity()
-    if (!completeIdentity.firstName || !completeIdentity.lastName || !completeIdentity.gender) {
-      setError('Indique ton prénom, ton nom et ton genre pour continuer.')
+    if (!completeIdentity.firstName || !completeIdentity.lastName) {
+      setError('Indique ton prénom et ton nom pour continuer.')
       return null
     }
     if (!selectedDepartment.code) {
@@ -124,10 +119,8 @@ export default function Register() {
         profile_type: 'student',
         first_name: completeIdentity.firstName,
         last_name: completeIdentity.lastName,
-        gender: completeIdentity.gender,
         department: selectedDepartment.code,
         department_name: selectedDepartment.name,
-        newsletter_opt_in: newsletterOptIn,
         accept_data_transfer: acceptDataTransfer,
         accept_terms: acceptTerms,
         termsAcceptedAt: new Date().toISOString()
@@ -139,9 +132,7 @@ export default function Register() {
           password,
           userData,
           avatarData: onboardingCache.avatarData,
-          questionnaireResponses: onboardingCache.answers,
           acceptTerms,
-          newsletterOptIn,
           acceptDataTransfer
         })
         const registeredEmail = email.trim().toLowerCase()
@@ -157,19 +148,16 @@ export default function Register() {
         profileData: buildProfileFromSupabaseUser(signInData.user, {
           first_name: completeIdentity.firstName,
           last_name: completeIdentity.lastName,
-          gender: completeIdentity.gender,
           contact_preference: acceptDataTransfer,
           department: selectedDepartment.code,
           institution_data: {
             profile_type: 'student',
             department_name: selectedDepartment.name,
-            newsletter_opt_in: newsletterOptIn,
             accept_terms: acceptTerms,
             accept_data_transfer: acceptDataTransfer,
             terms_accepted_at: userData.termsAcceptedAt
           }
-        }),
-        submitAnswers: false
+        })
       })
       if (after === 'orientation-analysis' || hasOrientationCache) {
         localStorage.setItem(ORIENTATION_PROFILE_IDENTITY_KEY, JSON.stringify(completeIdentity))
@@ -231,18 +219,6 @@ export default function Register() {
               />
             </label>
             <label>
-              <span id="registration-gender-label">Genre</span>
-              <select
-                aria-labelledby="registration-gender-label"
-                value={identity.gender}
-                onChange={(event) => setIdentity((current) => ({ ...current, gender: event.target.value }))}
-                required
-              >
-                <option value="">Choisir</option>
-                {GENDER_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
-            </label>
-            <label>
               <span id="registration-department-label">Département</span>
               <select
                 aria-labelledby="registration-department-label"
@@ -288,10 +264,6 @@ export default function Register() {
                 J'accepte les <Link to="/legal/conditions">conditions du service et la politique de confidentialité</Link> (obligatoire).
                 <small>J'autorise les écoles que je sollicite à recevoir mes coordonnées, mon profil scolaire, mes réponses au questionnaire et mon bilan d’orientation pour me recontacter. Je peux retirer cet accord depuis mon profil.</small>
               </span>
-            </label>
-            <label className="register-consent-row">
-              <input type="checkbox" checked={newsletterOptIn} onChange={(event) => setNewsletterOptIn(event.target.checked)} />
-              <span>Je souhaite recevoir les nouveautés Zélia par email (facultatif).</span>
             </label>
           </div>
 

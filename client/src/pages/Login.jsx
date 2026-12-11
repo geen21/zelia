@@ -113,7 +113,7 @@ export default function Login() {
             <span className="login-icon"><PiCompass size={28} aria-hidden="true" /></span>
             <p className="login-kicker">Connexion</p>
             <h1 id="login-title">Reprends ton parcours</h1>
-            <p className="login-description">Tes idées de métiers, tes formations et tes outils t'attendent. On continue ?</p>
+            <p className="login-description">Tes idées de métiers, tes formations et tes outils t'attendent. Je t’accompagne pour la suite ?</p>
           </div>
 
           {hasOrientationCache && (

@@ -12,7 +12,7 @@ const output = join(tmpdir(), 'zelia-login-tests')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ headless: true })
 const user = { id: 'login-fixture', email: 'camille@example.com', aud: 'authenticated', user_metadata: { first_name: 'Camille' } }
-const answers = [{ question_id: 1, answer: 'Carrément' }]
+const answers = [{ question_id: 700, answer: 'Carrément' }]
 
 async function prepare(viewport, { cached = false, consent = false, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion })
@@ -28,7 +28,7 @@ async function prepare(viewport, { cached = false, consent = false, reducedMotio
     window.tailwind = { config: {} }
     if (cached) {
       localStorage.setItem('answers_cache', JSON.stringify({ answers }))
-      localStorage.setItem('answers_progress', JSON.stringify({ version: 'orientation-flow-v3-20', answers: { 1: 'Carrément' } }))
+      localStorage.setItem('answers_progress', JSON.stringify({ version: 'orientation-flow-v6-20', answers: { 700: 'Carrément' } }))
     }
     if (consent) localStorage.setItem('registration_consent', JSON.stringify({ accept_terms: true, accept_data_transfer: false }))
   }, { cached, consent, answers, origin: new URL(base).origin })
@@ -52,7 +52,7 @@ async function prepare(viewport, { cached = false, consent = false, reducedMotio
       return route.fulfill({ json: user })
     }
     // Keep this check focused on authentication: downstream pages must not consume onboarding state.
-    if (url.origin === new URL(base).origin && /\/src\/pages\/(?:ConversationalHome|Results|Questionnaire)\.jsx$/.test(url.pathname)) {
+    if (url.origin === new URL(base).origin && /\/src\/pages\/(?:ConversationalHome|Results|Questionnaire|OrientationFlow)\.jsx$/.test(url.pathname)) {
       return route.fulfill({ contentType: 'application/javascript', body: "export default function AuthDestination() { return 'Destination connectée simulée' }" })
     }
     if (url.pathname.includes('/api/')) {
@@ -192,7 +192,7 @@ try {
   for (const scenario of [
     { after: '', cached: false, target: '/app' },
     { after: 'results', cached: false, target: '/app/results' },
-    { after: '', cached: true, target: '/app/results' },
+    { after: '', cached: true, target: '/orientation' },
     { after: 'orientation-analysis', cached: true, target: '/orientation' }
   ]) {
     const { context, page, state, releaseLogin } = await prepare({ width: 390, height: 844 }, scenario)
@@ -219,13 +219,13 @@ try {
       assert.equal(state.credentials[0].email, user.email)
       assert.equal(state.credentials[0].password, 'fixture-password')
       assert.equal(await page.evaluate(() => localStorage.getItem('supabase_auth_token')), 'login-fixture-token')
-      if (scenario.after === 'orientation-analysis') {
+      if (scenario.target === '/orientation') {
         assert.equal(await page.evaluate(() => localStorage.getItem('orientation_resume_after_auth')), 'analysis')
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_cache')).answers), answers)
         assert.equal(state.submissions.length, 0)
       } else {
         assert.equal(await page.evaluate(() => localStorage.getItem('answers_cache')), null)
-        assert.equal(state.submissions.length, scenario.cached ? 1 : 0)
+        assert.equal(state.submissions.length, 0)
       }
       assert.deepEqual(state.errors, [])
       console.log(`Email login: ${scenario.after || 'default'}, cached=${scenario.cached}, redirect and onboarding preserved.`)

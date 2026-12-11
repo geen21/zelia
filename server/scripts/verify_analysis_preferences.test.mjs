@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '../utils/orientationSearchContext.js'
+import { buildOrientationQuestionnaireContext } from '../utils/orientationQuestionnaireContext.js'
 import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
 import { zeliaGeminiText } from '../utils/zeliaGemini.js'
 import { PERSONALITY_SECTION_TITLES, readPersonalitySections } from '../../client/src/lib/orientationPersonality.js'
@@ -14,15 +15,14 @@ const personalitySummary = [
   'Tu avances mieux quand tu peux essayer une méthode.',
   'Observe ce que les projets de groupe changent pour toi.'
 ]
-const paragraph = 'Tu observes la situation puis tu compares plusieurs façons de travailler ensemble. '.repeat(5).trim()
 const analysisFixture = {
   personalityType: 'Le Bâtisseur',
   personalitySummary,
   personalitySections: {
-    nextSteps: [paragraph, paragraph],
-    environment: [paragraph, paragraph],
-    learning: [`(Q2) ${paragraph}`, paragraph],
-    motivation: [paragraph, paragraph]
+    nextSteps: ['Lors d’une porte ouverte, demande à un étudiant de te montrer son dernier projet, du premier essai au résultat. Qu’a-t-il fait quand quelque chose ne marchait pas ? Note ensuite les moments qui te donnent envie de prendre sa place. Tu auras un point de comparaison plus utile que le seul nom du diplôme pour choisir la prochaine formation à visiter.'],
+    environment: ['Un atelier où tu peux essayer une solution, puis en discuter avec quelqu’un, mérite une visite. Regarde aussi les endroits où l’on travaille surtout sur un écran : une simulation ou un programme permet de vérifier une idée sans fabriquer d’objet. Ce n’est pas forcément le lieu qui départagera tes pistes, mais la place laissée aux essais dans une journée ordinaire.'],
+    learning: ['(Q2) Partir d’un problème qui résiste peut donner un sens à la théorie. Imagine un montage qui ne s’allume pas : tu peux changer une pièce, regarder ce qui se passe, puis ouvrir le schéma pour comprendre la différence. En cours, essaie aussi l’ordre inverse. Tu verras si une explication avant de commencer te fait gagner du temps ou te laisse surtout envie de passer à la suite.'],
+    motivation: ['Tu sembles aimer les moments où une idée se vérifie pour de vrai. Chercher pourquoi un objet ne fonctionne plus peut t’intéresser autant que le remettre en état. Rien n’oblige à choisir tout de suite entre ces deux plaisirs. En découvrant une formation, regarde si les étudiants ont l’occasion de proposer une solution, de la tester, puis de changer d’avis devant le résultat.']
   },
   skillsAssessment: '- Rigueur.\n- Goût de la pratique.',
   jobRecommendations: ['Chercheur', 'Biologiste', 'Physicien', 'Mathématicien', 'Ingénieur', 'Statisticien']
@@ -34,7 +34,7 @@ const analysisFixture = {
     { degree: 'BTS SIO', type: 'Découvrir les services informatiques.' },
     { degree: 'BUT informatique', type: 'Travailler sur des projets de développement.' },
     { degree: 'Licence mathématiques', type: 'Approfondir les méthodes de calcul.' }
-  ]
+  ].map((study) => ({ ...study, signalId: 'matiere2' }))
 }
 
 const saved = [
@@ -45,6 +45,27 @@ const saved = [
   { id: 5, question_id: 'orientation_department_name', answer_text: 'Alpes-Maritimes' },
   { id: 6, question_id: 'orientation_strong_subjects', answer_text: '["maths","numerique"]' }
 ]
+
+test('the same persona can support different study signals, and balanced answers do not become strengths', () => {
+  const comparison = (id, category, value, alternative, activity, otherActivity, response) => ({
+    question_id: id, response, questions: { category, options: [
+      { level: 0, label: 'Pas du tout', value, alternative, activity: otherActivity },
+      { level: 3, label: 'Carrément', value, alternative, activity }
+    ] }
+  })
+  const approach = [
+    comparison(700, 'hands_mind', 'mains', 'tete', 'Monter une maquette', 'Tracer un plan', 'Carrément'),
+    comparison(710, 'hands_mind', 'tete', 'mains', 'Décrire les gestes', 'Montrer les gestes', 'Pas du tout')
+  ]
+  const interests = comparison(717, 'interest', 'R', 'A', 'Réparer les micros', 'Composer la musique', 'Carrément')
+  const practical = buildOrientationQuestionnaireContext([...approach, interests])
+  const musical = buildOrientationQuestionnaireContext([...approach, { ...interests, response: 'Pas du tout' }])
+  assert.equal(practical.persona.slug, musical.persona.slug)
+  assert.deepEqual(practical.strengths, ['Essayer par toi-même'])
+  assert.deepEqual(practical.signals, { r717: 'Réparer les micros' })
+  assert.deepEqual(musical.signals, { r717: 'Composer la musique' })
+  assert.deepEqual(buildOrientationQuestionnaireContext([approach[0], { ...approach[1], response: 'Carrément' }]).strengths, [])
+})
 
 test('analysis recovers the latest persisted preferences when the request lacks them', () => {
   const context = buildOrientationSearchContext({}, saved)
@@ -91,6 +112,7 @@ test('study prioritisation uses the diploma title, never promises in a descripti
 let fixtureIndex = 0
 async function routeFixture(t, {
   preferencesError = false,
+  attemptId = null,
   generationTimeout = false,
   model = 'gemini-2.5-flash',
   reply = () => analysisFixture
@@ -103,6 +125,16 @@ async function routeFixture(t, {
       const url = new URL(input)
       const table = url.pathname.split('/').at(-1)
       state.requests.push({ table, params: url.searchParams })
+      if (table === 'orientation_attempt_state') {
+        const { p_user_id, p_attempt_id, p_claim } = JSON.parse(options.body)
+        assert.equal(p_user_id, userId)
+        if (p_attempt_id !== attemptId) return Response.json({ status: 'missing' })
+        if (p_claim && !state.attemptStatus) {
+          state.attemptStatus = 'generating'
+          return Response.json({ id: attemptId, status: 'claimed', leaseId: '00000000-0000-4000-8000-000000000001' })
+        }
+        return Response.json({ id: attemptId, status: state.attemptStatus || 'submitted' })
+      }
       if (options.method === 'POST') {
         assert.equal(JSON.parse(options.body).user_id, userId)
       } else {
@@ -116,7 +148,7 @@ async function routeFixture(t, {
       let data
       if (table === 'profiles') data = { first_name: 'Fixture', last_name: '', gender: '', avatar_json: {} }
       else if (table === 'user_responses') data = [{
-        question_id: 600, response: 'Carrément',
+        question_id: 600, response: 'Carrément', orientation_attempt_id: attemptId,
         questions: { content: 'Je préfère manipuler plutôt que lire.', category: 'hands_mind', options: [
           { label: 'Carrément', value: 'mains', alternative: 'tete', level: 3 }
         ], interpretations: { Carrément: 'Préférence relative pour la manipulation.' } }
@@ -124,8 +156,13 @@ async function routeFixture(t, {
       else if (table === 'user_results') {
         if (options.method === 'POST') {
           state.writes.push(JSON.parse(options.body))
+          state.attemptStatus = 'saved'
           data = []
-        } else if (url.searchParams.has('questionnaire_type')) data = { share_image_url: null }
+        } else if (url.searchParams.get('select') === 'share_image_url') data = { share_image_url: null }
+        else if (url.searchParams.has('orientation_attempt_id')) {
+          assert.equal(url.searchParams.get('questionnaire_type'), 'eq.inscription')
+          data = state.writes.filter((row) => url.searchParams.get('orientation_attempt_id') === `eq.${row.orientation_attempt_id}`)
+        }
         else data = state.writes
       } else assert.fail(`Unexpected analysis table ${table}`)
       return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
@@ -159,7 +196,7 @@ async function routeFixture(t, {
     state.tokenBudgets.push(payload.generationConfig.maxOutputTokens)
     state.prompts.push(payload.contents[0].parts[0].text)
     if (generationTimeout) throw new DOMException('Fixture generation timeout', 'TimeoutError')
-    const value = reply(state.prompts.length)
+    const value = await reply(state.prompts.length)
     if (value instanceof Response) return value
     const { finishReason = 'STOP', ...content } = value
     const text = JSON.stringify(content)
@@ -187,6 +224,7 @@ async function routeFixture(t, {
     `import { requestZeliaGemini, zeliaGeminiText } from '${new URL('../utils/zeliaGemini.js', import.meta.url).href}';`,
     `import { ORIENTATION_ANALYSIS_SECTION_GUIDE, orientationAnalysisSchema, readOrientationAnalysis } from '${new URL('../utils/orientationAnalysisFormat.js', import.meta.url).href}';`,
     `import { readPersonalitySummary } from '${new URL('../../client/src/lib/orientationPersonality.js', import.meta.url).href}';`,
+    `import { PERSONAS, buildLoreleiUrl, buildPersonaAvatarConfig, getPersonaBySlug } from '${new URL('../../client/src/lib/personas.js', import.meta.url).href}';`,
     source.slice(offset)
   ].join('\n')
   let router
@@ -200,15 +238,45 @@ async function routeFixture(t, {
   t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() }))
   return {
     state,
-    results: () => fetch(`http://127.0.0.1:${server.address().port}/analysis/my-results`),
+    results: (id) => fetch(`http://127.0.0.1:${server.address().port}/analysis/my-results${id ? `?attemptId=${id}` : ''}`),
     request: (payload = {}) => fetch(`http://127.0.0.1:${server.address().port}/analysis/generate-analysis`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     })
   }
 }
 
+test('duplicate generation joins the current passage and scoped reads never return the previous result', async (t) => {
+  const attemptId = 'c0dedead-cafe-4000-8000-000000000002'
+  const old = 'c0dedead-cafe-4000-8000-000000000001'
+  let release
+  const wait = new Promise((resolve) => { release = resolve })
+  const { state, request, results } = await routeFixture(t, { attemptId, reply: async () => { await wait; return analysisFixture } })
+  const first = request({ attemptId })
+  const second = request({ attemptId })
+  try {
+    const concurrent = await Promise.race([first, second])
+    assert.equal(concurrent.status, 202)
+    assert.equal((await concurrent.json()).attempt.status, 'generating')
+    assert.deepEqual((await (await results(attemptId)).json()).results, null)
+  } finally { release() }
+  const responses = await Promise.all([first, second])
+  const generated = await responses.find((response) => response.status === 200).json()
+  assert.equal(generated.attempt.id, attemptId)
+  const stored = await (await results(attemptId)).json()
+  assert.equal(stored.attempt.status, 'saved')
+  assert.equal(stored.results.inscriptionResults.personalityAnalysis, generated.analysis.personalityAnalysis)
+  assert.equal((await (await results(old)).json()).results, null)
+  assert.equal((await request({ attemptId })).status, 202)
+  assert.equal(state.prompts.length, 1)
+  assert.equal(state.writes.length, 1)
+})
+
 test('real analysis route persists structured personality and degree/location choices, without paid model calls', async (t) => {
-  const { state, request, results } = await routeFixture(t)
+  const { state, request, results } = await routeFixture(t, {
+    reply: () => ({ ...analysisFixture, personalitySections: {
+      ...analysisFixture.personalitySections, learning: analysisFixture.personalitySections.learning[0].split(/(?<=\.) /)
+    } })
+  })
   const response = await request()
   assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
   assert.equal(state.prompts.length, 1)
@@ -222,8 +290,9 @@ test('real analysis route persists structured personality and degree/location ch
   assert.deepEqual(written.skills_data.personalitySummary, personalitySummary)
   const sections = readPersonalitySections(written.personality_analysis)
   assert.deepEqual(sections.map(({ title }) => title), PERSONALITY_SECTION_TITLES)
-  assert.equal(sections.flatMap(({ paragraphs }) => paragraphs).join(' ').split(/\s+/).length, 480)
-  assert.equal(sections[1].paragraphs.length, 2)
+  assert.equal(sections.length, 4)
+  assert.equal(sections[1].paragraphs.length, 1)
+  assert.match(state.prompts[0], /environ 300 mots/)
   assert.doesNotMatch(written.personality_analysis, /\bQ2\b/)
   assert.deepEqual(written.job_recommendations, analysisFixture.jobRecommendations)
   const { analysis } = await response.json()
@@ -234,6 +303,11 @@ test('real analysis route persists structured personality and degree/location ch
   const { results: display } = await stored.json()
   assert.deepEqual(display.inscriptionResults.personalitySummary, personalitySummary)
   assert.equal(display.inscriptionResults.personalityAnalysis, analysis.personalityAnalysis)
+  assert.deepEqual(analysis.portrait, written.skills_data.portrait)
+  assert.deepEqual(display.inscriptionResults.portrait, analysis.portrait)
+  assert.deepEqual(analysis.portrait.strengths, [], 'An isolated answer is not an established strength')
+  assert.deepEqual(analysis.portrait.explorations, written.study_recommendations.slice(0, 3).map((study) => study.degree))
+  assert.equal(analysis.studyRecommendations[0].signalLabel, 'Numérique')
   assert.deepEqual(written.skills_data.orientationProfile.searchProfile.formationPreferences, ['Master', 'Doctorat'])
   assert.equal(written.skills_data.orientationProfile.searchProfile.department, '06')
   assert.deepEqual(written.study_recommendations.slice(0, 2).map((study) => study.degree), ['Master informatique', 'Doctorat informatique'])
@@ -247,7 +321,7 @@ test('a short personality analysis is retried and never persisted as a complete 
   assert.equal(response.status, 503)
   assert.equal((await response.json()).code, 'ORIENTATION_ANALYSIS_INCOMPLETE')
   assert.equal(state.prompts.length, 3)
-  assert.match(state.prompts[1], /3 mots \(motivation: 3, learning: 0, environment: 0, nextSteps: 0\)/)
+  assert.match(state.prompts[1], /motivation, learning, environment, nextSteps/)
   assert.deepEqual(state.schemas.slice(1).map((schema) => schema.required), [['personalitySections'], ['personalitySections']])
   assert.equal(new Set(state.signals).size, 1, 'Retries must share the same deadline')
   assert.equal(state.writes.length, 0)
@@ -306,14 +380,13 @@ test('a transient provider 503 recovers within the existing generation deadline'
   assert.equal(state.writes.length, 1)
 })
 
-test('one study department preserves its scope while a 449-word analysis is repaired', async (t) => {
-  const [first, second] = analysisFixture.personalitySections.motivation
+test('one study department preserves its scope while a missing section is repaired', async (t) => {
   const { state, request } = await routeFixture(t, {
     model: 'gemini-4-hydrogen',
     reply: (attempt) => attempt === 1
       ? { ...analysisFixture, personalitySections: {
         ...analysisFixture.personalitySections,
-        motivation: [first.split(' ').slice(0, 29).join(' '), second]
+        motivation: []
       } }
       : { personalitySections: analysisFixture.personalitySections, personalitySummary: ['Réponse hors schéma.'] }
   })
@@ -322,7 +395,7 @@ test('one study department preserves its scope while a 449-word analysis is repa
   assert.equal(state.prompts.length, 2)
   assert.match(state.prompts[0], /un seul département/)
   assert.doesNotMatch(state.prompts[0], /Paris|Alpes-Maritimes|Changer de ville/)
-  assert.match(state.prompts[1], /449 mots/)
+  assert.match(state.prompts[1], /trop longues : motivation\./)
   assert.deepEqual(state.schemas[1].required, ['personalitySections'])
   assert.equal(state.writes.length, 1)
   assert.equal(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartment, '75')
@@ -331,7 +404,21 @@ test('one study department preserves its scope while a 449-word analysis is repa
   assert.deepEqual(analysis.jobRecommendations, analysisFixture.jobRecommendations)
   const sections = readPersonalitySections(analysis.personalityAnalysis)
   assert.deepEqual(sections.map(({ title }) => title), PERSONALITY_SECTION_TITLES)
-  assert.equal(sections.flatMap(({ paragraphs }) => paragraphs).join(' ').split(/\s+/).length, 480)
+  assert.equal(sections[0].paragraphs[0], analysisFixture.personalitySections.motivation[0])
+})
+
+test('an unrelated evidence id cannot justify a study; repair the studies only', async (t) => {
+  const { state, request } = await routeFixture(t, {
+    reply: (attempt) => attempt === 1 ? {
+      ...analysisFixture, studyRecommendations: [{ degree: 'BTS', type: 'Une piste.', signalId: 'persona' }]
+    } : { studyRecommendations: analysisFixture.studyRecommendations }
+  })
+  const response = await request({ orientationProfile: { personaName: 'Le Créateur', personaSlug: 'createur' } })
+  assert.equal(response.status, 200)
+  assert.deepEqual(state.schemas[1].required, ['studyRecommendations'])
+  assert.deepEqual(state.schemas[1].properties.studyRecommendations.items.properties.signalId.enum, ['matiere1', 'matiere2'])
+  assert.doesNotMatch(state.prompts[0], /Profil déjà déterminé : "Le Créateur"/, 'The saved answers, not a stale client persona, determine the name')
+  assert.equal(state.writes.length, 1)
 })
 
 test('successive partial replies fill only the fields that still fail validation', async (t) => {

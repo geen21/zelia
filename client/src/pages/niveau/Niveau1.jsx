@@ -182,7 +182,7 @@ export default function Niveau1() {
 	// Intro dialogue (no auto-advance; use Next button like Niveau2)
 	const introMessages = useMemo(() => ([
 		{ text: 'Bienvenue sur Zélia', durationMs: 500},
-		{ text: 'On va t\'expliquer comment on peut t\'aider à mieux te connaître et trouver ta voie professionnelle', durationMs: 2000},
+		{ text: 'Je vais t\'expliquer comment je peux t\'aider à mieux te connaître et trouver ta voie professionnelle', durationMs: 2000},
 	]), [])
 	const [introIdx, setIntroIdx] = useState(0)
 	const currentIntro = introMessages[introIdx] || { text: '', durationMs: 1500 }
@@ -435,12 +435,12 @@ Format: titres courts en clair (pas de markdown), listes à puces simples '-' qu
 													{userInput ? (
 														<div>Très bien je vois que tu es ambitieux ! « {userInput} » est un beau métier.</div>
 													) : null}
-													<div>Tu peux lire la fiche, puis on en discute 👇</div>
+													<div>Tu peux lire la fiche, puis j’en discute avec toi 👇</div>
 												</>
 											) : (
 												<>
 													<div>Voici une seconde fiche pour t'offrir un autre angle.</div>
-													<div>Lis-la si tu veux, puis on passe directement à la suite.</div>
+													<div>Lis-la si tu veux, puis je t’emmène directement à la suite.</div>
 												</>
 											)}
 										</>

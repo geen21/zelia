@@ -273,12 +273,16 @@ test('filters, redaction, CSV and verified MFA', () => {
   assert.throws(() => pageFor({ offset: -1 }))
   assert.throws(() => pageFor({ limit: 1001 }))
   assert.equal(csvCell('=HYPERLINK("bad")'), `"'=HYPERLINK(""bad"")"`)
-  const lead = { email: 'student@example.com', nom: 'Martin', telephone: '06 12 34 56 78', revealed: false }
+  const lead = { email: 'student@example.com', nom: 'Martin', telephone: '06 12 34 56 78', genre: 'Femme', gender: 'Femme', revealed: false }
+  assert.equal(Object.hasOwn(redactLead(lead), 'genre'), false)
+  assert.equal(Object.hasOwn(redactLead(lead), 'gender'), false)
   assert.equal(redactLead(lead).email, '***@***')
   assert.equal(redactLead(lead).telephone, '•• •• •• •• ••')
   assert.equal(redactLead({ ...lead, telephone: '' }).telephone, '')
   assert.equal(redactLead(lead, true).email, lead.email)
   assert.equal(redactLead(lead, true).telephone, lead.telephone)
+  assert.equal(Object.hasOwn(redactLead(lead, true), 'genre'), false)
+  assert.equal(Object.hasOwn(redactLead(lead, true), 'gender'), false)
   const req = { user: { factors: [{ status: 'verified' }] }, headers: { authorization: `Bearer header.${Buffer.from('{"aal":"aal1"}').toString('base64url')}.signature` } }
   assert.throws(() => requireVerifiedMfa(req), /MFA_REQUIRED/)
   req.headers.authorization = `Bearer header.${Buffer.from('{"aal":"aal2"}').toString('base64url')}.signature`

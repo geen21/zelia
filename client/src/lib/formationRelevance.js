@@ -159,7 +159,7 @@ function buildTokenAlternatives(token) {
   return alternatives
 }
 
-function buildGroup(kind, label, text, weight) {
+function buildGroup(kind, label, text, weight, reason = label) {
   const tokens = [...new Set(significantTokens(text).flatMap((token) => (
     FORMATION_ACRONYMS[token] ? significantTokens(FORMATION_ACRONYMS[token]) : [token]
   )))]
@@ -167,6 +167,7 @@ function buildGroup(kind, label, text, weight) {
   return {
     kind,
     label,
+    reason,
     weight,
     tokens: tokens.map((token) => ({ token, alternatives: buildTokenAlternatives(token) }))
   }
@@ -198,7 +199,7 @@ export function buildFormationRelevanceProfile({ analysis, profile = {} } = {}) 
   const groups = [
     ...studies.slice(0, 8).map((study) => {
       const title = pickTitle(study, ['degree', 'diploma', 'title'])
-      return buildGroup('study', title, title, 1)
+      return buildGroup('study', title, title, 1, study?.signalLabel || title)
     }),
     ...jobs.slice(0, 8).map((job) => {
       const title = pickTitle(job, ['title', 'intitule'])
@@ -237,6 +238,7 @@ export function scoreFormationRelevance(formation, relevanceProfile, { levelMatc
 
   const formationStems = stemSet(getFormationTitleText(formation))
   let best = 0
+  let reason = ''
   const matchedGroups = []
   const matchedRecommendations = new Set()
   for (const group of groups) {
@@ -244,7 +246,10 @@ export function scoreFormationRelevance(formation, relevanceProfile, { levelMatc
     if (coverage <= 0) continue
     matchedGroups.push(group.label)
     if (group.kind !== 'domain') matchedRecommendations.add(group.label)
-    best = Math.max(best, coverage * group.weight)
+    if (coverage * group.weight > best) {
+      best = coverage * group.weight
+      reason = group.reason
+    }
   }
 
   if (best <= 0) return { relevant: false, score: null, coverage: 0, matchedGroups }
@@ -257,6 +262,7 @@ export function scoreFormationRelevance(formation, relevanceProfile, { levelMatc
     relevant: true,
     score: Math.max(50, Math.min(98, score)),
     coverage: best,
+    reason,
     matchedGroups
   }
 }

@@ -6,7 +6,7 @@ import { createPartnerDashboardRouter, createPartnerManagementRouter } from './p
 import { partnerPortalMessages } from '../utils/schoolDashboard.js'
 import { getDepartmentCode } from '../../client/src/lib/departments.js'
 
-const profileFields = ['first_name','last_name','age','gender','department','school','phone_number']
+const profileFields = ['first_name','last_name','age','department','school','phone_number']
 const schoolFields = ['name','email','contact_first_name','contact_last_name']
 const customFields = ['company_id','title','description','diploma_level','city','domain','image_url','link','contact_email','is_published']
 const partnerFields = ['school_name','formation_name','city','department','domain','diploma_level','description','link','contact_email','is_active','show_in_results','highlight_in_results','results_priority']
@@ -103,7 +103,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
       throw error
     }
   }
-  const list = async (builder, req, res, map = (row) => row) => {
+  const list = async (builder, req, res, map = (row) => row, enrich = async (rows) => rows) => {
     const { limit, offset } = pagination(req.query)
     if (req.query.from) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(req.query.from)) throw invalid('Date invalide.')
@@ -114,7 +114,28 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
       builder = builder.lte('created_at', `${req.query.to}T23:59:59.999Z`)
     }
     const { data, count } = await query(builder.range(offset, offset + limit - 1))
-    res.json({ items: (data || []).map(map), total: count || 0, limit, offset })
+    res.json({ items: await enrich((data || []).map(map)), total: count || 0, limit, offset })
+  }
+  // A booked slot only stores user_id: names come from the profile, the email from the Auth account.
+  const withCallbackStudents = async (rows) => {
+    const ids = [...new Set(rows.map((row) => row.user_id).filter(Boolean))]
+    if (!ids.length) return rows
+    const [profiles, accounts] = await Promise.all([
+      query(db.from('profiles').select('id,first_name,last_name').in('id', ids)),
+      Promise.all(ids.map(async (id) => {
+        const { data, error } = await db.auth.admin.getUserById(id)
+        if (error) throw Object.assign(new Error('CALLBACK_STUDENT_LOOKUP_FAILED'), { code: 'CALLBACK_STUDENT_LOOKUP_FAILED' })
+        return [id, data?.user?.email || null]
+      }))
+    ])
+    const names = new Map((profiles.data || []).map((profile) => [profile.id, profile]))
+    const emails = new Map(accounts)
+    return rows.map((row) => row.user_id ? {
+      ...row,
+      first_name: names.get(row.user_id)?.first_name || null,
+      last_name: names.get(row.user_id)?.last_name || null,
+      email: emails.get(row.user_id)
+    } : row)
   }
 
   router.get('/me', run(async (req, res) => res.json({ user: { id: req.user.id, email: req.user.email } })))
@@ -158,7 +179,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     }
     const phone = searchText(q)
     if (phone) builder = builder.ilike('phone', `%${phone}%`)
-    await list(builder.order('starts_at', { ascending: status === 'open' || status === 'booked' }).order('id'), req, res)
+    await list(builder.order('starts_at', { ascending: status === 'open' || status === 'booked' }).order('id'), req, res, (row) => row, withCallbackStudents)
   }))
   router.post('/orientation-callbacks', run(async (req, res) => {
     const { date, time } = req.body || {}
@@ -215,7 +236,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     const users = await rpc('backoffice_users', { p_user_id: id })
     if (!users.items.length) return res.status(404).json({ message: 'Compte introuvable.' })
     const [profile, extraInfo, schools, memberships, orientationResponses, orientationAnalysis, recommendations, partnerRecontactPhone] = await Promise.all([
-      query(db.from('profiles').select('id,first_name,last_name,age,gender,department,school,phone_number,contact_preference,created_at').eq('id', id).maybeSingle()),
+      query(db.from('profiles').select('id,first_name,last_name,age,department,school,phone_number,contact_preference,created_at').eq('id', id).maybeSingle()),
       query(db.from('informations_complementaires').select('question_id,answer_text').eq('user_id', id).like('question_id', 'orientation_%').neq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false })),
       query(db.from('companies').select('id,name,approved_at').eq('owner_id', id)),
       query(db.from('school_portal_members').select('id,company_id,role').eq('user_id', id)),

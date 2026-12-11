@@ -86,7 +86,7 @@ export default function Niveau12() {
   const firstName = profile?.first_name || 'toi'
 
   const dialogues = useMemo(() => [
-    { text: `${firstName}, on va tester tes connaissances sur le marché du travail.`, durationMs: 2000 },
+    { text: `${firstName}, je vais tester tes connaissances sur le marché du travail.`, durationMs: 2000 },
     { text: 'Certains métiers ont beaucoup de débouchés, d\'autres non. Ça peut être contre-intuitif !', durationMs: 2500 },
     { text: 'Glisse chaque métier dans la bonne zone. Prêt ?', durationMs: 1800 },
   ], [firstName])

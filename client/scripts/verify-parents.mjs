@@ -7,8 +7,9 @@ const base = process.env.PARENTS_TEST_URL || 'http://127.0.0.1:5191'
 const browser = await chromium.launch({ headless: true })
 const videoUrl = 'https://www.youtube.com/embed/__cJzw_RYnM?si=pdYeNzrpT6uN0tOO'
 const bookingFormUrl = withZeliaUtm('https://forms.gle/8gD7Uyab8Xf31HgV7')
-const bookingNote = "Le choix du créneau d'une heure se fait juste après le règlement."
 const checkoutPath = '/__parent-checkout-test'
+const parentSurvey2026Url = withZeliaUtm('https://www.letudiant.fr/etudes/parcoursup/parcoursup-77-des-parents-anxieux-face-a-la-plateforme-selon-un-dondage-exclusif-l-etudiant-et-fcpe.html')
+const parentSurvey2025Url = withZeliaUtm('https://www.letudiant.fr/lycee/lorientation-une-affaire-de-famille-de-confiance-et-de-fiabilite-selon-notre-sondage-exclusif.html')
 
 async function prepare(viewport, options = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: options.reducedMotion || 'no-preference' })
@@ -90,7 +91,7 @@ async function verifyLayout(page) {
     const issues = root.scrollWidth > root.clientWidth + 1 ? ['Landing overflow'] : []
     for (const element of document.querySelectorAll(
       '.public-header, .parents-hero, .parents-hero-cta, .parents-video iframe, .parents-kit-band, .parents-kit-card, .parents-kit-preview, .parents-module-card, .parents-situation-card, ' +
-      '.parents-cta-block .primary-action, .parents-cta-block .parents-kit-alt-cta, .parents-pricing-card, .identity-form-grid input, ' +
+      '.parents-stat-card, .parents-stat-source, .parents-pricing-card, .identity-form-grid input, ' +
       '.parents-confirmation, .parents-booking-link'
     )) {
       const rect = element.getBoundingClientRect()
@@ -109,11 +110,10 @@ async function verifyLayout(page) {
       if (Math.abs(rect.left - hero.left) > 1 || Math.abs(rect.width - hero.width) > 1) {
         issues.push(`Misaligned section: ${section.className}`)
       }
-      if (section.matches('.parents-page-nav')) continue
       const style = getComputedStyle(section)
       const expectedPadding = innerWidth <= 600 ? 44 : 64
       if (Math.abs(parseFloat(style.paddingBottom) - expectedPadding) > 1 ||
-          Math.abs(parseFloat(style.paddingTop) - (section.matches('.parents-outcome') ? 0 : expectedPadding)) > 1) {
+          Math.abs(parseFloat(style.paddingTop) - expectedPadding) > 1) {
         issues.push(`Inconsistent section spacing: ${section.className}`)
       }
     }
@@ -122,10 +122,6 @@ async function verifyLayout(page) {
       const card = document.querySelector('.parents-kit-card').getBoundingClientRect()
       const gap = card.left - copy.right
       if (gap < 24 || gap > 49) issues.push(`Kit columns spacing out of range: ${gap}`)
-      const offer = document.querySelector('.parents-offer').getBoundingClientRect()
-      if (offer.width > 561 || Math.abs(offer.right - hero.right) > 1) {
-        issues.push(`Offer card alignment: width=${offer.width}, right=${offer.right}, heroRight=${hero.right}`)
-      }
     }
     return issues
   })
@@ -195,24 +191,48 @@ try {
     const { context, page, state } = await prepare(viewport)
     await page.goto(`${base}/parents`)
     await expect(page.locator('.parents-price-value')).toHaveText(/24,9\s*€/)
-    await expect(page.locator('.parents-price-original')).toHaveCount(5)
-    for (let i = 0; i < 5; i++) {
-      await expect(page.locator('.parents-price-original').nth(i)).toHaveText('49,9 €')
-      await expect(page.locator('.parents-promo-validity').nth(i)).toHaveText('Offre valable du 1 décembre au 30 décembre')
-    }
+    await expect(page.locator('.parents-price-original')).toHaveCount(1)
+    await expect(page.locator('.parents-price-original')).toHaveText('49,9 €')
+    await expect(page.locator('.parents-promo-validity')).toHaveCount(1)
+    await expect(page.locator('.parents-promo-validity')).toHaveText('Offre valable du 1 décembre au 30 décembre')
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: 'Aller au contenu', exact: true })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.locator('#parents-content')).toBeFocused()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'La méthode pas-à-pas pour les parents de lycéens (Seconde, Première, Terminale)'
+      'La méthode pas-à-pas pour les parents de lycéens'
     )
     await expect(page.locator('.parents-hero-lead')).toHaveText(
-      'Devenez un allié orientation pour votre enfant et retrouvez le dialogue avec lui.'
+      'Une formation pensée pour les parents et conçue avec eux, pour accompagner leur ado avec des repères simples et concrets.'
     )
-    await expect(page.locator('.parents-hero-panel-note')).toContainText('Une formation pensée pour les parents, créée avec eux.')
-    await expect(page.locator('.parents-hero-panel-note')).toContainText('pertinente, pratique et ludique.')
-    await expect(page.locator('.parents-stat-value')).toHaveText(['48%', '70%', '20%'])
+    await expect(page.locator('.parents-hero a, .parents-hero button')).toHaveCount(1)
+    await expect(page.locator('.parents-hero').getByRole('link', { name: 'Découvrir le programme', exact: true })).toBeVisible()
+    await expect(page.locator('.parents-hero').getByRole('button')).toHaveCount(0)
+    await expect(page.locator('.parents-hero + .parents-kit-band')).toHaveCount(1)
+    await expect(page.locator('.parents-kit-band + #programme')).toHaveCount(1)
+    await expect(page.locator('#programme + #inscription')).toHaveCount(1)
+    await expect(page.locator('.parents-page-nav')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Une heure pour mieux l’accompagner.', exact: true })).toHaveCount(0)
+    await expect(page.getByText("Vous n'avez pas à tout savoir.", { exact: true })).toHaveCount(0)
+
+    await expect(page.locator('.parents-stat-value')).toHaveText(['77 %', '70 %', '51 %'])
+    await expect(page.locator('.parents-stat-card p')).toHaveText([
+      'des parents ressentent de l’anxiété face à Parcoursup.',
+      'des familles déclarent que la mère passe le plus de temps sur l’orientation.',
+      'des parents ne savent pas vers qui se tourner pour parler d’orientation scolaire.'
+    ])
+    await expect(page.locator('.parents-stat-method')).toHaveText([
+      'Sondage en ligne auprès de 1 103 parents.',
+      'Sondage en ligne auprès de 1 103 parents.',
+      'Échantillon représentatif de 649 parents.'
+    ])
+    for (let index = 0; index < 3; index++) {
+      await expect(page.locator('.parents-stat-source').nth(index)).toHaveAttribute('target', '_blank')
+      await expect(page.locator('.parents-stat-source').nth(index)).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+    await expect(page.locator('.parents-stat-source').nth(0)).toHaveAttribute('href', parentSurvey2026Url)
+    await expect(page.locator('.parents-stat-source').nth(1)).toHaveAttribute('href', parentSurvey2026Url)
+    await expect(page.locator('.parents-stat-source').nth(2)).toHaveAttribute('href', parentSurvey2025Url)
     await expect(page.locator('.parents-situations-grid h4')).toHaveText([
       'Le mur du silence', 'Le sentiment de désarroi', 'La jungle administrative'
     ])
@@ -230,31 +250,14 @@ try {
     await expect(page.locator('.parents-kit-metric-value')).toHaveText(['7', '8', '3'])
     const checkboxBox = await page.locator('#kit-consent').boundingBox()
     assert.ok(checkboxBox && checkboxBox.width <= 22 && checkboxBox.height <= 22, `Consent checkbox oversized: ${JSON.stringify(checkboxBox)}`)
-    const ctas = page.getByRole('button', { name: /Obtenir mon accès immédiat à la formation/ })
-    await expect(ctas).toHaveCount(3)
-    const altKitCtas = page.locator('.parents-cta-block .parents-kit-alt-cta')
-    await expect(altKitCtas).toHaveCount(3)
-    for (let index = 0; index < 3; index++) {
-      const block = page.locator('.parents-cta-block').nth(index)
-      await expect(ctas.nth(index)).toHaveText(/Obtenir mon accès immédiat à la formation.*24,9\s*€/)
-      await expect(block).toContainText('100% satisfait ou remboursé sous 14 jours.')
-      await expect(block.locator('.parents-booking-note')).toHaveText(bookingNote)
-      await ctas.nth(index).click()
-      await verifyInscriptionScroll(page)
-    }
-    await altKitCtas.first().click()
-    await verifySectionScroll(page, 'kit-allie')
-    await page.getByRole('button', { name: 'Télécharger le kit gratuit', exact: true }).click()
-    await verifySectionScroll(page, 'kit-allie')
-    await page.getByRole('button', { name: "Je m'inscris", exact: true }).click()
-    await verifyInscriptionScroll(page)
+    await expect(page.getByRole('button', { name: /Obtenir mon accès immédiat à la formation/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: "Je m'inscris", exact: true })).toHaveCount(0)
+    await expect(page.locator('.parents-pricing-card button[type="submit"]')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: "Je m'inscris et je paie", exact: true })).toHaveCount(1)
+    await expect(page.locator('.parents-kit-alt-cta')).toHaveCount(0)
     await page.getByRole('link', { name: 'Découvrir le programme', exact: true }).click()
-    await expect.poll(() => page.locator('#programme').evaluate((element) => {
-      const top = element.getBoundingClientRect().top
-      return Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) < 1
-    })).toBe(true)
-    for (const target of ['#kit-allie', '#constat', '#programme', '#plan-action', '#inscription']) {
-      await expect(page.locator(`.parents-page-nav a[href="${target}"]`)).toHaveCount(1)
+    await verifySectionScroll(page, 'programme')
+    for (const target of ['#kit-allie', '#programme', '#inscription', '#constat', '#plan-action']) {
       await expect(page.locator(target)).toHaveCount(1)
     }
     await expect(page.locator('.parents-footer a')).toHaveAttribute('href', 'mailto:nicolas.wiegele@zelia.io')
@@ -330,7 +333,6 @@ try {
     const prepared = await prepare(scenario.viewport || { width: 390, height: 844 }, scenario)
     await prepared.page.goto(`${base}/parents${scenario.query}`)
     if (scenario.banner) await expect(prepared.page.locator('.parents-banner')).toContainText(scenario.banner)
-    if (scenario.configDelay) await expect(prepared.page.locator('.parents-cta-block .primary-action').first()).toHaveText(/24,9\s*€/)
     if (scenario.query) await verifyInscriptionScroll(prepared.page)
     if (scenario.calendar) {
       await expect(prepared.page.locator('.parents-confirmation')).toContainText("Choisissez votre créneau d'une heure")
@@ -347,9 +349,8 @@ try {
     }
     if (scenario.priceAmount) {
       await expect(prepared.page.locator('.parents-price-value')).toHaveText(/35,00\s*€/)
-      await expect(prepared.page.locator('.parents-cta-block .primary-action')).toHaveText([
-        /35,00\s*€/, /35,00\s*€/, /35,00\s*€/
-      ])
+      await expect(prepared.page.locator('.parents-price-value')).toHaveCount(1)
+      await expect(prepared.page.locator('.parents-pricing-card button[type="submit"]')).toHaveCount(1)
     }
     assert.deepEqual(prepared.state.verificationRequests, scenario.query.includes('session_id')
       ? [{ sessionId: 'cs_test' }]
@@ -359,7 +360,7 @@ try {
     await verifyLayout(prepared.page)
     await prepared.context.close()
   }
-  console.log('Parents page verified: editorial layout and spacing (3840/2560/1920/1440/1024/1000/768/390/320px), anchors, content, three CTAs, pricing, checkout and post-payment booking states.')
+  console.log('Parents page verified: simplified hero, sourced parent statistics, hero/kit/program/checkout order, one payment CTA, pricing, checkout and post-payment booking states (3840–320px).')
 } finally {
   await browser.close()
 }

@@ -47,7 +47,7 @@
   border-radius: 9px;
   background: var(--ui-surface);
   color: var(--ui-ink);
-  box-shadow: 2px 3px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
   font-size: clamp(11px, 1.15vw, 15px);
   line-height: 1.28;
   transform: rotate(var(--home-tilt));
@@ -108,8 +108,8 @@
 .home-lime { background: var(--ui-lime); --home-copy-color: var(--ui-ink); }
 
 .zelia-home-blog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.zelia-home-blog-card { min-width: 0; overflow: hidden; border: 2px solid var(--ui-ink); border-radius: 18px; background: var(--ui-surface); box-shadow: 3px 3px 0 var(--ui-ink); transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease; }
-.zelia-home-blog-card:hover { transform: translate(-2px, -2px); box-shadow: var(--ui-shadow); }
+.zelia-home-blog-card { min-width: 0; overflow: hidden; border: 2px solid var(--ui-ink); border-radius: 18px; background: var(--ui-surface); box-shadow: var(--ui-shadow); transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease; }
+.zelia-home-blog-card:hover { transform: translate(-2px, -2px); box-shadow: var(--ui-shadow-hover); }
 .zelia-home-blog-card:focus-within { outline: 3px solid var(--ui-focus); outline-offset: 5px; }
 .zelia-home-blog-card > a { display: flex; flex-direction: column; height: 100%; color: var(--ui-ink); text-decoration: none; }
 .zelia-home-blog-body { display: flex; flex-direction: column; flex: 1; padding: clamp(14px, 2vw, 22px); }

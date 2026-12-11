@@ -35,8 +35,9 @@
   --ui-radius-sm: 14px;
   --ui-radius: 24px;
   --ui-radius-lg: 32px;
-  --ui-shadow: 4px 4px 0 var(--ui-ink);
-  --ui-button-shadow: 3px 3px 0 var(--ui-ink);
+  --ui-shadow: 0 4px 16px rgba(20, 20, 20, .06);
+  --ui-shadow-hover: 0 8px 22px rgba(20, 20, 20, .09);
+  --ui-button-shadow: 0 2px 6px rgba(20, 20, 20, .08);
   --ui-gutter: 20px;
   --ui-wide: 100%;
   --ui-readable: 78ch;

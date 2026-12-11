@@ -90,8 +90,8 @@ export default function Niveau27() {
   }, [navigate])
 
   const messages = useMemo(() => ([
-    { text: `On passe au module suivant ${firstName} !`, durationMs: 2000 },
-    { text: "On va t'aider à te vendre auprès des entreprises ou des écoles.", durationMs: 2200 },
+    { text: `Je passe au module suivant avec toi ${firstName} !`, durationMs: 2000 },
+    { text: "Je vais t'aider à te vendre auprès des entreprises ou des écoles.", durationMs: 2200 },
     { text: "Nico t'a fait un module vidéo dédié !", durationMs: 1800 },
   ]), [firstName])
 

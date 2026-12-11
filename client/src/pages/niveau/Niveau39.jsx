@@ -69,7 +69,7 @@ export default function Niveau39() {
   const dialogues = useMemo(() => [
     { text: "Avant le bilan final, j'aimerais ton avis sur l'application.", durationMs: 2000 },
     { text: "Tes retours nous aident à améliorer chaque niveau.", durationMs: 1800 },
-    { text: "Dis-moi ce que tu as préféré et ce qu'on doit revoir.", durationMs: 2000 },
+    { text: "Dis-moi ce que tu as préféré et ce que je dois revoir.", durationMs: 2000 },
   ], [])
 
   const [dialogueIdx, setDialogueIdx] = useState(0)

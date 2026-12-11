@@ -248,17 +248,22 @@ try {
   {
     const fixture = await prepare({ width:390,height:844 })
     const { page, context } = fixture
-    const callback = { id:'slot-fixture',status:'booked',phone:'0612345678',starts_at:'2099-06-10T08:30:00Z' }
+    const callback = { id:'slot-fixture',status:'booked',user_id:user.id,first_name:user.first_name,last_name:user.last_name,email:user.email,phone:'0612345678',booked_at:'2099-06-01T11:58:00Z',starts_at:'2099-06-10T08:30:00Z' }
+    const pastCallback = { ...callback,id:'slot-past',phone:'0699999999',starts_at:'2020-01-01T09:00:00Z' }
     const lead = { id:12,formation_source:'formation_france',formation_ref:'1',formation_title:'BTS Informatique',school_name:'Université Exemple',
       first_name:'Camille',last_name:'Martin',email:'direct@example.com',from_form:true,status:'new',message:'Une question de test.',created_at:'2026-10-01T12:00:00Z' }
     let createdSlot
+    const requestedStatuses = []
     await context.route('**/api/admin/orientation-callbacks**', (route) => {
       if (route.request().method() === 'POST') {
         assert.deepEqual(route.request().postDataJSON(), { date:'2099-06-11',time:'11:00' })
         createdSlot = { id:'new-slot',status:'open',starts_at:'2099-06-11T09:00:00Z' }
         return route.fulfill({ status:201,json:{ id:createdSlot.id } })
       }
-      const items = new URL(route.request().url()).searchParams.get('status') === 'open' ? (createdSlot ? [createdSlot] : []) : [callback]
+      const status = new URL(route.request().url()).searchParams.get('status')
+      requestedStatuses.push(status)
+      const available = createdSlot ? [createdSlot] : []
+      const items = status === 'open' ? available : status === 'booked' ? [callback,pastCallback] : [callback,pastCallback,...available]
       return route.fulfill({ json:{ items,total:items.length } })
     })
     await context.route('**/api/admin/formation-requests**', (route) => {
@@ -272,6 +277,30 @@ try {
     })
     try {
       await page.goto(`${base}/admin/rendez-vous`)
+      await expect(page.getByLabel('Statut', { exact:true })).toHaveValue('all')
+      assert.equal(requestedStatuses[0], 'all', 'Booked slots are listed without changing the status filter.')
+      const upcomingBooking = page.getByRole('row').filter({ hasText:'0612345678' })
+      await expect(upcomingBooking).toContainText('Camille Martin')
+      await expect(upcomingBooking).toContainText(user.email)
+      await upcomingBooking.getByRole('button', { name:`Ouvrir la fiche ${user.email}` }).click()
+      const detail = page.getByRole('dialog', { name:'Détail du créneau' })
+      await expect(detail.getByText('Camille Martin', { exact:true })).toBeVisible()
+      await expect(detail.getByRole('link', { name:user.email })).toHaveAttribute('href', `mailto:${user.email}`)
+      const invitation = detail.getByRole('link', { name:'Créer l’invitation Google Meet' })
+      await expect(invitation).toHaveAttribute('target', '_blank')
+      await expect(invitation).toHaveAttribute('rel', 'noopener noreferrer')
+      const invite = new URL(await invitation.getAttribute('href'))
+      assert.equal(`${invite.origin}${invite.pathname}`, 'https://calendar.google.com/calendar/render')
+      assert.deepEqual(Object.fromEntries(['action','add','dates','ctz','utm_source'].map((key) => [key, invite.searchParams.get(key)])), {
+        action:'TEMPLATE',add:user.email,dates:'20990610T083000Z/20990610T085000Z',ctz:'Europe/Paris',utm_source:'zelia'
+      })
+      await noOverflow(page)
+      await detail.getByRole('button', { name:'Fermer la fiche' }).click()
+      await page.getByRole('row').filter({ hasText:'0699999999' }).getByRole('button', { name:`Ouvrir la fiche ${user.email}` }).click()
+      await expect(page.getByRole('button', { name:'Marquer comme traité' })).toBeVisible()
+      await expect(page.getByRole('link', { name:'Créer l’invitation Google Meet' })).toHaveCount(0)
+      await page.getByRole('button', { name:'Fermer la fiche' }).click()
+      await page.getByLabel('Statut', { exact:true }).selectOption('open')
       await expect(page.getByText('Aucun créneau à venir.', { exact: false })).toBeVisible()
       await page.getByLabel('Statut', { exact:true }).selectOption('booked')
       await expect(page.getByRole('cell', { name:'0612345678' })).toBeVisible()
@@ -280,6 +309,7 @@ try {
       await page.getByLabel('Heure de Paris', { exact:true }).fill('11:00')
       await page.getByRole('button', { name:'Enregistrer' }).click()
       await expect(page.getByRole('cell', { name:'Disponible' })).toBeVisible()
+      await expect(page.getByLabel('Statut', { exact:true })).toHaveValue('all')
       await noOverflow(page)
       await page.goto(`${base}/admin/demandes-informations`)
       await expect(page.getByRole('cell', { name:'Zélia seule' })).toBeVisible()

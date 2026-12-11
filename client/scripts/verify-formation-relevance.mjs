@@ -70,10 +70,14 @@ for (const [degree, title] of [
   ['BTS SIO', 'BTS Services informatiques aux organisations'],
   ['BTS Services informatiques aux organisations', 'BTS SIO']
 ]) {
-  const studyProfile = buildFormationRelevanceProfile({ analysis: { studyRecommendations: [{ degree }] } })
+  const studyProfile = buildFormationRelevanceProfile({ analysis: {
+    personalityType: 'Le Créateur', studyRecommendations: [{ degree, signalLabel: 'Programmer un outil' }]
+  } })
   const result = scoreFormationRelevance(row(title), studyProfile, { levelMatches: true })
   assert.equal(result.relevant, true, `Diploma acronyms must match in both directions: ${degree} -> ${title}`)
   assert.equal(result.score, 92, 'The acronym and full title describe the same study recommendation')
+  assert.equal(result.reason, 'Programmer un outil')
+  assert.equal(scoreFormationRelevance(row('BTS Métiers de la mode'), studyProfile).relevant, false)
   assert.equal(scoreFormationRelevance(row('BTS Tourisme'), studyProfile).relevant, false)
 }
 

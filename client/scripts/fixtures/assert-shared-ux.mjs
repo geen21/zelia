@@ -52,8 +52,28 @@ export async function assertSharedUX(page) {
         }
       }
     }
-    for (const heading of root.querySelectorAll('h1, h2, h3')) {
-      if (getComputedStyle(heading).textTransform !== 'none') problems.push(`Heading case: ${heading.className}`)
+    for (const heading of root.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+      const appearance = getComputedStyle(heading)
+      if (appearance.textTransform !== 'none') problems.push(`Heading case: ${heading.className}`)
+      if (!appearance.fontFamily.startsWith('"Bricolage Grotesque"')) {
+        problems.push(`Heading font: ${heading.className}`)
+      }
+    }
+    const hardOffsetShadow = (boxShadow) => boxShadow !== 'none' && boxShadow
+      .split(/,(?![^(]*\))/u)
+      .some((shadow) => {
+        if (shadow.includes('inset')) return false
+        const lengths = shadow.match(/-?\d+(?:\.\d+)?px/gu) || []
+        const blurIndex = lengths.length >= 4 ? lengths.length - 2 : lengths.length - 1
+        return lengths.length >= 3 && Number.parseFloat(lengths[blurIndex]) === 0
+      })
+    for (const surfaceElement of root.querySelectorAll(
+      '.zelia-card, [class*="-card"], [class*="-panel"], [class*="-tile"], ' +
+      '.bo-metric, .bo-table-wrap, .sp-dialog, .bo-drawer, .zelia-button, .public-header__cta'
+    )) {
+      if (hardOffsetShadow(getComputedStyle(surfaceElement).boxShadow)) {
+        problems.push(`Soft shadow: ${surfaceElement.className}`)
+      }
     }
     for (const cover of root.querySelectorAll('.blog-cover__insight')) {
       const top = cover.querySelector('.blog-cover__insight-top')?.getBoundingClientRect()

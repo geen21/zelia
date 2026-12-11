@@ -1,5 +1,19 @@
 # Zelia Deployment Guide
 
+## Orientation : suivi d'un passage jusqu'au bilan enregistré
+
+1. En préproduction, appliquer [migration_orientation_attempts.sql](server/database/migration_orientation_attempts.sql)
+   et [migrate_questions_v6.sql](server/database/migrate_questions_v6.sql) **avant** de déployer le serveur puis le client.
+   Les RPC de soumission et de réservation utilisent le rôle de service côté API uniquement.
+   La migration est additive et réexécutable : pas de recalcul des anciens bilans (`orientation_attempt_id` nul).
+2. Tester avec un compte fictif : ouvrir deux onglets pendant la préparation, recharger,
+   couper la réponse HTTP après écriture et simuler une panne du fournisseur. Un seul bilan doit
+   être écrit ; une reprise ne doit pas remplacer les réponses. Les journaux `ORIENTATION_*`
+   permettent de rapprocher les étapes par `attemptId`, sans enregistrer le contenu du questionnaire.
+3. En cas de retour arrière, conserver les colonnes, fonctions et protections en base ainsi que
+   l'API compatible pendant la transition des clients. Les anciens bilans restent consultables ;
+   un ancien client sans identifiant ne peut pas écraser le résultat d’un nouveau passage.
+
 ## Stabilisation des URL canoniques des formations apres enrichissement
 
 L'enrichissement des titres ne doit pas migrer les URL deja publiees. La colonne
@@ -399,7 +413,10 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    Vérifier la
    réservation sans partenaire avec un numéro dédié, sa non-transmission aux
    écoles et la réutilisation du numéro si l’élève a déjà renseigné celui destiné
-   à ses partenaires. L’agenda utilise la migration rendez-vous existante, sans
+   à ses partenaires. Ouvrir ensuite la fiche du créneau réservé dans
+   `/admin/rendez-vous` (filtre **Tous** par défaut) : l’élève, son email et son
+   téléphone y figurent, et **Créer l’invitation Google Meet** ouvre Google Agenda
+   avec cet email en invité. L’agenda utilise la migration rendez-vous existante, sans
    migration supplémentaire. Sur une fiche
    canonique, tester une demande sans compte et une demande autorisée vers un
    partenaire de recette. Vérifier que les demandes « Zélia seule » ne remontent

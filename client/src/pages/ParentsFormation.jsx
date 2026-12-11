@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FiArrowUpRight, FiBookOpen, FiCalendar, FiCheck, FiClock, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiUsers } from 'react-icons/fi'
+import { FiArrowUpRight, FiCalendar, FiCheck, FiDownload, FiFileText, FiHelpCircle, FiLock, FiMessageCircle, FiShield, FiUsers } from 'react-icons/fi'
 import SEO from '../components/SEO.jsx'
 import { Container } from '../ui/Primitives.jsx'
 import { parentKitAPI, parentTrainingAPI } from '../lib/api.js'
@@ -15,6 +15,8 @@ const PROMO_PRICE_FALLBACK = '24,9 €'
 const PROMO_OFFER_LABEL = 'Offre valable du 1 décembre au 30 décembre'
 const DEFAULT_KIT_DOWNLOAD_URL = '/static/downloads/zelia-kit-allie-orientation.pdf'
 const DEFAULT_KIT_FILE_NAME = "Zélia – Le kit de l'allié orientation.pdf"
+const PARENTS_SURVEY_2026_URL = 'https://www.letudiant.fr/etudes/parcoursup/parcoursup-77-des-parents-anxieux-face-a-la-plateforme-selon-un-dondage-exclusif-l-etudiant-et-fcpe.html'
+const PARENTS_SURVEY_2025_URL = 'https://www.letudiant.fr/lycee/lorientation-une-affaire-de-famille-de-confiance-et-de-fiabilite-selon-notre-sondage-exclusif.html'
 
 const KIT_HIGHLIGHTS = [
   { value: '7', label: 'fiches pratiques' },
@@ -24,19 +26,28 @@ const KIT_HIGHLIGHTS = [
 
 const STATS = [
   {
-    value: '48%',
+    value: '77 %',
     tone: 'lime',
-    text: 'des étudiants déclarent choisir leur orientation sur la base de leur goût personnel pour une filière ou un métier.'
+    text: 'des parents ressentent de l’anxiété face à Parcoursup.',
+    source: 'L’Étudiant × FCPE, mars 2026',
+    method: 'Sondage en ligne auprès de 1 103 parents.',
+    sourceUrl: PARENTS_SURVEY_2026_URL
   },
   {
-    value: '70%',
+    value: '70 %',
     tone: 'pink',
-    text: "des lycéens se disent stressés et paniqués à l'approche de Parcoursup."
+    text: 'des familles déclarent que la mère passe le plus de temps sur l’orientation.',
+    source: 'L’Étudiant × FCPE, mars 2026',
+    method: 'Sondage en ligne auprès de 1 103 parents.',
+    sourceUrl: PARENTS_SURVEY_2026_URL
   },
   {
-    value: '20%',
+    value: '51 %',
     tone: 'pink',
-    text: 'des étudiants se réorientent après une seule année dans le supérieur.'
+    text: 'des parents ne savent pas vers qui se tourner pour parler d’orientation scolaire.',
+    source: 'OpinionWay pour L’Étudiant, avril 2025',
+    method: 'Échantillon représentatif de 649 parents.',
+    sourceUrl: PARENTS_SURVEY_2025_URL
   }
 ]
 
@@ -55,7 +66,7 @@ const MODULES = [
     topics: [
       ['Parcoursup 2027', 'Les dates à retenir'],
       ['Lire un diplôme', 'Diplôme national ou titre RNCP ?'],
-      ['Fac, BTS, alternance', 'Les voies qu’on oublie'],
+      ['Fac, BTS, alternance', 'Les voies trop souvent oubliées'],
       ['Salons et portes ouvertes', 'Y aller avec un plan']
     ]
   },
@@ -97,7 +108,7 @@ const SITUATIONS = [
   {
     Icon: FiUsers,
     title: 'Le sentiment de désarroi',
-    text: "Avec 1 conseiller d'orientation pour 1 500 élèves, vous sentez bien que l'école n'a pas le temps d'offrir un accompagnement sur-mesure."
+    text: "Il est difficile d'obtenir un accompagnement individualisé, alors que chaque enfant a ses propres questions et son propre rythme."
   },
   {
     Icon: FiHelpCircle,
@@ -106,34 +117,15 @@ const SITUATIONS = [
   }
 ]
 
-function PromoPriceSummary({ formattedPrice, compact = false }) {
+function PromoPriceSummary({ formattedPrice }) {
   const displayPrice = formattedPrice || PROMO_PRICE_FALLBACK
   return (
-    <div className={`parents-promo-price${compact ? ' is-compact' : ''}`}>
+    <div className="parents-promo-price">
       <div className="parents-price-line">
         <s className="parents-price-original" aria-label={`Ancien prix ${ORIGINAL_PRICE_LABEL}`}>{ORIGINAL_PRICE_LABEL}</s>
-        <strong className={compact ? 'parents-price-current' : 'parents-price-value'}>{displayPrice}</strong>
+        <strong className="parents-price-value">{displayPrice}</strong>
       </div>
       <span className="parents-promo-validity">{PROMO_OFFER_LABEL}</span>
-    </div>
-  )
-}
-
-function TrainingCallToAction({ formattedPrice, onClick, onDownloadKit, children }) {
-  const displayPrice = formattedPrice || PROMO_PRICE_FALLBACK
-  return (
-    <div className="parents-cta-block">
-      <p className="parents-cta-note">{children}</p>
-      <PromoPriceSummary formattedPrice={displayPrice} compact />
-      <button type="button" className="primary-action zelia-button--lime" onClick={onClick}>
-        Obtenir mon accès immédiat à la formation — {displayPrice}
-        <FiArrowUpRight aria-hidden="true" />
-      </button>
-      <button type="button" className="secondary-action parents-kit-alt-cta" onClick={onDownloadKit}>
-        <FiDownload aria-hidden="true" />
-        Télécharger gratuitement le kit allié orientation (PDF)
-      </button>
-      <p className="parents-booking-note">Le choix du créneau d'une heure se fait juste après le règlement.</p>
     </div>
   )
 }
@@ -291,18 +283,6 @@ export default function ParentsFormation() {
     }
   }
 
-  const openRegistration = () => {
-    trackSiteEvent('parent_training_cta_clicked')
-    scrollToInscription()
-  }
-
-  const openKitDownload = (source = 'parents_page') => {
-    trackSiteEvent('parent_kit_cta_clicked', { source })
-    scrollToSection('kit-allie')
-    const input = document.getElementById('kit-first-name')
-    if (input) setTimeout(() => input.focus({ preventScroll: true }), 150)
-  }
-
   const updateKitField = (field) => (event) => {
     const value = field === 'consent' ? event.target.checked : event.target.value
     setKitForm((prev) => ({ ...prev, [field]: value }))
@@ -375,34 +355,17 @@ export default function ParentsFormation() {
           <span className="parents-eyebrow"><FiUsers aria-hidden="true" /> Formation pour les parents</span>
           <h1 id="parents-title">
             La méthode pas-à-pas pour <span className="parents-title-mark">les parents de lycéens</span>{' '}
-            <span className="parents-hero-levels">(Seconde, Première, Terminale)</span>
           </h1>
-          <p className="parents-hero-lead">Devenez un allié orientation pour votre enfant et retrouvez le dialogue avec lui.</p>
-          <p className="parents-hero-panel-note">
-            Une formation pensée pour les parents, créée avec eux. Nous avons réuni un panel de
-            parents pour leur demander leurs attentes et leurs besoins vis-à-vis de l'orientation
-            de leurs enfants. Cette formation est donc pertinente, pratique et ludique.
+          <p className="parents-hero-lead">
+            Une formation pensée pour les parents et conçue avec eux, pour accompagner leur ado avec des repères simples et concrets.
           </p>
-          <ul className="parents-proof" aria-label="La formation en bref">
-            <li><FiClock aria-hidden="true" /> 1 heure en direct</li>
-            <li><FiCalendar aria-hidden="true" /> Selon vos disponibilités</li>
-          </ul>
-          <div className="parents-hero-price">
-            <PromoPriceSummary formattedPrice={formattedPrice} compact />
-          </div>
           <div className="parents-hero-actions">
-            <button type="button" className="primary-action zelia-button--lime parents-hero-cta" onClick={openRegistration}>
-              Je m'inscris <FiArrowUpRight aria-hidden="true" />
-            </button>
-            <button type="button" className="secondary-action parents-hero-kit-cta" onClick={() => openKitDownload('hero')}>
-              <FiDownload aria-hidden="true" /> Télécharger le kit gratuit
-            </button>
-            <a className="secondary-action" href="#programme">Découvrir le programme</a>
+            <a className="primary-action zelia-button--lime parents-hero-cta" href="#programme">
+              Découvrir le programme <FiArrowUpRight aria-hidden="true" />
+            </a>
           </div>
-          <span className="parents-hero-guarantee"><FiShield aria-hidden="true" /> 100% satisfait ou remboursé sous 14 jours.</span>
         </div>
         <div className="parents-hero-media">
-          <div className="parents-video-heading"><FiBookOpen aria-hidden="true" /> La formation, en quelques mots</div>
           <div className="parents-video">
             <iframe
               width="560"
@@ -415,19 +378,7 @@ export default function ParentsFormation() {
               loading="lazy"
             />
           </div>
-          <div className="parents-video-caption">
-            <span>Moins de pression.<br /><strong>Plus de dialogue.</strong></span>
-            <FiMessageCircle aria-hidden="true" />
-          </div>
         </div>
-      </Container>
-
-      <Container as="nav" className="parents-section parents-page-nav" aria-label="Sur cette page">
-        <a href="#kit-allie">Le kit gratuit</a>
-        <a href="#constat">Le constat</a>
-        <a href="#programme">Le programme</a>
-        <a href="#plan-action">Votre plan d'action</a>
-        <a href="#inscription">L'inscription <FiArrowUpRight aria-hidden="true" /></a>
       </Container>
 
       <section className="parents-kit-band" id="kit-allie" aria-labelledby="parents-kit-title">
@@ -553,67 +504,6 @@ export default function ParentsFormation() {
         </Container>
       </section>
 
-      <Container as="section" className="parents-section parents-introduction" aria-labelledby="parents-intro-title">
-        <div>
-          <span className="parents-eyebrow">L'accompagnement Zélia</span>
-          <h2 className="parents-section-title" id="parents-intro-title">Une heure pour mieux l'accompagner.</h2>
-          <p className="parents-section-copy">
-            Nous avons sondé et échangé avec de jeunes élèves des générations Z et Alpha.
-            Aujourd'hui, nous vous partageons la méthode simple et les outils pour guider votre ado
-            avec assurance, sans conflit et sans devenir un expert du système scolaire.
-          </p>
-        </div>
-        <div className="zelia-card parents-offer ui-hover-lift">
-          <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('introduction')}>
-            Un bilan d'orientation privé classique coûte entre 300 et 800 €. Nous vous proposons
-            une formation d'une heure, selon vos disponibilités, pour avoir les bonnes clefs de lecture
-            et pouvoir l'accompagner au mieux. 100% satisfait ou remboursé sous 14 jours.
-          </TrainingCallToAction>
-        </div>
-      </Container>
-
-      <section className="parents-diagnosis" id="constat" aria-labelledby="parents-constat-title">
-        <Container className="parents-section">
-          <div className="parents-section-heading">
-            <span className="parents-eyebrow">Comprendre avant d'agir</span>
-            <h2 className="parents-section-title" id="parents-constat-title">Le vrai constat</h2>
-          </div>
-          <div className="parents-stats-grid">
-            {STATS.map((stat) => (
-              <div key={stat.value} className={`parents-stat-card tone-${stat.tone}`}>
-                <span className="parents-stat-value">{stat.value}</span>
-                <p>{stat.text}</p>
-              </div>
-            ))}
-          </div>
-          <p className="parents-stat-note">Sauf qu'à l'âge de faire ces choix, on ne se connaît pas encore vraiment…</p>
-          <h3 className="parents-situations-title">Reconnaissez-vous votre quotidien de parent dans l'une de ces situations ?</h3>
-          <div className="parents-situations-grid">
-            {SITUATIONS.map(({ Icon, ...situation }) => (
-              <div key={situation.title} className="zelia-card parents-situation-card ui-hover-lift">
-                <Icon className="parents-card-icon" aria-hidden="true" />
-                <h4>{situation.title}</h4>
-                <p>{situation.text}</p>
-              </div>
-            ))}
-          </div>
-          <div className="parents-reassurance">
-            <div>
-              <span className="parents-eyebrow">Vous n'avez pas à tout savoir.</span>
-              <p className="parents-section-copy">
-                Ce n'est pas de votre faute. Vous n'êtes pas formé à l'orientation. Mais bonne nouvelle :
-                vous êtes la personne la mieux placée pour révéler le potentiel de votre enfant.
-                Il lui faut juste la bonne méthode.
-              </p>
-            </div>
-            <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('reassurance')}>
-              Une formation d'une heure selon vos disponibilités pour avoir les clefs afin de
-              l'accompagner au mieux, 100% satisfait ou remboursé sous 14 jours.
-            </TrainingCallToAction>
-          </div>
-        </Container>
-      </section>
-
       <Container as="section" className="parents-section parents-program" id="programme" aria-labelledby="parents-program-title">
         <div className="parents-section-heading">
           <span className="parents-eyebrow">L’allié orientation · Formation parents</span>
@@ -642,25 +532,9 @@ export default function ParentsFormation() {
         <p className="parents-program-format"><strong>Le format</strong><span>1 h en direct, en visio · 15 min de questions incluses · le kit de l’allié offert</span></p>
       </Container>
 
-      <Container as="section" className="parents-section parents-outcome" id="plan-action" aria-labelledby="parents-plan-title">
-        <div>
-          <span className="parents-eyebrow"><FiCheck aria-hidden="true" /> Et après la formation ?</span>
-          <h2 className="parents-section-title" id="parents-plan-title">Votre plan d'action</h2>
-          <p className="parents-section-copy">
-            Vous obtenez un plan d'action clair, une analyse et des méthodes. Vous rejoignez un groupe
-            WhatsApp avec d'autres parents, pour échanger sur vos craintes et obtenir des conseils
-            pratiques entre pairs.
-          </p>
-        </div>
-        <TrainingCallToAction formattedPrice={formattedPrice} onClick={openRegistration} onDownloadKit={() => openKitDownload('outcome')}>
-          Vous repartez motivés en sachant quelles actions concrètes mettre en place et où trouver
-          les bonnes informations. 100% satisfait ou remboursé sous 14 jours.
-        </TrainingCallToAction>
-      </Container>
-
       <Container as="section" className="parents-section parents-registration" id="inscription" aria-labelledby="parents-registration-title">
         <div className="parents-section-heading">
-          <span className="parents-eyebrow">On passe à l'action ?</span>
+          <span className="parents-eyebrow">Tu passes à l'action ?</span>
           <h2 className="parents-section-title" id="parents-registration-title">Accéder à la formation</h2>
         </div>
 
@@ -734,15 +608,57 @@ export default function ParentsFormation() {
                 {submitting ? 'Redirection vers le paiement…' : "Je m'inscris et je paie"}
                 <FiArrowUpRight aria-hidden="true" />
               </button>
-              <button type="button" className="secondary-action parents-kit-alt-cta" onClick={() => openKitDownload('pricing')}>
-                <FiDownload aria-hidden="true" />
-                Télécharger d'abord le kit allié orientation gratuit (PDF)
-              </button>
               <p className="parents-price-note"><FiLock aria-hidden="true" /> Paiement sécurisé par carte bancaire via Stripe. Accès immédiat après paiement.</p>
               <p className="parents-price-note">Le choix du créneau d'une heure se fait juste après le règlement.</p>
             </form>
           </div>
         )}
+      </Container>
+
+      <section className="parents-diagnosis" id="constat" aria-labelledby="parents-constat-title">
+        <Container className="parents-section">
+          <div className="parents-section-heading">
+            <span className="parents-eyebrow">Comprendre avant d'agir</span>
+            <h2 className="parents-section-title" id="parents-constat-title">Le vrai constat</h2>
+          </div>
+          <div className="parents-stats-grid">
+            {STATS.map((stat) => (
+              <div key={stat.value} className={`parents-stat-card tone-${stat.tone}`}>
+                <span className="parents-stat-value">{stat.value}</span>
+                <p>{stat.text}</p>
+                <span className="parents-stat-method">{stat.method}</span>
+                <a
+                  className="parents-stat-source"
+                  href={withZeliaUtm(stat.sourceUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Source : {stat.source}
+                </a>
+              </div>
+            ))}
+          </div>
+          <h3 className="parents-situations-title">Reconnaissez-vous votre quotidien de parent dans l'une de ces situations ?</h3>
+          <div className="parents-situations-grid">
+            {SITUATIONS.map(({ Icon, ...situation }) => (
+              <div key={situation.title} className="zelia-card parents-situation-card ui-hover-lift">
+                <Icon className="parents-card-icon" aria-hidden="true" />
+                <h4>{situation.title}</h4>
+                <p>{situation.text}</p>
+              </div>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      <Container as="section" className="parents-section parents-outcome" id="plan-action" aria-labelledby="parents-plan-title">
+        <span className="parents-eyebrow"><FiCheck aria-hidden="true" /> Et après la formation ?</span>
+        <h2 className="parents-section-title" id="parents-plan-title">Votre plan d'action</h2>
+        <p className="parents-section-copy">
+          Vous obtenez un plan d'action clair, une analyse et des méthodes. Vous rejoignez un groupe
+          WhatsApp avec d'autres parents, pour échanger sur vos craintes et obtenir des conseils
+          pratiques entre pairs.
+        </p>
       </Container>
 
       <footer className="parents-footer">

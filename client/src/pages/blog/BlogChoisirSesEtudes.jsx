@@ -51,9 +51,9 @@ export default function BlogChoisirSesEtudes() {
           Et ce qui est sûr, c’est que choisir, c’est renoncer : tu ne pourras pas tout faire.
         </p>
         <p>
-          Ajoute à ça que les métiers évoluent très vite. On entend partout : "quel est ton futur métier ?", "quels sont les métiers du futur ?".
+          Ajoute à ça que les métiers évoluent très vite. Tu entends partout : "quel est ton futur métier ?", "quels sont les métiers du futur ?".
           Innovation, numérique, transformation de la société… tout bouge vite (même pour nous les adultes).
-          Donc choisir sa formation, c’est aussi apprendre à se connaître et savoir, au moins un peu, où on veut aller.
+          Donc choisir sa formation, c’est aussi apprendre à se connaître et savoir, au moins un peu, où tu veux aller.
         </p>
       </section>
 

@@ -515,7 +515,7 @@
 .fp-mini-card:hover,
 .fp-result-card:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .fp-mini-monogram,

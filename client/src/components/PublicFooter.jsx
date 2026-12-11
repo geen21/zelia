@@ -8,8 +8,8 @@ export default function PublicFooter() {
       <div className="public-footer__container">
         <div className="public-footer__grid">
           <div className="public-footer__brand">
-            <Link to="/" aria-label="Accueil Zélia"><img src={ZELIA_LOGO_SRC} alt="Zélia" width="581" height="188" /></Link>
-            <p>Zélia t'aide à trouver les formations qui te correspondent et te met en relation directe avec les écoles adaptées à ton projet.</p>
+            <Link to="/" aria-label="Accueil zélia"><img src={ZELIA_LOGO_SRC} alt="zélia" width="581" height="188" /></Link>
+            <p>zélia t'aide à trouver les formations qui te correspondent et te met en relation directe avec les écoles adaptées à ton projet.</p>
           </div>
           <div className="public-footer__column">
             <h2>Produit</h2>
@@ -32,7 +32,7 @@ export default function PublicFooter() {
             <a href="mailto:nicolas.wiegele@zelia.io">Nous contacter</a>
           </div>
         </div>
-        <div className="public-footer__bottom">© {new Date().getFullYear()} Zélia. Tous droits réservés.</div>
+        <div className="public-footer__bottom">© {new Date().getFullYear()} zélia. Tous droits réservés.</div>
       </div>
     </footer>
   )

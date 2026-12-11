@@ -19,7 +19,7 @@ export const latestEditorialCards = [
     ...editorialCardBase,
     slug: 'parcoursup-2027-dates-nouveautes',
     title: 'Parcoursup 2027 : les dates clés et ce qui change avant sa fin en 2028',
-    description: 'Parcoursup 2027 ouvre le 18 janvier. Les dates à retenir, ce qui change dès cette année et ce que l’on sait de son remplacement prévu en 2028.',
+    description: 'Parcoursup 2027 ouvre le 18 janvier. Les dates à retenir, ce qui change dès cette année et ce que je sais de son remplacement prévu en 2028.',
     category: 'Parcoursup',
     accent: '#6d28d9',
     accentSoft: '#ede9fe',
@@ -38,7 +38,7 @@ export const latestEditorialCards = [
   {
     ...editorialCardBase,
     slug: 'blocus-lycee-legal-risques',
-    title: 'Blocus au lycée : c’est quoi, est-ce légal et qu’est-ce qu’on risque ?',
+    title: 'Blocus au lycée : c’est quoi, est-ce légal et qu’est-ce que tu risques ?',
     description: 'Blocus au lycée : ce que c’est, ce que dit la loi, les sanctions possibles et ce qui s’est passé à l’automne 2026. Les faits, sans parti pris.',
     category: 'Vie au lycée',
     accent: '#be185d',

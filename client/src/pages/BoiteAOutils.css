@@ -89,7 +89,7 @@
   color: var(--ui-ink);
   background: var(--ui-cream);
   transform: translate(-2px, -2px);
-  box-shadow: 7px 7px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow-hover);
 }
 
 .outils-tile.is-completed {

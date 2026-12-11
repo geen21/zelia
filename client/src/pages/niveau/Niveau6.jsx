@@ -237,8 +237,8 @@ export default function Niveau6() {
       text: "Je vais te montrer comment sélectionner les pistes d’études et formations dans les grandes familles de métiers.\nTu verras comme c’est riche et inspirant, ça te donnera déjà plein d’infos.",
       durationMs: 3200
     },
-    { text: "On va faire ça ensemble : tu appliques chaque étape et je reste là si tu bloques.", durationMs: 2200 },
-    { text: firstName ? `On y va ${firstName} ?` : 'On y va ?', durationMs: 200 }
+    { text: "Je vais faire ça avec toi : tu appliques chaque étape et je reste là si tu bloques.", durationMs: 2200 },
+    { text: firstName ? `Prêt·e, ${firstName} ?` : 'Prêt·e ?', durationMs: 200 }
   ]), [firstName])
 
   const currentIntro = introMessages[introIdx] || { text: '', durationMs: 2000 }

@@ -29,7 +29,7 @@
 .fe-summary p { margin: 0; }
 .fe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: clamp(16px, 2vw, 24px); }
 .fe-card { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 2px solid var(--ui-line); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); padding: clamp(20px, 2.5vw, 26px); scroll-margin-top: 96px; transition: transform var(--ui-motion-fast) var(--ui-ease), box-shadow var(--ui-motion-fast) ease; }
-.fe-card:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ui-ink); }
+.fe-card:hover { transform: translate(-2px, -2px); box-shadow: var(--ui-shadow-hover); }
 .fe-card-partner { background: var(--ui-lime-soft); border-color: var(--ui-line); }
 .fe-card-highlight { box-shadow: inset 4px 0 0 var(--fe-lime), var(--ui-shadow); }
 .fe-card-target { outline: 3px solid var(--ui-violet); outline-offset: 4px; }

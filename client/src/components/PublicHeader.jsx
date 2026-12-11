@@ -27,8 +27,8 @@ export default function PublicHeader({ compact = false, skipTo = '#zelia-public-
           }
         }}
       >
-        <Link to="/" className="public-header__logo" aria-label="Accueil Zélia" onClick={closeMenu}>
-          <img src={ZELIA_LOGO_SRC} alt="Zélia" width="581" height="188" />
+        <Link to="/" className="public-header__logo" aria-label="Accueil zélia" onClick={closeMenu}>
+          <img src={ZELIA_LOGO_SRC} alt="zélia" width="581" height="188" />
         </Link>
         {compact && <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>Commencer</Link>}
         <button

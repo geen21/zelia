@@ -45,11 +45,13 @@ function compactFinalSelectionCandidate(candidate) {
     department: getDepartmentCode(candidate?.department || raw.department),
     region: firstTextValue(candidate?.region, raw.region),
     matchScore: firstTextValue(candidate?.matchScore, candidate?.match_score, raw.match_score),
+    matchReason: typeof candidate?.matchReason === 'string' ? candidate.matchReason.trim().slice(0, 240) : '',
     link: firstTextValue(detail.link, candidate?.link, raw.etab_url, raw.fiche, raw.contact_urlpostulation, raw.link, candidate?.fiche, candidate?.etab_url),
     linkLabel: firstTextValue(detail.linkLabel, candidate?.linkLabel)
   }
 
   const cleaned = Object.fromEntries(Object.entries(compact).filter(([, value]) => value !== ''))
+  if (typeof candidate?.attemptId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate.attemptId)) cleaned.attemptId = candidate.attemptId
   if (typeof candidate?.requestMoreInformation === 'boolean') cleaned.requestMoreInformation = candidate.requestMoreInformation
   if (candidate?.requestMoreInformation === true && candidate?.sharingVersion === SHARING_VERSION) cleaned.sharingVersion = candidate.sharingVersion
   return cleaned
@@ -152,7 +154,12 @@ router.get('/profile', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: error.message })
     }
 
-    res.json({ profile: data })
+    const profile = data ? { ...data } : data
+    if (profile) {
+      delete profile.gender
+      delete profile.genre
+    }
+    res.json({ profile })
   } catch (error) {
     console.error('Profile fetch error:', error)
     res.status(500).json({ error: 'Internal server error' })
@@ -167,6 +174,8 @@ router.put('/profile', authenticateToken, async (req, res) => {
 
     // Remove sensitive fields that shouldn't be updated directly
     delete profileData.id
+    delete profileData.gender
+    delete profileData.genre
     delete profileData.created_at
     delete profileData.updated_at
   delete profileData.has_paid

@@ -3,7 +3,7 @@ import { PiLockKey, PiPhone } from 'react-icons/pi'
 import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
 const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
-const profileLabels = { first_name: 'Prénom', last_name: 'Nom', age: 'Âge', gender: 'Genre', department: 'Département', school: 'Établissement actuel', phone_number: 'Téléphone' }
+const profileLabels = { first_name: 'Prénom', last_name: 'Nom', age: 'Âge', department: 'Département', school: 'Établissement actuel', phone_number: 'Téléphone' }
 const leadLabels = { classe_actuelle: 'Classe actuelle', niveau_vise: 'Niveau visé', departement: 'Département', budget: 'Budget', moyenne: 'Moyenne', preference_geo: 'Préférence géographique', matieres_fortes: 'Matières fortes' }
 
 function readable(value) {
@@ -53,7 +53,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
 
   const phoneNumber = String(data?.lead?.telephone || data?.detail?.profile?.phone_number || '').trim()
   const isUnmaskedPhone = Boolean(phoneNumber) && (data?.lead?.revealed || readOnly) && !phoneNumber.includes('•')
-  const profileValues = Object.fromEntries(Object.entries(data?.detail?.profile || {}).filter(([key]) => key !== 'phone_number'))
+  const profileValues = Object.fromEntries(Object.entries(data?.detail?.profile || {}).filter(([key]) => !['phone_number', 'gender', 'genre'].includes(key)))
 
   return <section aria-label="Dossier élève">
     {error && <div className="sp-alert" role="alert">{error}{!data && <div className="sp-form-footer"><button className="sp-btn" onClick={() => { setError(''); setRevision((value) => value + 1) }}>Réessayer</button></div>}</div>}

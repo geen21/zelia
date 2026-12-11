@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import apiClient, { usersAPI } from '../lib/api.js'
+import { orientationAPI, usersAPI } from '../lib/api.js'
+import { isSavedAnalysis, readAttempt } from '../lib/orientationAttempt.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import { readPersonalitySections } from '../lib/orientationPersonality.js'
-import { getPersonaBySlug } from '../lib/personas.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import './Results.css'
 
@@ -12,37 +12,18 @@ export default function Results() {
 	const navigate = useNavigate()
 	const [analysisData, setAnalysisData] = useState(null)
 	const [orientationSelections, setOrientationSelections] = useState([])
+	const [selectionReadError, setSelectionReadError] = useState(false)
 	const [loading, setLoading] = useState(true)
+	const [awaitingPreparation, setAwaitingPreparation] = useState(false)
 	const [error, setError] = useState('')
-	const [personaInfo, setPersonaInfo] = useState(null) // { persona, avatarUrl }
-	const RESULT_GENERATION_ATTEMPTS = 3
-	const RESULT_RETRY_DELAY_MS = 1200
-
-	useEffect(() => {
-		loadExistingResults()
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [])
+	const [readIndex, setReadIndex] = useState(0)
 
 	useEffect(() => {
 		let cancelled = false
-		;(async () => {
-			try {
-				const response = await usersAPI.getProfile()
-				if (cancelled) return
-				const profile = response?.data?.profile || {}
-				const avatarJson = profile.avatar_json && typeof profile.avatar_json === 'object' ? profile.avatar_json : {}
-				const persona = getPersonaBySlug(avatarJson.persona || '')
-				if (persona) {
-					setPersonaInfo({ persona, avatarUrl: avatarJson.url || profile.avatar || '' })
-				}
-			} catch {
-				// No persona available; the fallback profile block renders instead.
-			}
-		})()
+		loadExistingResults(() => cancelled)
 		return () => { cancelled = true }
-	}, [])
-
-	const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [readIndex])
 
 	const hasUsableResultBlock = (data) => {
 		if (!data || typeof data !== 'object') return false
@@ -56,16 +37,7 @@ export default function Results() {
 
 	const hasUsableResults = (data) => {
 		if (!data || typeof data !== 'object') return false
-		return hasUsableResultBlock(data.inscriptionResults) || hasUsableResultBlock(data.mbtiResults) || hasUsableResultBlock(data)
-	}
-
-	const fetchStoredResults = async () => {
-		const response = await apiClient.get('/analysis/my-results', {
-			headers: { 'Cache-Control': 'no-cache' },
-			params: { _: Date.now() }
-		})
-		const sanitized = sanitizeResultsForDisplay(response.data.results)
-		return hasUsableResults(sanitized) ? sanitized : null
+		return hasUsableResultBlock(Object.hasOwn(data, 'inscriptionResults') ? data.inscriptionResults : data)
 	}
 
 	const cleanCandidateText = (value, maxLength = 180) => {
@@ -170,6 +142,7 @@ export default function Results() {
 			title,
 			subtitle,
 			description: cleanCandidateText(detail.description || candidate.description || raw.description, 320),
+			matchReason: cleanCandidateText(candidate.matchReason, 240),
 			tags,
 			link: normalizeExternalHref(detail.link || candidate.link || raw.etab_url || raw.fiche || raw.contact_urlpostulation),
 			linkLabel: cleanCandidateText(detail.linkLabel || candidate.linkLabel || (isMetier ? 'Voir l’offre' : 'Voir la fiche'), 40)
@@ -189,109 +162,53 @@ export default function Results() {
 			.filter((candidate) => candidate && candidate.title)
 	}
 
-	const fetchOrientationSelections = async () => {
-		const localSelections = typeof window !== 'undefined'
-			? normalizeOrientationSelections(localStorage.getItem('orientation_final_selection'))
-			: []
-
-		const response = await usersAPI.getExtraInfo()
+	const fetchOrientationSelections = async (attemptId) => {
+		const response = await usersAPI.getExtraInfo({ timeout: 10000 })
 		const entries = normalizeExtraInfoEntries(response)
 		const finalEntry = entries.find((entry) => String(entry?.question_id || '').toLowerCase() === 'orientation_final_selection')
 		const parsed = parseMaybeJson(finalEntry?.answer_text)
 		const remoteCandidates = Array.isArray(parsed) ? parsed : parsed?.candidates
+		if (finalEntry && !Array.isArray(remoteCandidates)) throw new Error('Invalid saved selection')
 
-		return Array.isArray(remoteCandidates) ? normalizeOrientationSelections(remoteCandidates) : localSelections
+		return Array.isArray(remoteCandidates)
+			? normalizeOrientationSelections(remoteCandidates.filter((candidate) => !attemptId || candidate?.attemptId === attemptId))
+			: []
 	}
 
-	const loadExistingResults = async () => {
+	const loadExistingResults = async (cancelled) => {
 		setLoading(true)
+		setAwaitingPreparation(false)
 		setError('')
+		setSelectionReadError(false)
 		setAnalysisData(null)
 		setOrientationSelections([])
 
-		let savedOrientationSelections = []
-
 		try {
-			try {
-				savedOrientationSelections = await fetchOrientationSelections()
-				setOrientationSelections(savedOrientationSelections)
-			} catch (selectionErr) {
-				if (selectionErr.response?.status === 401) {
-					setError('Utilisateur non authentifié')
-					setLoading(false)
-					return
-				}
-				console.warn('Error loading orientation selections:', selectionErr)
-			}
-
-			for (let attempt = 1; attempt <= RESULT_GENERATION_ATTEMPTS; attempt++) {
-				try {
-					const existing = await fetchStoredResults()
-					if (existing) {
-						setAnalysisData(existing)
-						setLoading(false)
-						return
-					}
-				} catch (err) {
-					if (err.response?.status === 401) {
-						setError('Utilisateur non authentifié')
-						setLoading(false)
-						return
-					}
-					if (err.response?.status !== 404) {
-						throw err
-					}
-				}
-
-				try {
-					await apiClient.post('/analysis/generate-analysis', {})
-					const generated = await fetchStoredResults()
-					if (generated) {
-						setAnalysisData(generated)
-						setLoading(false)
-						return
-					}
-				} catch (genErr) {
-					if (genErr.response?.status === 401) {
-						setError('Utilisateur non authentifié')
-						setLoading(false)
-						return
-					}
-					if (genErr.response?.status === 404) {
-						if (savedOrientationSelections.length) {
-							setLoading(false)
-							return
-						}
-						setError('Complète d’abord le questionnaire pour générer tes résultats.')
-						setLoading(false)
-						return
-					}
-					console.warn(`Results generation attempt ${attempt}/${RESULT_GENERATION_ATTEMPTS} failed:`, genErr)
-				}
-
-				if (attempt < RESULT_GENERATION_ATTEMPTS) {
-					await wait(RESULT_RETRY_DELAY_MS)
-				}
-			}
-
-			if (savedOrientationSelections.length) {
-				setLoading(false)
+			let { data } = await orientationAPI.getResults({ currentOrientation: true, optional: true })
+			if (cancelled()) return
+			if (data.attempt?.id) data = await readAttempt(orientationAPI, data.attempt.id, data)
+			if (cancelled()) return
+			if (data.attempt && (data.attempt.status !== 'saved' || !isSavedAnalysis(data.results?.inscriptionResults))) {
+				if (data.attempt.status === 'submitted') setAwaitingPreparation(true)
+				else setError('Ton bilan n’est pas disponible. Reprends le parcours pour vérifier sa préparation.')
 				return
 			}
-
-			setError("L'analyse n'a pas pu être générée pour le moment. Réessaie dans quelques secondes.")
-			setLoading(false)
-		} catch (err) {
-			if (err.response?.status === 401) {
-				setError('Utilisateur non authentifié')
-				setLoading(false)
-			} else if (savedOrientationSelections.length) {
-				setLoading(false)
-			} else {
-				console.error('Error loading results:', err)
-				setError(err.response?.data?.error || 'Erreur lors du chargement des résultats')
+			const stored = sanitizeResultsForDisplay(data.results)
+			if (hasUsableResults(stored)) {
+				setAnalysisData(stored)
 				setLoading(false)
 			}
+			const selections = await fetchOrientationSelections(data.attempt?.id).catch((err) => {
+				if (!hasUsableResults(stored) || err.response?.status === 401) throw err
+				if (!cancelled()) setSelectionReadError(true)
+				return []
+			})
+			if (!cancelled()) setOrientationSelections(selections)
+		} catch (err) {
+			if (!cancelled() && err.response?.status !== 404) setError(err.response?.status === 401
+				? 'Utilisateur non authentifié' : 'Impossible de relire tes résultats pour le moment.')
+		} finally {
+			if (!cancelled()) setLoading(false)
 		}
 	}
 
@@ -301,37 +218,29 @@ export default function Results() {
 		return /^(CAP|BTS|BUT|DUT|Licence|Bachelor|Master|Concours|Classe préparatoire|Prépa|École|Ecole|Baccalauréat|Bac pro|DN MADE|DEUST|DCG|DSCG)\b/i.test(text)
 	}
 
-	const inferStudyDescription = (degree) => {
-		const value = (degree || '').trim().toLowerCase()
-		if (!value) return "Piste d'étude cohérente avec ton profil et les métiers recommandés."
-		if (value.startsWith('cap')) return 'Formation professionnalisante courte pour apprendre rapidement un métier concret.'
-		if (value.startsWith('bts') || value.startsWith('but') || value.startsWith('dut')) return 'Formation supérieure professionnalisante avec une approche concrète du terrain.'
-		if (value.startsWith('licence professionnelle')) return 'Parcours professionnalisant pour te spécialiser rapidement dans un domaine précis.'
-		if (value.startsWith('licence') || value.startsWith('bachelor')) return 'Parcours post-bac pour approfondir un domaine et construire une spécialisation.'
-		if (value.startsWith('master')) return 'Formation avancée pour viser une expertise forte ou des postes à responsabilité.'
-		if (value.includes('concours') || value.startsWith('école') || value.startsWith('ecole')) return 'Voie sélective menant à une formation spécialisée et encadrée.'
-		return "Piste d'étude cohérente avec ton profil et les métiers recommandés."
-	}
-
 	const normalizeStudyRecommendations = (studies) => {
 		if (!Array.isArray(studies)) return []
 
 		const normalized = []
 		for (const study of studies) {
-			const degree = (study?.degree || study?.diploma || study?.title || '').trim()
+			const degree = (typeof study === 'string' ? study : study?.degree || study?.diploma || study?.title || '').trim()
 			const type = (study?.type || study?.study_type || study?.label || '').trim()
 
 			if (!degree) continue
+			if (study.signalId && type) {
+				normalized.push({ degree, type, signalId: study.signalId })
+				continue
+			}
 
 			normalized.push({
 				degree,
-				type: !type || looksLikeStudyTitle(type) ? inferStudyDescription(degree) : type
+				type: looksLikeStudyTitle(type) ? '' : type
 			})
 
 			if (type && looksLikeStudyTitle(type)) {
 				normalized.push({
 					degree: type,
-					type: inferStudyDescription(type)
+					type: ''
 				})
 			}
 		}
@@ -387,7 +296,7 @@ export default function Results() {
 			.filter((selection) => selection.type === 'formation')
 			.map((selection) => ({
 				degree: cleanCandidateText(selection.title, 160),
-				type: firstText(selection.description, selection.subtitle, inferStudyDescription(selection.title))
+				type: firstText(selection.description, selection.subtitle)
 			}))
 			.filter((study) => study.degree)
 			.filter((study, index, array) => array.findIndex((candidate) => candidate.degree.toLowerCase() === study.degree.toLowerCase()) === index)
@@ -414,7 +323,7 @@ export default function Results() {
 	const sanitizeResultsForDisplay = (results) => {
 		if (!results || typeof results !== 'object') return results
 		const clone = { ...results }
-		const isMbti = Boolean(clone.inscriptionResults) || (clone.personalityType && /\(([IE][NS][FT][JP])\)/i.test(clone.personalityType))
+		const isMbti = !clone.inscriptionResults && /\(([IE][NS][FT][JP])\)/i.test(clone.personalityType || '')
 		if (Array.isArray(clone.jobRecommendations)) {
 			// Filter out items that look like conversational preambles
 			clone.jobRecommendations = clone.jobRecommendations.filter(job => {
@@ -455,10 +364,6 @@ export default function Results() {
 			clone.inscriptionResults = {
 				...clone.inscriptionResults,
 				jobRecommendations: inscriptionJobs
-			}
-			if (Array.isArray(inscriptionJobs) && clone.inscriptionResults.personalityAnalysis
-				&& !readPersonalitySections(clone.inscriptionResults.personalityAnalysis).length) {
-				clone.inscriptionResults.personalityAnalysis = ensureJobMentions(clone.inscriptionResults.personalityAnalysis, inscriptionJobs)
 			}
 		}
 		if (clone.mbtiResults && typeof clone.mbtiResults === 'object') {
@@ -525,7 +430,19 @@ export default function Results() {
 				<ResultsHeader />
 				<div className="results-card results-state">
 					<div className="results-spinner" />
-					<p>Chargement... cela peut prendre jusqu'à 40 secondes…</p>
+					<p role="status">Recherche de ton bilan enregistré…</p>
+				</div>
+			</div>
+		)
+	}
+
+	if (awaitingPreparation) {
+		return (
+			<div className="results-page ui-enter">
+				<ResultsHeader />
+				<div className="results-card results-state">
+					<p role="status">Tes réponses sont enregistrées. Reprends le parcours pour préparer ton bilan.</p>
+					<Link to="/orientation">Reprendre le parcours</Link>
 				</div>
 			</div>
 		)
@@ -539,6 +456,8 @@ export default function Results() {
 					<i className="ph ph-warning-circle" aria-hidden="true" />
 					<h3>Erreur</h3>
 					<p>{error}</p>
+					<button type="button" className="results-cta" onClick={() => setReadIndex((index) => index + 1)}>Relire le bilan</button>
+					<Link to="/orientation">Reprendre le parcours</Link>
 				</div>
 			</div>
 		)
@@ -559,7 +478,6 @@ export default function Results() {
 	}
 
 	const data = buildOrientationDisplayData(analysisData?.inscriptionResults || analysisData)
-	const resultPersona = getPersonaBySlug(data?.shareCardData?.orientationProfile?.personaSlug || '')
 	const formations = orientationSelections.filter((selection) => selection.type !== 'metier')
 	const metiers = orientationSelections.filter((selection) => selection.type === 'metier')
 	const fallbackJobs = metiers.length ? [] : data?.jobRecommendations || []
@@ -578,6 +496,7 @@ export default function Results() {
 					<h3>{selection.title}</h3>
 					{selection.subtitle && <p className="results-selection-subtitle">{selection.subtitle}</p>}
 					{selection.description && <p className="results-selection-description">{selection.description}</p>}
+					{selection.matchReason && <p className="results-selection-description">En lien avec : {selection.matchReason}</p>}
 					{selection.tags.length > 0 && (
 						<div className="results-selection-tags">
 							{selection.tags.map((tag) => <span key={tag} className="results-selection-tag">{tag}</span>)}
@@ -592,8 +511,11 @@ export default function Results() {
 		<div className="results-page ui-enter">
 			<ResultsHeader />
 
-			<PersonaRevealCard persona={resultPersona || personaInfo?.persona}
-				avatarUrl={analysisData?.avatarUrlBase || personaInfo?.avatarUrl} analysis={data} />
+			<PersonaRevealCard avatarUrl={analysisData?.avatarUrlBase} analysis={data} />
+			{selectionReadError && <div className="results-card" role="alert">
+				<p>Tes choix de formations n’ont pas pu être relus. Ils n’ont pas été modifiés.</p>
+				<button type="button" className="results-cta" onClick={() => setReadIndex((index) => index + 1)}>Relire mes choix</button>
+			</div>}
 
 			{formations.length > 0 && (
 				<section className="zelia-card bilan-card" aria-labelledby="app-results-formations">
@@ -617,7 +539,7 @@ export default function Results() {
 						{fallbackStudies.map((study, index) => (
 							<div key={index} className="results-basic-card is-teal">
 								<h3>{study.degree}</h3>
-								<p>{study.type}</p>
+								{study.type && <p>{study.type}</p>}
 							</div>
 						))}
 					</div>

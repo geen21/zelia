@@ -37,7 +37,7 @@ const SITUATIONS = [
     id: 'critical',
     title: "Situation 3 : Pensée critique",
     type: 'truefalse',
-    context: "On te confie une mission : « Augmenter les ventes de glaces du magasin ». Tu remarques que les ventes baissent quand il pleut.",
+    context: "Je te confie une mission : « Augmenter les ventes de glaces du magasin ». Tu remarques que les ventes baissent quand il pleut.",
     question: "En résolution de problème, une corrélation signifie forcément une causalité.",
     options: ['Vrai', 'Faux'],
     correctIndex: 1,

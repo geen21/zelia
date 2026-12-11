@@ -3,17 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { startViteTestServer } from './vite-test-server.mjs'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
+import { questions } from './fixtures/orientation-bank-v6.mjs'
 
 const testUrl = process.env.ANALYTICS_TEST_URL
 const server = testUrl ? null : await startViteTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
 const base = testUrl || `http://127.0.0.1:${server.httpServer.address().port}`
 let browser
-const questions = Array.from({ length: 20 }, (_, index) => ({
-  id: index + 1, content: `Question ${index + 1}`, category: 'hands_mind',
-  options: ['Pas du tout', 'Plutôt pas', 'Plutôt oui', 'Carrément'].map((label, level) => ({
-    label, level, value: 'mains', alternative: 'tete'
-  }))
-}))
 const user = {
   id: 'analytics-fixture', first_name: 'Camille', last_name: 'Martin', department: '75',
   email: 'private@example.test', aud: 'authenticated', app_metadata: { provider: 'google' }
@@ -26,7 +21,7 @@ const partner = {
 const results = {
   personalityAnalysis: 'Profil concret.', skillsAssessment: 'Précision.',
   shareImageUrl: 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E',
-  jobRecommendations: [{ title: 'Technicien', skills: ['Précision'] }]
+  jobRecommendations: [{ title: 'Technicien', skills: ['Précision'] }], studyRecommendations: []
 }
 const count = (state, event) => state.events.filter((entry) => entry.event === event).length
 const last = (state, event) => state.events.findLast((entry) => entry.event === event)
@@ -83,7 +78,7 @@ async function prepare({ authenticated = false, ...options } = {}) {
       }
       if (path === '/users/school-sharing') return reply({ saved: true, granted: true, schools: [] })
       if (path === '/questionnaire/submit') return reply({ success: true })
-      if (path === '/analysis/generate-analysis') return reply({ analysis: results })
+      if (path === '/analysis/generate-analysis') return reply({ attempt: { id: request.postDataJSON().attemptId, status: 'saved' }, analysis: results })
       if (path === '/analysis/my-results') return reply({ results })
       if (path === '/catalog/formations/search') return reply({ items: [], total: 0 })
       if (path === '/formations') return reply({ formations: [formation], total: 1 })
@@ -155,8 +150,8 @@ try {
       history.pushState(history.state, '', '?email=private@example.test#private')
       dispatchEvent(new PopStateEvent('popstate'))
     })
-    await page.getByRole('button', { name: "Je m'inscris", exact: true }).click()
-    await expect.poll(() => count(state, 'parent_training_cta_clicked')).toBe(1)
+    await page.getByRole('link', { name: 'Découvrir le programme', exact: true }).click()
+    assert.equal(count(state, 'parent_training_cta_clicked'), 0)
     assert.equal(count(state, 'Pageview'), views, 'Query/anchor changes must not duplicate pageviews.')
     assert.equal(count(state, 'gtm.js'), 1, 'SPA navigation must not reload GTM.')
   })
@@ -186,10 +181,10 @@ try {
       .map((event) => event.orientation_micro_step),
     ['school_level', 'strong_subjects', 'grade_confidence', 'formation_preferences', 'study_location', 'career_domains'])
     assert.equal(last(state, 'orientation_question_answered').orientation_answer_position, 1)
-    assert.equal(last(state, 'orientation_question_answered').orientation_questionnaire, 'inscription_v5')
+    assert.equal(last(state, 'orientation_question_answered').orientation_questionnaire, 'inscription_v6')
     await page.getByLabel('Prénom', { exact: true }).fill('Camille')
     await page.getByLabel('Nom', { exact: true }).fill('Martin')
-    await page.getByLabel('Genre', { exact: true }).selectOption('Femme')
+    await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
     await page.getByLabel('Département', { exact: true }).selectOption('75')
     await expect(page.locator('input[type=tel]')).toHaveCount(0)
     await page.getByLabel('Email', { exact: true }).fill('private@example.test')
@@ -215,7 +210,7 @@ try {
     const selection = state.events.findLast((event) => event.event === 'orientation_step_completed' && event.orientation_step === 'formations')
     assert.equal(selection.orientation_selected_count, 0)
     assert.equal(selection.orientation_action, 'skip_formations')
-    const advisor = page.getByRole('region', { name: 'On en parle avec un conseiller ?' })
+    const advisor = page.getByRole('region', { name: 'Je t’accompagne pour en parler avec un conseiller ?' })
     await expect(advisor.getByRole('heading', { level: 1 })).toBeFocused()
     await expect(advisor.getByRole('status')).toContainText('Aucun créneau')
     await expect(advisor.locator('input[type=tel]')).toHaveCount(0)

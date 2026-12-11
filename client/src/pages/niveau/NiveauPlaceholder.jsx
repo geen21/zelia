@@ -8,7 +8,7 @@ const ARC_DEFINITIONS = [
     max: 10,
     title: 'Approfondir tes forces',
     subtitle: 'Consolidation des centres d’intérêt et des motivations personnelles',
-    description: "On continue à explorer ce qui fait ta singularité. Les prochains ateliers t'aideront à clarifier tes forces et les environnements où tu t'épanouis vraiment.",
+    description: "Je continue à explorer avec toi ce qui fait ta singularité. Les prochains ateliers t'aideront à clarifier tes forces et les environnements où tu t'épanouis vraiment.",
     label: 'Forces & intérêts'
   },
   {
@@ -26,7 +26,7 @@ const ARC_DEFINITIONS = [
     max: 20,
     title: 'Multiplier les rencontres',
     subtitle: 'Préparation et capitalisation sur les échanges professionnels',
-    description: "On te met dans les meilleures conditions pour échanger avec des pros, préparer tes questions et tirer le meilleur de chaque rencontre.",
+    description: "Je te mets dans les meilleures conditions pour échanger avec des pros, préparer tes questions et tirer le meilleur de chaque rencontre.",
     label: 'Immersions & rencontres'
   },
   {
@@ -44,7 +44,7 @@ const ARC_DEFINITIONS = [
     max: 30,
     title: 'Construire un dossier percutant',
     subtitle: 'CV, lettre et pitch : les essentiels pour te démarquer',
-    description: "On passe en mode production : modèles guidés, retours sur ton CV et rédaction accompagnée pour ta lettre de motivation.",
+    description: "Je passe en mode production avec toi : modèles guidés, retours sur ton CV et rédaction accompagnée pour ta lettre de motivation.",
     label: 'CV & lettre'
   },
   {
@@ -71,7 +71,7 @@ const ARC_DEFINITIONS = [
     max: 45,
     title: 'Polir chaque détail',
     subtitle: 'Audit complet de ton dossier et plan d’action final',
-    description: "On passe tout au crible : cohérence générale, storytelling, preuves. Tu termines avec un dossier prêt à être envoyé.",
+    description: "Je passe tout au crible avec toi : cohérence générale, storytelling, preuves. Tu termines avec un dossier prêt à être envoyé.",
     label: 'Dossier avancé'
   },
   {

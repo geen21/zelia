@@ -83,7 +83,7 @@ export default function AuthCallback() {
           <>
             <span className="auth-spinner" aria-hidden="true" />
             <h1>{message}</h1>
-            <p className="auth-callback-copy">On récupère ton compte et tes réponses.</p>
+            <p className="auth-callback-copy">Je récupère ton compte et tes réponses.</p>
           </>
         )}
       </section>

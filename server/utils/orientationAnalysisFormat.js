@@ -10,15 +10,19 @@ const object = (properties) => ({ type: 'OBJECT', properties, required: Object.k
 const analysisProperties = {
   personalityType: text,
   personalitySummary: list(text, 3, 3),
-  personalitySections: object(Object.fromEntries(sectionKeys.map((key) => [key, list(text, 1, 2)]))),
+  personalitySections: object(Object.fromEntries(sectionKeys.map((key) => [key, list(text, 1, 1)]))),
   skillsAssessment: text,
   jobRecommendations: list(object({ title: text, skills: list(text, 3, 4) }), 6, 6),
   studyRecommendations: list(object({ degree: text, type: text }), 6, 6)
 }
 
-export function orientationAnalysisSchema(accepted) {
+export function orientationAnalysisSchema(accepted, signals = {}) {
+  const ids = Object.keys(signals)
   return object(Object.fromEntries(
     Object.entries(analysisProperties).filter(([field]) => !Object.hasOwn(accepted, field))
+      .map(([field, schema]) => field === 'studyRecommendations' && ids.length
+        ? [field, list(object({ degree: text, type: text, signalId: { ...text, enum: ids } }), 6, 6)]
+        : [field, schema])
   ))
 }
 
@@ -43,7 +47,7 @@ function countWords(text) {
   return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
 }
 
-export function readOrientationAnalysis(payload, { personaName, formationPreferences, accepted }) {
+export function readOrientationAnalysis(payload, { personaName, formationPreferences, signals = {}, accepted }) {
   const finishReason = payload?.candidates?.[0]?.finishReason
   if (finishReason !== 'STOP') {
     return { accepted, issues: [finishReason === 'MAX_TOKENS' ? 'La réponse a été tronquée.' : 'La réponse n’est pas terminée.'] }
@@ -65,10 +69,9 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
   const personalitySummary = readPersonalitySummary(result.personalitySummary).map(cleanPersonalityText)
   const sections = sectionKeys.map((key) => {
     const paragraphs = result.personalitySections?.[key]
-    return Array.isArray(paragraphs) ? paragraphs.map(cleanPersonalityText).filter(Boolean) : []
+    return Array.isArray(paragraphs) ? paragraphs.map(cleanPersonalityText).filter(Boolean).join(' ') : ''
   })
-  const counts = sections.map((paragraphs) => paragraphs.reduce((total, paragraph) => total + countWords(paragraph), 0))
-  const wordCount = counts.reduce((total, count) => total + count, 0)
+  const counts = sections.map(countWords)
 
   const jobs = Array.isArray(result.jobRecommendations)
     ? result.jobRecommendations.map((job) => ({
@@ -76,9 +79,12 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
       skills: Array.isArray(job?.skills) ? job.skills.map(cleanText).filter(Boolean) : []
     }))
     : []
+  const requireSignal = Object.keys(signals).length > 0
   const studies = Array.isArray(result.studyRecommendations)
     ? result.studyRecommendations.filter((study) => cleanText(study?.degree) && cleanText(study?.type))
-      .map(({ degree, type }) => ({ degree: cleanText(degree), type: cleanText(type) }))
+      .map(({ degree, type, signalId }) => ({
+        degree: cleanText(degree), type: cleanText(type), ...(requireSignal && { signalId, signalLabel: signals[signalId] })
+      }))
     : []
   const recommendations = enforceOrientationRecommendationQuality({
     jobRecommendations: jobs, studyRecommendations: studies, formationPreferences
@@ -89,17 +95,21 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
   const issues = {}
   if (!personalityType) issues.personalityType = 'Le profil manque.'
   if (personalitySummary.length !== 3 || new Set(personalitySummary).size !== 3 ||
-      personalitySummary.some((line) => countWords(line) === 0 || countWords(line) > 20)) {
-    issues.personalitySummary = 'Écris trois phrases distinctes de 20 mots maximum dans personalitySummary.'
+      personalitySummary.some((line) => countWords(line) === 0 || countWords(line) > 32)) {
+    issues.personalitySummary = 'Écris trois phrases courtes et distinctes dans personalitySummary, une idée par phrase.'
   }
-  if (counts.some((count) => count === 0) || wordCount < 450 || wordCount > 550) {
-    issues.personalitySections = `personalitySections contient ${wordCount} mots (${sectionKeys.map((key, index) => `${key}: ${counts[index]}`).join(', ')}). Rédige environ 125 mots pour chacune des quatre clés, 450 à 550 mots au total.`
+  const invalidSections = sectionKeys.filter((_, index) => counts[index] < 12 || counts[index] > 160)
+  if (invalidSections.length) {
+    issues.personalitySections = `Rubriques absentes, à peine esquissées ou trop longues : ${invalidSections.join(', ')}. Développe chaque rubrique en un paragraphe ; vise environ 300 mots sur l’ensemble.`
   }
   if (!skillsAssessment) issues.skillsAssessment = 'Les points forts manquent.'
   if (!recommendations.jobRecommendations.length) issues.jobRecommendations = 'Les métiers manquent.'
   if (!recommendations.studyRecommendations.length) issues.studyRecommendations = 'Les pistes d’études manquent.'
+  else if (requireSignal && studies.some((study) => !Object.hasOwn(signals, study.signalId))) {
+    issues.studyRecommendations = 'Chaque piste doit expliquer son lien avec un repère fourni et reprendre son signalId exact.'
+  }
   if (Object.keys(issues).length) {
-    const fields = { ...result, personalityType, ...recommendations }
+    const fields = { ...result, personalityType, personalitySummary, ...recommendations }
     return {
       accepted: Object.fromEntries(Object.keys(analysisProperties)
         .filter((field) => !Object.hasOwn(issues, field))
@@ -112,7 +122,7 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
     analysis: {
       personalityType,
       personalitySummary,
-      personalityAnalysis: sections.map((paragraphs, index) => `## ${PERSONALITY_SECTION_TITLES[index]}\n${paragraphs.join('\n\n')}`).join('\n\n'),
+      personalityAnalysis: sections.map((paragraph, index) => `## ${PERSONALITY_SECTION_TITLES[index]}\n${paragraph}`).join('\n\n'),
       skillsAssessment,
       ...recommendations
     }

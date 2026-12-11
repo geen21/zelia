@@ -39,7 +39,7 @@
 .orientation-video-item.is-active {
   border-color: var(--ui-violet);
   background: var(--ui-lilac);
-  box-shadow: 3px 3px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 
 .orientation-video-item.is-watched:not(.is-active) {

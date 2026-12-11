@@ -31,7 +31,7 @@ export default function BlogMetierFaitPourSoi() {
     <BlogArticleLayout post={post} aside={aside}>
       <section>
         <p className="lead">
-          Tu te demandes si le métier que tu as en tête est vraiment fait pour toi ? Ou tu en as marre qu’on te dise de
+          Tu te demandes si le métier que tu as en tête est vraiment fait pour toi ? Ou tu en as marre d’entendre que tu dois
           « choisir une voie » sans t’expliquer comment la trouver ? C’est normal. Tout le monde est passé par là (moi
           aussi, Nicolas). Alors autant commencer par comprendre comment t’y retrouver, concrètement.
         </p>
@@ -54,7 +54,7 @@ export default function BlogMetierFaitPourSoi() {
           Ce n’est pas un long fleuve tranquille. Mais si tu t’intéresses aux gens et à ce qui t’entoure, tu as toutes
           les chances de réussir à être heureux ou heureuse au travail.
         </p>
-        <p>Maintenant, comment on s’y prend (ou comment on essaye, en tout cas) ?</p>
+        <p>Maintenant, comment je m’y prends (ou comment j’essaie, en tout cas) ?</p>
       </section>
 
       <section>
@@ -156,7 +156,7 @@ export default function BlogMetierFaitPourSoi() {
 
       <section>
         <h2>Tu veux aller plus loin ?</h2>
-        <p>Sur Zelia, on a réuni :</p>
+        <p>Sur Zelia, j’ai réuni :</p>
         <ul>
           <li>Des quiz d’orientation fun</li>
           <li>Des petits tests personnalisés</li>
@@ -185,7 +185,7 @@ export default function BlogMetierFaitPourSoi() {
           </p>
         </div>
         <div className="mb-3">
-          <strong>Q : Peut-on changer de voie si on se rend compte qu’on s’est trompé ?</strong>
+          <strong>Q : Peux-tu changer de voie si tu te rends compte que tu t’es trompé ?</strong>
           <p>R : Bien sûr. Beaucoup de jeunes (et d’adultes) changent de cap. L’orientation, ce n’est pas une prison, c’est un parcours.</p>
         </div>
         <div className="mb-3">

@@ -127,8 +127,10 @@ async function verifySharing(page) {
     })
   })
   await share.click()
-  await expect(page.getByRole('status')).toHaveText('Merci de faire découvrir Zélia !')
+  await expect(page.getByRole('status')).toHaveText('Merci de faire découvrir zélia !')
   assert.equal(await page.evaluate(() => window.landingShares.native[0].url), `${base}/`)
+  assert.equal(await page.evaluate(() => window.landingShares.native[0].title), 'zélia')
+  assert.ok((await page.evaluate(() => window.landingShares.native[0].text)).startsWith('Découvre zélia'))
   await page.evaluate(() => { window.landingShares.cancel = true })
   await share.click()
   await expect(page.getByRole('status')).toBeEmpty()
@@ -151,7 +153,7 @@ try {
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto' })
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
       const title = page.getByRole('heading', { level: 1 })
-      await expect(title).toHaveText('Avec Zélia, ce sont les écoles qui viennent à toi.')
+      await expect(title).toHaveText('Avec zélia, ce sont les écoles qui viennent à toi.')
       await expect(title).toHaveCSS('font-family', /^"Bricolage Grotesque"/)
       await expect(page.locator('.home-hero .home-copy > p')).toContainText('Fini de galérer à chercher la bonne formation.')
       await expect(page.getByRole('heading', { name: 'Comment ça marche', exact: true })).toBeVisible()
@@ -159,10 +161,10 @@ try {
       await expect(quote).toHaveText('« Je préfère démonter un objet plutôt que lire sa notice. »')
       await expect(quote).toHaveCSS('font-family', /^Nunito,/)
       assert.ok(await page.evaluate(async () => {
-        const faces = await document.fonts.load('650 17px Nunito', 'Zélia, cœur et études.')
+        const faces = await document.fonts.load('650 17px Nunito', 'zélia, cœur et études.')
         return faces.some((face) => face.family === 'Nunito' && face.status === 'loaded')
       }), 'Nunito must load locally, not just appear in the font stack')
-      const avatar = page.getByRole('img', { name: /La mascotte Zélia/ })
+      const avatar = page.getByRole('img', { name: /La mascotte zélia/ })
       const expectedHeroSource = width <= 600 ? ZELIA_HERO_MASCOT_MOBILE_SRC : ZELIA_HERO_MASCOT_SRC
       await expect(avatar).toBeVisible()
       await expect(avatar).toHaveAttribute('src', ZELIA_MASCOT_SRC)
@@ -222,26 +224,33 @@ try {
       await expect(nav.getByRole('link', { name: 'Formations', exact: true, includeHidden: true })).toHaveAttribute('href', '/formations')
       const toggle = nav.getByRole('button')
       await expect(nav.getByRole('link', { name: 'Commencer', exact: true })).toBeVisible()
-      await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeHidden()
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await toggle.press('Enter')
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeVisible()
-      await toggle.press('Tab')
-      await expect(nav.getByRole('link', { name: 'Écoles', exact: true })).toBeFocused()
-      await page.keyboard.press('Escape')
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await expect(toggle).toBeFocused()
-      await toggle.click()
+      if (width <= 980) {
+        await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeHidden()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        await toggle.press('Enter')
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeVisible()
+        await toggle.press('Tab')
+        await expect(nav.getByRole('link', { name: 'Écoles', exact: true })).toBeFocused()
+        await page.keyboard.press('Escape')
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        await expect(toggle).toBeFocused()
+        await toggle.click()
+      } else {
+        await expect(toggle).toBeHidden()
+        await expect(nav.getByRole('link', { name: 'Le blog', exact: true })).toBeVisible()
+      }
       await expect(nav.getByRole('link', { name: 'Me connecter', exact: true })).toHaveAttribute('href', '/login')
       await nav.getByRole('link', { name: 'Le blog', exact: true }).click()
       await expect(page).toHaveURL(`${base}/blog`)
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Les coulisses')
       await page.goBack()
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      if (width <= 980) await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await page.locator('.zelia-home-blog-card > a').first().click()
       await expect(page).toHaveURL(`${base}/blog/${latestPosts[0].slug}`)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(latestPosts[0].title)
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0)
+      await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
       await page.goBack()
       await page.getByRole('link', { name: 'Voir tous les articles', exact: true }).click()
       await expect(page).toHaveURL(`${base}/blog`)
@@ -256,9 +265,30 @@ try {
       await expect(page.locator('.home-faq-item').first()).not.toHaveAttribute('open')
       await page.locator('#carte').evaluate((section) => section.scrollIntoView())
       const card = page.locator('#carte .persona-profile-summary')
+      await expect(card.getByRole('heading', { name: 'Ton profil zélia' })).toBeVisible()
       await expect(card.getByRole('heading', { name: 'Le Compétiteur' })).toBeVisible()
       await expect(card.getByText('Leadership', { exact: true })).toBeVisible()
       await expect(card.getByText('Sport & performance', { exact: true })).toBeVisible()
+      const brandingViolations = await page.evaluate(() => {
+        const metadataNames = new Set([
+          'author', 'description', 'keywords', 'og:description', 'og:image:alt',
+          'og:site_name', 'og:title', 'twitter:description', 'twitter:image:alt', 'twitter:title'
+        ])
+        const values = [
+          document.title,
+          document.body.innerText,
+          ...Array.from(document.querySelectorAll('meta[content]'))
+            .filter((meta) => metadataNames.has(meta.getAttribute('name') || meta.getAttribute('property')))
+            .map((meta) => meta.getAttribute('content')),
+          ...Array.from(document.querySelectorAll('[alt], [aria-label], [title]'))
+            .flatMap((element) => ['alt', 'aria-label', 'title'].map((attribute) => element.getAttribute(attribute)))
+            .filter(Boolean)
+        ]
+        return values.flatMap((value) => (
+          value.match(/\bz(?:e|é)lia\b/giu) || []
+        ).filter((brand) => brand !== 'zélia'))
+      })
+      assert.deepEqual(brandingViolations, [])
       const mobileCta = page.locator('.home-mobile-cta a')
       if (width <= 600) {
         await expect(mobileCta).toBeInViewport({ ratio: 1 })
@@ -294,7 +324,7 @@ try {
           ['.home-audiences a[href="/parents"]', '/parents'],
           ['.home-audiences a[href="/espace-ecoles"]', '/espace-ecoles']
         ]) {
-          if (path === '/login') await toggle.click()
+          if (path === '/login' && width <= 980) await toggle.click()
           await page.locator(selector).click()
           await expect(page).toHaveURL(`${base}${path}`)
           await expect(page.getByText('Destination landing simulée', { exact: true })).toBeVisible()

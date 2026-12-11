@@ -89,7 +89,7 @@ export default function Niveau35() {
   }, [navigate])
 
   const messages = useMemo(() => ([
-    { text: `On va t'aider à te motiver, Nicolas de Zélia va te donner quelques conseils !`, durationMs: 2600 },
+    { text: `Je vais t'aider à te motiver ; Nicolas de Zélia va te donner quelques conseils !`, durationMs: 2600 },
     { text: `Je te laisse avec la vidéo : ${VIDEO_TITLE}, ça t'aidera peut-être.`, durationMs: 2400 },
   ]), [])
 

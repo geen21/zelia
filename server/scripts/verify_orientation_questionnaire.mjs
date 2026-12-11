@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { AGREEMENT_LEVELS, getAnswerChoices, getAnswerChoiceIndex, isDilemmaQuestion, parseAnswer, stripAnswerStrength } from '../../client/src/lib/questionScale.js'
 import { AXES, PERSONAS, computePersonaFromAnswers } from '../../client/src/lib/personas.js'
+import { currentProgressAnswers, isCurrentOrientationBank } from '../../client/src/lib/orientationBank.js'
 import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '../utils/orientationQuestionnaireContext.js'
 
 const db = new PGlite()
@@ -300,6 +301,88 @@ try {
   assert.deepEqual((await db.query('SELECT * FROM public.questions WHERE id < 600 ORDER BY id')).rows, beforeV5)
   assert.deepEqual((await db.query('SELECT * FROM public.user_responses ORDER BY question_id')).rows, responsesBeforeV5)
   assert.deepEqual((await db.query("SELECT * FROM public.questions WHERE questionnaire_type = 'inscription_v5' ORDER BY id")).rows, comparisons)
+  await db.query('INSERT INTO public.user_responses VALUES ($1, $2)', [601, 'Pas du tout'])
+  const beforeV6 = (await db.query('SELECT * FROM public.questions ORDER BY id')).rows
+  const responsesBeforeV6 = (await db.query('SELECT * FROM public.user_responses ORDER BY question_id')).rows
+  const v6Migration = await readFile(new URL('../database/migrate_questions_v6.sql', import.meta.url), 'utf8')
+  await db.exec(v6Migration)
+  const v6Query = "SELECT * FROM public.questions WHERE questionnaire_type = 'inscription_v6' ORDER BY id"
+  const { rows: v6 } = await db.query(v6Query)
+  assert.deepEqual(v6.map((q) => q.id), Array.from({ length: 20 }, (_, i) => 700 + i))
+  const apiBank = v6.map((q) => ({ ...q, contenu: q.content }))
+  assert.ok(isCurrentOrientationBank(apiBank))
+  assert.equal(isCurrentOrientationBank(comparisons.map((q) => ({ ...q, contenu: q.content }))), false)
+  assert.equal(isCurrentOrientationBank(apiBank.map((q, i) => i === 3 ? { ...q, options: null } : q)), false)
+  const cached = { 600: 'Carrément', 700: 'Plutôt pas', 701: 'Non' }
+  assert.deepEqual(currentProgressAnswers({ version: 'orientation-flow-v5-20', answers: cached }), {})
+  assert.deepEqual(currentProgressAnswers({ version: 'orientation-flow-v6-20', answers: cached }), { 700: 'Plutôt pas' })
+  const review = await readFile(new URL('../database/orientation_decisions_v6.md', import.meta.url), 'utf8')
+  const grid = [...review.matchAll(/^\| (\d+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)]
+  assert.deepEqual(grid.map(([, id]) => Number(id)), v6.map((q) => q.id), 'Review every decision without the setting.')
+  const decisionKey = (sides) => sides.map((side) => side.trim().toLocaleLowerCase('fr')).sort().join(' / ')
+  const gridDecisions = grid.map(([, , tradeoff]) => {
+    const sides = tradeoff.split(' / ')
+    assert.equal(sides.length, 2)
+    return decisionKey(sides)
+  })
+  assert.equal(new Set(gridDecisions).size, 20, 'Changing the setting or reversing the editorial decision is not a new purpose.')
+  assert.equal(new Set(grid.map(([, , , information]) => information)).size, 20, 'What is learned must be distinct.')
+  const questionDecisions = new Set()
+  const extractTradeoff = (content) => (
+    content.match(/^Tu préfères (.+) plutôt qu(?:e |’)(.+)\s\?$/u)
+    || content.match(/^Tu préfères (.+) (?:aux? |à )(.+)\s\?$/u)
+    || content.match(/^Tu te vois plus (.+) qu(?:e |’)(.+)\s\?$/u)
+  )
+  for (const [i, q] of v6.entries()) {
+    const [, first, second] = extractTradeoff(q.content) || []
+    assert.ok(first && second && q.content.length <= 60, `Expected one short natural comparative question (<= 60 chars): ${q.content}`)
+    questionDecisions.add(decisionKey([first, second]))
+    const prior = comparisons[i]
+    assert.equal(q.category, prior.category)
+    assert.deepEqual(q.options.map(({ activity, ...scoring }) => scoring), prior.options, 'Preserve both pole directions, relative scoring and six-family exposures.')
+    assert.deepEqual(getAnswerChoices(q).map((choice) => choice.label), ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
+    const [against, mildlyAgainst, mildlyFor, inFavor] = q.options.map((o) => o.activity)
+    assert.ok(inFavor && against && inFavor !== against)
+    assert.equal(mildlyFor, inFavor)
+    assert.equal(mildlyAgainst, against)
+    for (const { label, level, activity } of q.options) {
+      assert.doesNotMatch(activity, /[();]|\bmétiers?\b/i)
+      const alternative = level >= 2 ? against : inFavor
+      const strength = level === 0 || level === 3 ? 'nette' : 'légère'
+      assert.ok(q.interpretations[label].startsWith(`Préférence ${strength} dans cette comparaison pour : ${activity}. Alternative moins choisie : ${alternative}.`))
+      assert.match(q.interpretations[label], /pas un rejet absolu ni une aptitude mesurée/)
+    }
+  }
+  assert.equal(questionDecisions.size, 20, 'Do not repeat a question by changing only the setting or switching sides.')
+  const humanTech = v6.find(({ id }) => id === 701)
+  assert.deepEqual(humanTech.options.map((o) => o.activity), [
+    'Faire du travail technique et concret', 'Faire du travail technique et concret',
+    'Privilégier le contact humain', 'Privilégier le contact humain'
+  ])
+  for (const persona of PERSONAS) {
+    for (const mode of ['signature', 'nuanced', 'balanced']) {
+      function profile(bank) {
+        return computePersonaFromAnswers(bank, Object.fromEntries(bank.map((q, i) => {
+          const favor = q.category === 'interest' ? i % 3 === 0 : q.options[0].value === persona.signature[q.category]
+          const label = mode === 'balanced' ? 'Plutôt oui'
+            : mode === 'nuanced' ? favor ? 'Plutôt oui' : 'Plutôt pas' : favor ? 'Carrément' : 'Pas du tout'
+          return [q.id, label]
+        })))
+      }
+      assert.deepEqual(profile(v6), profile(comparisons), `${persona.slug}/${mode}: v6 scores or ranking changed`)
+    }
+  }
+  // Re-running v6 must replace already-migrated v6 wording/options/interpretations in place, even with saved responses.
+  await db.query("UPDATE public.questions SET content = 'Ancienne formulation v6' WHERE id IN (703, 705, 711, 719)")
+  await db.query('INSERT INTO public.user_responses VALUES ($1, $2)', [703, 'Plutôt oui'])
+  await db.exec(v6Migration)
+  assert.deepEqual((await db.query(v6Query)).rows, v6)
+  assert.deepEqual((await db.query('SELECT * FROM public.questions WHERE id < 700 ORDER BY id')).rows, beforeV6)
+  assert.deepEqual((await db.query('SELECT * FROM public.user_responses WHERE question_id < 700 ORDER BY question_id')).rows, responsesBeforeV6)
+  await db.exec("UPDATE public.questions SET questionnaire_type = 'other' WHERE id = 701")
+  await assert.rejects(db.exec(v6Migration), /already used/)
+  await db.exec('ROLLBACK')
+  assert.equal((await db.query('SELECT questionnaire_type FROM public.questions WHERE id = 701')).rows[0].questionnaire_type, 'other')
   await db.exec("UPDATE public.questions SET questionnaire_type = 'other' WHERE id = 600")
   await assert.rejects(db.exec(v5Migration), /already used/)
   await db.exec('ROLLBACK')
@@ -314,7 +397,7 @@ try {
   await assert.rejects(db.exec(migration), /already used/)
   await db.exec('ROLLBACK')
   assert.equal((await db.query('SELECT questionnaire_type FROM public.questions WHERE id = 400')).rows[0].questionnaire_type, 'other')
-  console.log('Orientation v3/v4/v5: short comparisons, four agreement levels, both alternatives scored, model context, idempotence and historical answers verified.')
+  console.log('Orientation v3/v4/v5/v6: editorial grid, relative activities, scoring parity, idempotence and historical answers verified.')
 } finally {
   await db.close()
 }

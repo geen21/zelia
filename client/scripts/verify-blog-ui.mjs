@@ -114,6 +114,8 @@ try {
       await expect(page).toHaveTitle(blogPageTitle(relatedPost))
       await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
       await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0)
+      await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
 
       await page.goto(pageUrl('/blog/choisir-ses-etudes-sans-pression'), { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choisir ses études : comment décider sans pression')

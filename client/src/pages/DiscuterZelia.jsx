@@ -137,7 +137,7 @@ export default function DiscuterZelia() {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: "Je suis Zélia, ta conseillère d'orientation. Maintenant on peut t'aider pour plein de choses !"
+      content: "Je suis Zélia, ta conseillère d'orientation. Maintenant, je peux t'aider pour plein de choses !"
     },
     {
       role: 'assistant',
@@ -187,7 +187,7 @@ export default function DiscuterZelia() {
         role: 'assistant',
         expertTitle: expert?.title || '',
         content: expert
-          ? `Très bien, je prends la casquette ${expert.title}. On peut parler du quotidien, des études, du salaire ou des débouchés.`
+          ? `Très bien, je prends la casquette ${expert.title}. Je peux te parler du quotidien, des études, du salaire ou des débouchés.`
           : "Je reviens en conseiller général d'orientation."
       }
     ])

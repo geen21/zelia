@@ -31,7 +31,7 @@ export default function BlogExploreMetiers() {
     <BlogArticleLayout post={post} aside={aside}>
       <section>
         <p className="lead">
-          Pour être très factuel dès le départ et rassurer tout le monde, chez Zélia on pense que non. A chaque fois qu’une nouvelle technologie arrive dans nos vies, tout le monde s’inquiète. D’ailleurs, certaines font aussi un peu des flops, comme la réalité virtuelle…
+          Pour être très factuel dès le départ et rassurer tout le monde, chez Zélia je pense que non. À chaque fois qu’une nouvelle technologie arrive dans nos vies, tout le monde s’inquiète. D’ailleurs, certaines font aussi un peu des flops, comme la réalité virtuelle…
         </p>
         <img 
           src="https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=800&h=400&fit=crop" 
@@ -65,7 +65,7 @@ export default function BlogExploreMetiers() {
           L’IA ne va pas voler tous les jobs. Elle va changer la forme de certains métiers, c’est vrai, comme internet il y a 25 ans.
         </p>
         <p>
-          Chez Zélia, on pense plutôt qu'elle va créer des opportunités pour ceux qui savent l’utiliser, pas juste la subir.
+          Chez Zélia, je pense plutôt qu'elle va créer des opportunités pour ceux qui savent l’utiliser, pas juste la subir.
         </p>
         <img 
           src="https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=400&fit=crop" 
@@ -77,8 +77,8 @@ export default function BlogExploreMetiers() {
           <li>Selon Goldman Sachs, l’IA pourrait générer <strong>300 millions</strong> de nouveaux emplois dans le monde d’ici 2030.</li>
         </ul>
         <p>
-          Donc si on est optimistes, et il faut l’être, ce sont déjà d’excellents points.
-          D’ailleurs, les métiers d’avenir ne sont pas forcément ceux auxquels on pourrait penser, et nous y reviendrons.
+          Si tu vois les choses avec optimisme, comme je t’y invite, ce sont déjà d’excellents points.
+          D’ailleurs, les métiers d’avenir ne sont pas forcément ceux qui te viennent spontanément à l’esprit, et nous y reviendrons.
         </p>
         <div className="my-5 text-center">
           <Link to="/avatar" className="btn btn-primary btn-lg">
@@ -100,8 +100,8 @@ export default function BlogExploreMetiers() {
       <section>
         <h2>Alors quelles sont les bonnes questions à se poser ?</h2>
         <p>
-          C’est là que Zélia entre en scène. On ne va pas te donner une liste de métiers “protégés”.
-          On va t’aider à te poser les bonnes questions :
+          C’est là que Zélia entre en scène. Je ne vais pas te donner une liste de métiers “protégés”.
+          Je vais t’aider à te poser les bonnes questions :
         </p>
         <ul>
           <li>Qu’est-ce que j’aime faire naturellement, sans forcer ?</li>
@@ -118,7 +118,7 @@ export default function BlogExploreMetiers() {
           <li>Tu gagnes en confiance, en clarté, en vision.</li>
         </ul>
         <p>
-          Il y a un univers de possibilités pour ton futur métier. Le plus important, c’est d’apprendre à te connaitre et c’est ce qu’on te permet de faire.
+          Il y a un univers de possibilités pour ton futur métier. Le plus important, c’est d’apprendre à te connaître, et c’est ce que je te permets de faire.
         </p>
         <img 
           src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800&h=400&fit=crop" 

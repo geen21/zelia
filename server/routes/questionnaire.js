@@ -84,6 +84,26 @@ router.post('/submit', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'No valid answers provided' })
     }
 
+    const attemptId = req.body?.attemptId
+    if (attemptId !== undefined || questionnaireType === 'inscription') {
+      if (req.body?.expectedUserId && req.body.expectedUserId !== userId) return res.status(403).json({ error: 'Le compte a changé.' })
+      if (attemptId !== undefined && (questionnaireType !== 'inscription' || typeof attemptId !== 'string' ||
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(attemptId) ||
+          normalized.length !== 20 || new Set(normalized.map(({ question_id }) => question_id)).size !== 20)) {
+        return res.status(400).json({ error: 'Passage ou réponses invalides.' })
+      }
+      const { data: status, error } = await db.rpc('submit_orientation_attempt', {
+        p_user_id: userId, p_attempt_id: attemptId ?? null, p_answers: normalized
+      })
+      if (error) {
+        console.error('ORIENTATION_SUBMIT_FAILED', { attemptId, code: error.code })
+        return res.status(503).json({ error: 'Impossible d’enregistrer tes réponses.' })
+      }
+      if (status === 'superseded') return res.status(409).json({ code: 'ORIENTATION_ATTEMPT_SUPERSEDED' })
+      console.info('ORIENTATION_ANSWERS_STORED', { attemptId, status })
+      return res.status(200).json({ attemptId, status, count: normalized.length })
+    }
+
     // Replace existing responses for this user and questionnaire_type
     const { error: delError } = await db
       .from('user_responses')

@@ -98,7 +98,7 @@
   border: 2px solid var(--ui-ink);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-lilac);
-  box-shadow: 3px 3px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
   color: var(--ui-violet);
 }
 .zelia-ui--auth .login-heading .login-kicker {

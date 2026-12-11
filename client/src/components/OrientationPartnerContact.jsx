@@ -26,7 +26,7 @@ export default function OrientationPartnerContact({ schools, saving, error, onCo
     <section className="zelia-card bilan-card orientation-partner-contact" aria-labelledby="orientation-partner-contact-title">
       <div className="orientation-partner-contact-head">
         <img src={ZELIA_MASCOT_SRC} width="72" height="72" alt="" />
-        <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-partner-contact-title">On fait le lien avec les écoles</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-partner-contact-title">Je fais le lien avec les écoles</h1>
       </div>
       <p id="orientation-partner-phone-context">{plural ? 'Les écoles' : 'L’école'} <strong>{names}</strong> {plural ? 'vont' : 'va'} te contacter pour aller de l’avant avec toi. Est-ce que tu veux bien renseigner ton numéro de téléphone ?</p>
       <form onSubmit={submit} className="orientation-partner-contact-form">

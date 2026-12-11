@@ -22,9 +22,9 @@ import { levelUp, XP_PER_LEVEL } from '../../lib/progression'
 import { FaPuzzlePiece, FaTrophy } from 'react-icons/fa6'
 
 const DIALOGUE = [
-  { text: 'on va classer ensemble 16 domaines d’activités', durationMs: 1500 },
+  { text: 'je vais classer avec toi 16 domaines d’activités', durationMs: 1500 },
   { text: "ça va te permettre d’y voir plus clair sur ce que tu aimes vraiment et ce que tu serais prêt à faire au cas où", durationMs: 1500 },
-  { text: 'on commence', durationMs: 800 }
+  { text: 'je commence', durationMs: 800 }
 ]
 
 const DOMAINS = [

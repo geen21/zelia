@@ -64,7 +64,7 @@ async function assertBounds(page) {
 }
 
 try {
-  for (const width of [2560, 1920, 1440, 1024, 768, 390, 320]) {
+  for (const width of [2560, 1920, 1440, 1024, 981, 980, 768, 390, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' })
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
@@ -109,7 +109,7 @@ try {
         if (!compact) expectedLinks.push(['Me découvrir', '/orientation'])
         const links = nav.locator('.public-header__links > a')
         assert.deepEqual(await links.evaluateAll((elements) => elements.map((link) => [link.textContent.trim(), link.getAttribute('href')])), expectedLinks)
-        await expect(nav.getByRole('link', { name: 'Accueil Zélia', exact: true })).toHaveAttribute('href', '/')
+        await expect(nav.getByRole('link', { name: 'Accueil zélia', exact: true })).toHaveAttribute('href', '/')
         const current = await signature(page)
         if (compact) {
           const cta = nav.getByRole('link', { name: 'Commencer', exact: true })
@@ -121,7 +121,7 @@ try {
           assert.deepEqual(current, reference, `The non-home menu must look identical on ${path} at ${width}px.`)
         }
         const toggle = nav.getByRole('button')
-        if (compact || width <= 980) {
+        if (width <= 980) {
           await expect(toggle).toHaveAttribute('aria-controls', 'public-header-menu')
           await expect(toggle).toHaveAttribute('aria-expanded', 'false')
           await expect(nav.getByRole('link', { name: 'Parents', exact: true })).toBeHidden()
@@ -148,12 +148,12 @@ try {
         }
         console.log(`OK shared menu ${width}px ${path}`)
       }
-      for (const [name, path] of [['Écoles', '/espace-ecoles'], ['Parents', '/parents'], ["L'équipe", '/equipe'], ['Le blog', '/blog'], ['Formations', '/formations'], ['Accueil Zélia', '/']]) {
+      for (const [name, path] of [['Écoles', '/espace-ecoles'], ['Parents', '/parents'], ["L'équipe", '/equipe'], ['Le blog', '/blog'], ['Formations', '/formations'], ['Accueil zélia', '/']]) {
         const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true })
-        if (width <= 980 && path !== '/') await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
+        if (width <= 980) await nav.getByRole('button', { name: 'Ouvrir le menu' }).click()
         await nav.getByRole('link', { name, exact: true }).click()
         await expect(page).toHaveURL(`${base}${path}`)
-        if (path === '/' || width <= 980) await expect(nav.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false')
+        if (width <= 980) await expect(nav.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false')
         if (path === '/') await expect(nav.getByRole('link', { name: 'Commencer', exact: true })).toBeVisible()
         else assert.deepEqual(await signature(page), reference, 'Client-side navigation must preserve the shared menu.')
       }
@@ -166,7 +166,7 @@ try {
       await context.close()
     }
   }
-  console.log('Public navigation verified: compact home menu, shared navigation elsewhere, responsive bounds and keyboard behavior.')
+  console.log('Public navigation verified: desktop bar, mobile menu, responsive bounds and keyboard behavior.')
 } finally {
   await browser.close()
 }

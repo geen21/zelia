@@ -1,0 +1,10 @@
+Brief de préparation de textes hors application – Gemini 3.1 Flash-Lite
+
+Rédige en français une courte phrase d’encouragement pour un questionnaire fictif de 20 dilemmes. Tutoiement, vocabulaire concret, pas de diagnostic, de compliments sur une aptitude, de métier ni d’injonction à répondre franchement. Ne réclame pas d’informations complémentaires. Une phrase par cas, 90 caractères maximum hors mention de progression.
+
+Cas inventés :
+- À 5/20, les cinq choix fictifs sont nettement tranchés, tantôt d’un côté, tantôt de l’autre. Rappeler que « plutôt » est aussi possible.
+- À 10/20 ou 15/20, dans deux comparaisons ou plus, une même activité attire relativement plus que l’autre option. Donner une variante pour chacun des six thèmes : concret, technique ou nature ; sciences, logique ou analyse ; création et expression artistique ; contact et échange ; diriger, vendre ou commerce ; organiser, planifier ou gérer. Décrire seulement les choix déjà faits, pas un profil.
+- À 5/20, 10/20 et 15/20, aucun thème net : proposer trois encouragements différents qui constatent la progression et accueillent l’hésitation.
+
+Retourne uniquement un tableau : cas fictif | proposition. Ne transforme aucun exemple en conseil d’études. Ne suppose ni prénom, ni âge, ni école, ni histoire personnelle.

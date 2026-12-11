@@ -1,3 +1,5 @@
+import { ORIENTATION_BANK_TYPE } from './orientationBank.js'
+
 const ORIENTATION_PARAMETER_KEYS = new Set([
   'orientation_step',
   'orientation_step_index',
@@ -116,7 +118,7 @@ export function trackSiteEvent(eventName, parameters = {}) {
 export function trackOrientationEvent(eventName, parameters = {}) {
   trackAnalyticsEvent(eventName, {
     orientation_flow: 'orientation_v2',
-    orientation_questionnaire: 'inscription_v5',
+    orientation_questionnaire: ORIENTATION_BANK_TYPE,
     ...normalizeParameters(parameters, ORIENTATION_PARAMETER_KEYS)
   })
 }

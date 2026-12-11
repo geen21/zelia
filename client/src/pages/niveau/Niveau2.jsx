@@ -126,8 +126,8 @@ export default function Niveau2() {
   }, [navigate])
 
   const messages = useMemo(() => ([
-    { text: "On avance, c'était assez simple mais ça se corsera plus tard. Pour l'instant, on a besoin de comprendre à qui on a affaire et de t'expliquer les prochains modules.", durationMs: 4000 },
-    { text: "On va te faire rencontrer une personne qui était plus ou moins dans ton cas", durationMs: 3000 },
+    { text: "J’avance avec toi, c'était assez simple mais ça se corsera plus tard. Pour l'instant, j’ai besoin de comprendre à qui j’ai affaire et de t'expliquer les prochains modules.", durationMs: 4000 },
+    { text: "Je vais te faire rencontrer une personne qui était plus ou moins dans ton cas", durationMs: 3000 },
     { text: "C'est Nicolas, le fondateur de la plateforme Zélia qui a fait une vidéo pour toi", durationMs: 3000 },
     { text: "Le but c'est de t'expliquer les bases de l'orientation, de pourquoi c'est important, même si tu le sais probablement déjà", durationMs: 6500 },
     { text: "Il va te parler de l’importance de l’orientation pro et de tes choix de carrière, même si tu es encore jeune et que ce n’est pas simple", durationMs: 4000 },
@@ -334,7 +334,7 @@ export default function Niveau2() {
                   {phase === 'intro' ? (
                     <>{typed}</>
                   ) : phase === 'watch' ? (
-                    <>Regarde la vidéo à droite, puis on continue.</>
+                    <>Regarde la vidéo à droite, puis je continue avec toi.</>
                   ) : null}
                 </div>
                 <div className="absolute -left-2 top-6 w-0 h-0 border-t-8 border-b-8 border-r-8 border-t-transparent border-b-transparent border-r-black" />

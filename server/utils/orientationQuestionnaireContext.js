@@ -1,5 +1,14 @@
-import { computePersonaFromAnswers } from '../../client/src/lib/personas.js'
-import { INTEREST_LABELS, isDilemmaQuestion, stripAnswerStrength } from '../../client/src/lib/questionScale.js'
+import { AXES, computePersonaFromAnswers } from '../../client/src/lib/personas.js'
+import { INTEREST_LABELS, isDilemmaQuestion, parseAnswer, stripAnswerStrength } from '../../client/src/lib/questionScale.js'
+
+const approachLabels = {
+  mains: 'Essayer par toi-même', tete: 'Analyser avant d’agir',
+  solo: 'Avancer en autonomie', equipe: 'Travailler avec les autres',
+  creatif: 'Imaginer des variantes', structure: 'Suivre une méthode',
+  terrain: 'Changer de cadre', bureau: 'Avoir des repères stables',
+  audace: 'Tenter une autre voie', securite: 'Anticiper les difficultés'
+}
+const intensityLabels = { legere: 'légère', moderee: 'modérée', nette: 'nette' }
 
 export function resolveInterpretation(interpretations, response) {
   if (!interpretations || typeof interpretations !== 'object') return null
@@ -7,14 +16,48 @@ export function resolveInterpretation(interpretations, response) {
   return interpretations[response] || interpretations[label] || interpretations[`Clairement : ${label}`] || null
 }
 
-export const QUESTIONNAIRE_NUANCE_INSTRUCTION = `Le questionnaire v5 contient des phrases comparatives « je préfère une activité plutôt qu'une autre ». « Carrément » et « Plutôt oui » favorisent la première activité, nettement ou légèrement. « Pas du tout » et « Plutôt pas » favorisent l'alternative, nettement ou légèrement : ce ne sont pas des rejets des deux activités. La v4 enregistrait directement l'activité choisie ; ses premiers préfixes « Clairement : » et « Plutôt : » indiquaient une préférence nette ou légère. La v3 utilisait l'adhésion à une affirmation sans comparaison. Les anciennes réponses binaires « Plutôt : <choix> » sont fortes, « Un peu : <choix> » légères. L'activité moins choisie n'est pas détestée ni inaccessible. Croise plusieurs dilemmes avant de déprioriser une piste ; une réponse isolée ne doit jamais exclure un secteur. Un axe équilibré n'est pas un trait marqué. Ces réponses sont des préférences relatives, pas des aptitudes mesurées ni un test psychométrique validé.`
+export const QUESTIONNAIRE_NUANCE_INSTRUCTION = `Dans les questionnaires v5 et v6, chaque question compare deux activités ou façons de travailler. « Carrément » et « Plutôt oui » favorisent la première option, nettement ou légèrement. « Pas du tout » et « Plutôt pas » favorisent l'alternative, nettement ou légèrement : ce ne sont pas des rejets des deux activités. La v4 enregistrait directement l'activité choisie ; ses premiers préfixes « Clairement : » et « Plutôt : » indiquaient une préférence nette ou légère. La v3 utilisait l'adhésion à une affirmation sans comparaison. Les anciennes réponses binaires « Plutôt : <choix> » sont fortes, « Un peu : <choix> » légères. L'activité moins choisie n'est pas détestée ni inaccessible. Croise plusieurs dilemmes avant de déprioriser une piste ; une réponse isolée ne doit jamais exclure un secteur. Un axe équilibré n'est pas un trait marqué. Ces réponses sont des préférences relatives, pas des aptitudes mesurées ni un test psychométrique validé.`
 
-export function buildOrientationQuestionnaireContext(responses) {
+export function buildOrientationQuestionnaireContext(responses, searchProfile = {}, careerAspiration = '') {
   const questions = responses
     .filter((item) => item.questions)
     .map((item) => ({ ...item.questions, id: item.question_id }))
   const answers = Object.fromEntries(responses.map((item) => [item.question_id, item.response]))
-  const { topInterests, lowerPriorityInterests } = computePersonaFromAnswers(questions, answers)
+  const { persona, profile, axisScores, axisStrength, topInterests, lowerPriorityInterests } = computePersonaFromAnswers(questions, answers)
+  const answered = questions.filter((question) => parseAnswer(question, answers[question.id]))
+  const measured = AXES.map((axis) => ({
+    ...axis, count: answered.filter((q) => q.category === axis.id).length
+  })).filter((axis) => axis.count)
+  const strengths = measured
+    .filter(({ id, count }) => count >= 2 && ['moderee', 'nette'].includes(axisStrength[id]))
+    .sort((a, b) => Math.abs(axisScores[b.id]) - Math.abs(axisScores[a.id]))
+    .map(({ id }) => approachLabels[profile[id]]).slice(0, 4)
+  const axisSummary = measured.map(({ id, poles }) => axisStrength[id] === 'equilibre'
+    ? `Équilibre entre « ${approachLabels[poles[0]]} » et « ${approachLabels[poles[1]]} »`
+    : `${approachLabels[profile[id]]} (préférence ${intensityLabels[axisStrength[id]]})`
+  ).join(' ; ')
+  const signals = {}
+  const approachSignals = {}
+  const observations = []
+  for (const question of questions) {
+    const response = answers[question.id]
+    const parsed = parseAnswer(question, response)
+    const interpretation = resolveInterpretation(question.interpretations, response)
+    if (!response || (!interpretation && !parsed)) continue
+    // Older banks store the two sides in prose, including example occupations that were never selected.
+    const activity = (Array.isArray(question.options) && question.options.find((option) => option.label === response)?.activity)
+      || (typeof interpretation === 'string' && interpretation.match(/(?:dans cette comparaison pour|activité choisie)\s*:\s*([^.(;]+)/iu)?.[1]?.trim())
+    const observation = activity || interpretation || `${question.content} — ${response}`
+    observations.push(activity && parsed ? `${observation} (préférence ${Math.abs(parsed.signed) === 2 ? 'nette' : 'légère'} dans ce dilemme).` : observation)
+    if (!parsed?.alternative && parsed?.signed < 0) continue
+    const group = question.category === 'interest' ? signals : approachSignals
+    group[`r${question.id}`] = observation
+  }
+  for (const [prefix, values] of [['matiere', searchProfile.strongSubjects], ['domaine', searchProfile.careerDomains]]) {
+    for (const [i, value] of (values || []).entries()) signals[`${prefix}${i + 1}`] = value
+  }
+  if (careerAspiration) signals.projet = careerAspiration
+  if (!Object.keys(signals).length) Object.assign(signals, approachSignals)
   const hasDilemmas = questions.some((question) => isDilemmaQuestion(question)
     || (Array.isArray(question.options) && question.options.some((option) => option.alternative)))
   const interestSummary = topInterests.map((code) => INTEREST_LABELS[code]).join(' ; ')
@@ -32,5 +75,5 @@ export function buildOrientationQuestionnaireContext(responses) {
       : ''
   ].filter(Boolean).join(' ')
 
-  return { interestSummary, lowerPrioritySummary, interestInstruction }
+  return { interestSummary, lowerPrioritySummary, interestInstruction, persona: measured.length ? persona : null, strengths, axisSummary, observations, signals }
 }

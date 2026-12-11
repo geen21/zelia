@@ -18,7 +18,7 @@ export function readPersonalitySections(value) {
   if (parts[0].trim() || parts.length !== PERSONALITY_SECTION_TITLES.length * 2 + 1) return []
   const sections = PERSONALITY_SECTION_TITLES.map((title, index) => {
     const heading = parts[index * 2 + 1].trim()
-    const paragraphs = splitPersonalityParagraphs(parts[index * 2 + 2])
+    const paragraphs = parts[index * 2 + 2].trim().split(/\r?\n[ \t]*\r?\n/).map((text) => text.trim()).filter(Boolean)
     return heading === title && paragraphs.length ? { title, paragraphs } : null
   })
   return sections.every(Boolean) ? sections : []

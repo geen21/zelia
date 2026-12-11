@@ -27,7 +27,7 @@ function browser(t, path = '/orientation') {
   return { window, document, scripts }
 }
 
-test('orientation v2 identifies questionnaire v5 and only accepts scalar allowlisted parameters', (t) => {
+test('orientation v2 identifies questionnaire v6 and only accepts scalar allowlisted parameters', (t) => {
   const { window } = browser(t)
   trackOrientationEvent('orientation_question_answered', {
     orientation_question_number: 1, orientation_answer_position: 4, orientation_answer_count: 4,
@@ -39,7 +39,7 @@ test('orientation v2 identifies questionnaire v5 and only accepts scalar allowli
   assert.equal(event.event, 'orientation_question_answered')
   assert.equal(event.analytics_version, 'site_v2')
   assert.equal(event.orientation_flow, 'orientation_v2')
-  assert.equal(event.orientation_questionnaire, 'inscription_v5')
+  assert.equal(event.orientation_questionnaire, 'inscription_v6')
   assert.equal(event.orientation_answer_position, 4)
   assert.equal(event.orientation_question_format, 'agreement')
   assert.equal(event.email, undefined)

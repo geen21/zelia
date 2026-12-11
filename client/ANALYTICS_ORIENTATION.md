@@ -33,8 +33,11 @@ and `page_type` (`home`, `orientation`, `auth`, `formations`, `parents`, `app`,
 ## Orientation events
 
 Existing event names are preserved. The current contract is
-`orientation_flow: orientation_v2`, `orientation_questionnaire: inscription_v5`.
-Use these dimensions to distinguish this funnel from historical v1/v3/v4 data.
+`orientation_flow: orientation_v2`, `orientation_questionnaire: inscription_v6`.
+Use these dimensions to distinguish the new decisions from previous banks, even
+when the answer labels are identical. A v5 draft is not a resumed v6 session.
+The messages at answers 5, 10 and 15 are local UI: no new analytics event,
+message text, activity family or copy-selection signal is sent.
 
 | Event | When it fires | Useful parameters |
 | --- | --- | --- |
@@ -92,7 +95,6 @@ a decision without sharing. A toggle is **not** a `generate_lead`.
 | `profile_updated`, `profile_update_failed` | Profile save result, no changed fields; `error_stage` on failure |
 | `chat_message_sent`, `chat_reply_received`, `chat_reply_failed` | Chat request/reply lifecycle; `chat_mode`: `advisor` or `expert`, `status` |
 | `share` | Successful native share, clipboard copy, or persona download from landing/orientation; `content_type`, `method`. Cancelled shares are not successes |
-| `parent_training_cta_clicked` | A parents-page CTA opens the registration section |
 | `parent_training_checkout_started`, `parent_training_checkout_redirected`, `parent_training_checkout_failed` | Checkout request, returned payment URL, or failure; `error_stage` |
 | `parent_training_checkout_cancelled` | Cancellation return from checkout |
 | `parent_training_payment_confirmed`, `parent_training_payment_pending`, `parent_training_payment_failed` | Server verification result, not the `checkout=success` query alone |

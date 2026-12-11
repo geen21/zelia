@@ -26,15 +26,15 @@ const examples = [
 
 const comparisons = [
   ['Te fait chercher seul, 40 onglets ouverts', 'Elle trouve des pistes, toi tu tries'],
-  ['« Tu veux faire quoi plus tard ? »', 'On commence par ce que tu aimes'],
+  ['« Tu veux faire quoi plus tard ? »', 'Je commence par ce que tu aimes'],
   ['Te noie sous les fiches', 'Tu reçois une sélection à explorer'],
   ['Te laisse attendre des réponses', 'Tu choisis les partenaires qui peuvent te rappeler']
 ]
 
 const outcomes = [
-  ['Ta carte de profil', 'On te révèle ta personnalité et tes points forts.'],
+  ['Ta carte de profil', 'Je te révèle ta personnalité et tes points forts.'],
   ['Des idées de métiers', 'Les études et les métiers qui te correspondent.'],
-  ['Les écoles viennent à toi', 'Zélia te présente des formations selon ton profil et là où tu veux étudier.'],
+  ['Les écoles viennent à toi', 'zélia te présente des formations selon ton profil et là où tu veux étudier.'],
   ['C’est toi qui choisis', 'Parmi les formations proposées, tu décides quelles écoles partenaires peuvent te contacter.']
 ]
 
@@ -54,7 +54,7 @@ function MascotScene() {
       <picture className="zelia-home-avatar-frame">
         <source media="(max-width: 600px)" srcSet={ZELIA_HERO_MASCOT_MOBILE_SRC} type="image/webp" />
         <source srcSet={ZELIA_HERO_MASCOT_SRC} type="image/webp" />
-        <img className="zelia-home-avatar" src={ZELIA_MASCOT_SRC} alt="La mascotte Zélia, aux cheveux violets et aux lunettes rondes"
+        <img className="zelia-home-avatar" src={ZELIA_MASCOT_SRC} alt="La mascotte zélia, aux cheveux violets et aux lunettes rondes"
           width="420" height="520" fetchpriority="high" />
       </picture>
       <div className="home-orbit-cards" aria-hidden="true">
@@ -78,8 +78,8 @@ export default function Home() {
 
   const shareLanding = async () => {
     const shareData = {
-      title: 'Zélia',
-      text: 'Découvre Zélia pour mieux te connaître et préparer sereinement ton futur.',
+      title: 'zélia',
+      text: 'Découvre zélia pour mieux te connaître et préparer sereinement ton futur.',
       url: window.location.href
     }
 
@@ -88,7 +88,7 @@ export default function Home() {
       if (typeof navigator.share === 'function') {
         await navigator.share(shareData)
         trackSiteEvent('share', { content_type: 'home', method: 'native' })
-        setShareStatus('Merci de faire découvrir Zélia !')
+        setShareStatus('Merci de faire découvrir zélia !')
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`)
         trackSiteEvent('share', { content_type: 'home', method: 'clipboard' })
@@ -170,8 +170,8 @@ export default function Home() {
         <section className="home-band home-hero" ref={heroRef} aria-labelledby="landing-title">
           <Container className="zelia-home-container home-split ui-enter">
             <div className="home-copy">
-              <h1 id="landing-title">Avec Zélia, ce sont les <span>écoles qui viennent à toi.</span></h1>
-              <p>Fini de galérer à chercher la bonne formation. Tu fais le test, on te révèle ton profil et on te présente les écoles qui te correspondent. Toi, tu choisis.</p>
+              <h1 id="landing-title">Avec zélia, ce sont les <span>écoles qui viennent à toi.</span></h1>
+              <p>Fini de galérer à chercher la bonne formation. Tu fais le test, je te révèle ton profil et je te présente les écoles qui te correspondent. Toi, tu choisis.</p>
               <ul className="home-proof" aria-label="Les repères du parcours">
                 <li>Environ 5 minutes</li><li>20 questions + 6 préférences</li><li>100 % gratuit</li>
               </ul>
@@ -189,11 +189,11 @@ export default function Home() {
           <Container className="zelia-home-container home-split">
             <div className="home-copy">
               <h2 id="home-systeme-title">T’es pas perdu. <span>C’est le système qui est mal foutu.</span></h2>
-              <p>On te demande de choisir ta voie avec des flyers plein les mains, des fiches interminables et des écoles qui ne répondent pas toujours. Ce n’est pas à toi de tout démêler.</p>
+              <p>Le système te demande de choisir ta voie avec des flyers plein les mains, des fiches interminables et des écoles qui ne répondent pas toujours. Ce n’est pas à toi de tout démêler.</p>
             </div>
             <table className="home-comparison">
-              <caption className="home-visually-hidden">Le parcours habituel et le parcours Zélia</caption>
-              <thead><tr><th scope="col">Le système</th><th scope="col">Avec Zélia</th></tr></thead>
+              <caption className="home-visually-hidden">Le parcours habituel et le parcours zélia</caption>
+              <thead><tr><th scope="col">Le système</th><th scope="col">Avec zélia</th></tr></thead>
               <tbody>{comparisons.map(([before, after]) => <tr key={before}><td>{before}</td><td>{after}</td></tr>)}</tbody>
             </table>
           </Container>
@@ -208,7 +208,7 @@ export default function Home() {
             <div className="home-how">
               <div className="zelia-card home-how-questions ui-enter">
                 <h3>Réponds à 20 questions</h3>
-                <p>Zélia apprend à te connaître avec un quiz rapide et sans prise de tête. Ensuite, tu indiques tes préférences pour la suite.</p>
+                <p>zélia apprend à te connaître avec un quiz rapide et sans prise de tête. Ensuite, tu indiques tes préférences pour la suite.</p>
                 <blockquote>« Je préfère démonter un objet plutôt que lire sa notice. »</blockquote>
                 <p>Pas de bonne réponse, juste la tienne.</p>
               </div>
@@ -243,7 +243,7 @@ export default function Home() {
         <section className="home-band" id="carte" aria-labelledby="home-persona-title">
           <Container className="zelia-home-container home-split">
             <div className="home-copy">
-              <h2 id="home-persona-title">Et toi, c’est quoi ta carte Zélia ?</h2>
+              <h2 id="home-persona-title">Et toi, c’est quoi ta carte zélia ?</h2>
               <p>Ton profil prend la forme d’une carte avec tes points forts et les domaines qui peuvent te plaire. Garde-la pour toi ou partage-la.</p>
               <Link to="/orientation" className="zelia-button zelia-button--lime">Découvrir ma carte <FiArrowRight aria-hidden="true" /></Link>
             </div>

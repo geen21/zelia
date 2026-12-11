@@ -253,6 +253,7 @@ async function loadMergedLeads(db, company) {
 
   const questionnaireLeads = (questionnaireResult.data || []).map((lead) => {
     const { total_count, lead_key, ...rest } = lead
+    delete rest.genre
     const leadKey = lead_key || `user:${rest.user_id}`
     const revealed = revealedKeys.has(leadKey)
     const statusInfo = statusMap.get(leadKey) || {}
@@ -279,7 +280,6 @@ async function loadMergedLeads(db, company) {
       prenom: row.first_name || '',
       nom: revealed ? (row.last_name || '') : maskName(row.last_name),
       email: revealed ? row.email : maskEmail(row.email),
-      genre: '',
       age: null,
       departement: '',
       classe_actuelle: '',
@@ -389,7 +389,7 @@ router.get('/leads/export.csv', authenticateToken, async (req, res) => {
     const leads = applyLeadFilters(await loadMergedLeads(db, company), req.query)
 
     const columns = [
-      'source', 'prenom', 'nom', 'email', 'genre', 'age', 'departement', 'classe_actuelle',
+      'source', 'prenom', 'nom', 'email', 'age', 'departement', 'classe_actuelle',
       'niveau_vise', 'moyenne', 'budget', 'preference_geo', 'matieres_fortes', 'formation_title',
       'formations_choisies_ecole', 'nb_demandes_infos_ecole', 'status', 'note', 'inscrit_le'
     ]

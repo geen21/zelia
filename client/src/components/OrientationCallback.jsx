@@ -103,7 +103,7 @@ export default function OrientationCallback({ headingRef, onContinue }) {
   const days = [...new Set(slots.map(dayOf))]
   return <section className="zelia-card bilan-card orientation-callback" aria-labelledby="orientation-callback-title">
     <div className="bilan-card-heading">
-      <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-callback-title">On en parle avec un conseiller ?</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="bilan-section-title" id="orientation-callback-title">Je t’accompagne pour en parler avec un conseiller ?</h1>
       <PiCalendarCheck className="bilan-section-icon" aria-hidden="true" />
     </div>
     {booking ? <>

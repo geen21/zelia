@@ -125,7 +125,7 @@ export default function Niveau3() {
     const prenom = (profile?.first_name || '').trim()
     const namePart = prenom ? ` ${prenom}` : ''
     return [
-      { text: `Re${namePart}, on va déconstruire ensemble des idées reçues du monde du travail.`, durationMs: 2800 },
+      { text: `Re${namePart}, je vais déconstruire avec toi des idées reçues du monde du travail.`, durationMs: 2800 },
       { text: 'Je te laisse avec les questions…', durationMs: 1600 },
     ]
   }, [profile])

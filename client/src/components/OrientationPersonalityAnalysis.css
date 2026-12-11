@@ -14,7 +14,7 @@
   border-radius: var(--ui-radius-sm);
   color: var(--ui-ink);
   background: var(--ui-lilac);
-  box-shadow: 2px 2px 0 var(--ui-ink);
+  box-shadow: var(--ui-shadow);
 }
 .zelia-ui .orientation-personality.bilan-card {
   gap: clamp(18px, 3vw, 26px);

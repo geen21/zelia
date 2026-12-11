@@ -351,7 +351,7 @@ try {
   const recommendations = [
     ...Array.from({ length: 8 }, (_, index) => ({
       id: `formation-recommended-${index}`, type: 'formation', sourceTable: 'formation_france',
-      title: `Formation nationale ${index}`, requestMoreInformation: true
+      title: `Formation nationale ${index}`, matchReason: 'Régler les micros du podcast', requestMoreInformation: true
     })),
     ...recommendedPartners
   ]
@@ -370,6 +370,7 @@ try {
   const savedRecommendations = JSON.parse((await recommendationRead.json()).entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text)
   assert.doesNotMatch(JSON.stringify(savedRecommendations), /06 11 22 33 44/)
   assert.equal(savedRecommendations.length, 11, 'Store all 8 national and 3 displayed partner recommendations')
+  assert.equal(savedRecommendations[0].matchReason, recommendations[0].matchReason)
   const savedPartners = savedRecommendations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
   assert.deepEqual(savedPartners.map((candidate) => candidate.schoolName), ['Ecole Partenaire 0', 'Ecole Partenaire 1', 'Ecole Partenaire 2'])
   assert.deepEqual(savedPartners.map((candidate) => candidate.requestMoreInformation), [true, true, false])

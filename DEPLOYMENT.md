@@ -370,6 +370,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 8. Troubleshooting
 
+- **`502 Bad Gateway` sur toutes les URL `/api/*` alors que `/orientation` reste en `200`** — Nginx répond, mais Express n'écoute pas sur `127.0.0.1:5051`. Se connecter au VPS puis vérifier dans cet ordre : `pm2 status`, `pm2 logs zelia --nostream --lines 100 --raw`, `ss -ltnp | grep ':5051'`, et `curl -i --max-time 5 http://127.0.0.1:5051/health`. Si le processus `zelia` est absent ou en erreur, corriger l'erreur signalée dans les logs, puis exécuter `cd ~/apps/zelia/server && npm ci && pm2 restart zelia --update-env`. Si PM2 ne connaît plus le processus, utiliser `pm2 start server.js --name zelia --update-env && pm2 save`. Ne pas recharger uniquement Nginx : il ne peut pas redémarrer l'amont 5051. Après reprise, le health-check interne doit répondre `200`, puis `/api/questionnaire/questions?type=inscription_v7&limit=20` doit répondre `200`.
 - **`Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'cloudinary'`** — ensure you are in `~/apps/zelia/server` and run `npm install`. If the error persists, install it explicitly with `npm install cloudinary` then restart PM2.
 - **`rsync: change_dir "dist" failed`** — run the copy command from inside `~/apps/zelia/client` or use the absolute path `sudo rsync -a ~/apps/zelia/client/dist/ /var/www/zelia/`.
 

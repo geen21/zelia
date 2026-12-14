@@ -3,9 +3,9 @@ import { Link, useLocation } from 'react-router-dom'
 import { ecolesAPI, orientationAPI, usersAPI } from '../lib/api'
 import { BEST_MATCH_MIN_SCORE, buildFormationRelevanceProfile } from '../lib/formationRelevance'
 import { buildExplorerProfile, filterExplorerCards, loadExplorerCatalog, mixExplorerCards, nationalExplorerCards, partnerExplorerCards, sortExplorerCards } from '../lib/formationExplorer'
-import { getDepartmentCode, getStudyDepartmentCode } from '../lib/departments.js'
+import { getDepartmentCode, getDepartmentCodes, getStudyDepartmentCodes } from '../lib/departments.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
-import { nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
+import { nationalSearchNotice, resolveNationalDepartments } from '../lib/nationalFormationMatching.js'
 import './FormationsEcoles.css'
 import { trackSiteEvent } from '../lib/analytics.js'
 
@@ -62,13 +62,15 @@ export default function FormationsEcoles() {
 
   const context = resources.context.data
   const savedProfile = context?.profile
-  const profile = useMemo(() => nationwide ? { ...savedProfile, study_location: 'both', study_department: '' } : savedProfile, [savedProfile, nationwide])
+  const profile = useMemo(() => nationwide ? { ...savedProfile, study_location: 'both', study_department: [] } : savedProfile, [savedProfile, nationwide])
   const hasSignals = Boolean(context && buildFormationRelevanceProfile(context).groups.length)
-  const explicitDepartment = profile?.study_department || ''
+  const explicitDepartments = useMemo(() => getDepartmentCodes(profile?.study_department), [profile])
   const nearHome = profile?.study_location === 'near_home'
-  const department = resolveNationalDepartment(getStudyDepartmentCode(profile))
-  const missingLocation = nearHome && !department
-  const catalogKey = JSON.stringify([context, search, department, missingLocation, retry, location.key])
+  const departmentCodes = useMemo(() => getStudyDepartmentCodes(profile), [profile])
+  const departments = useMemo(() => resolveNationalDepartments(departmentCodes), [departmentCodes])
+  const departmentLabel = departments.join(', ')
+  const missingLocation = nearHome && !departmentCodes.length
+  const catalogKey = JSON.stringify([context, search, departmentCodes, missingLocation, retry, location.key])
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
@@ -86,7 +88,7 @@ export default function FormationsEcoles() {
     setCatalog((prev) => ({ ...prev, key: catalogKey, rows: append ? prev.rows : [], loading: true, ready: append && prev.ready, error: '', nextQueries: [] }))
     loadExplorerCatalog(orientationAPI.searchFormations, {
       context: context ? { ...context, profile } : {},
-      search, department, pageSize: PAGE_SIZE,
+      search, department: departmentCodes, pageSize: PAGE_SIZE,
       queries: append ? catalogRequest.queries : undefined, signal: controller.signal, isCurrent: () => active
     }).then((result) => {
       if (!active || !result) return
@@ -104,12 +106,12 @@ export default function FormationsEcoles() {
       if (active) setCatalog((prev) => ({ ...prev, loading: false, ready: true, error: 'Impossible de charger les formations nationales. Réessaie dans un instant.' }))
     })
     return () => { active = false; controller.abort() }
-  }, [context, resources.context.loading, search, department, missingLocation, catalogKey, catalogRequest])
+  }, [context, resources.context.loading, search, departmentCodes, missingLocation, catalogKey, catalogRequest])
 
   const partners = useMemo(() => partnerExplorerCards(
-    (resources.partners.data || []).filter((row) => !explicitDepartment || getDepartmentCode(row.department) === explicitDepartment),
+    (resources.partners.data || []).filter((row) => !explicitDepartments.length || explicitDepartments.includes(getDepartmentCode(row.department))),
     resources.matched.data || []
-  ), [resources.partners.data, resources.matched.data, explicitDepartment])
+  ), [resources.partners.data, resources.matched.data, explicitDepartments])
   const nationals = useMemo(() => {
     const cards = nationalExplorerCards(catalog.rows, { ...context, profile })
     return search || !hasSignals ? cards : cards.filter((card) => card.score != null)
@@ -133,7 +135,7 @@ export default function FormationsEcoles() {
     if (busy) return
     trackSiteEvent('formation_results_viewed', {
       formation_source: 'mixed', result_count: displayed.length,
-      has_query: Boolean(search), has_location: Boolean(city || department),
+      has_query: Boolean(search), has_location: Boolean(city || departmentCodes.length),
       status: catalog.error ? 'partial_or_error' : 'success'
     })
   }, [busy, catalogKey, city, visibleCount, filtered.length])
@@ -163,9 +165,9 @@ export default function FormationsEcoles() {
       <label>Rechercher une formation ou une école<input type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Informatique, design, nom d’école…" /></label>
       <label>Ville<select aria-label="Ville" value={city} onChange={(event) => setCity(event.target.value)}><option value="">Toutes les villes</option>{cities.map((value) => <option key={value}>{value}</option>)}</select></label>
       <button className="fe-secondary" onClick={() => { setQ(''); setSearch(''); setCity(''); setNationwide(false); setVisibleCount(PAGE_SIZE) }}>Réinitialiser les filtres</button>
-      {(savedProfile?.study_department || savedProfile?.study_location === 'near_home') && <label className="fe-location"><input type="checkbox" checked={nationwide} onChange={(event) => { setNationwide(event.target.checked); setCity('') }} />{savedProfile.study_department ? 'Élargir la recherche à toute la France' : 'Élargir la recherche nationale à toute la France'}</label>}
+      {(getDepartmentCodes(savedProfile?.study_department).length || savedProfile?.study_location === 'near_home') && <label className="fe-location"><input type="checkbox" checked={nationwide} onChange={(event) => { setNationwide(event.target.checked); setCity('') }} />{getDepartmentCodes(savedProfile?.study_department).length ? 'Élargir la recherche à toute la France' : 'Élargir la recherche nationale à toute la France'}</label>}
     </section>
-    {explicitDepartment ? <p className="fe-explanation">Recherche dans le département choisi : {department}.</p> : nearHome && <p className="fe-explanation">{missingLocation ? 'Précise ta localisation dans ton profil ou élargis la recherche pour voir les formations nationales.' : `Formations nationales recherchées près de chez toi : ${department}. Toutes les écoles partenaires restent accessibles.`}</p>}
+    {explicitDepartments.length ? <p className="fe-explanation">Recherche dans les départements choisis : {departmentLabel}.</p> : nearHome && <p className="fe-explanation">{missingLocation ? 'Précise ta localisation dans ton profil ou élargis la recherche pour voir les formations nationales.' : `Formations nationales recherchées près de chez toi : ${departmentLabel}. Toutes les écoles partenaires restent accessibles.`}</p>}
     {nationwide && <p className="fe-explanation">Recherche élargie : vérifie la localisation avant de poursuivre.</p>}
 
     <div className="fe-summary" aria-live="polite">
@@ -175,7 +177,7 @@ export default function FormationsEcoles() {
     </div>
     {catalog.error && <div role="alert" className="fe-error">{catalog.error} <button onClick={() => setRetry((prev) => prev + 1)}>Réessayer les formations</button></div>}
     {!busy && !catalog.error && nationalSearchNotice(profile, catalog.rows) && <p className="fe-notice">{nationalSearchNotice(profile, catalog.rows)}</p>}
-    {!busy && !catalog.error && !catalog.nextQueries.length && !nationals.length && department && <p className="fe-notice">Aucune formation nationale trouvée dans ce département. Tu peux élargir la recherche pour explorer d’autres établissements.</p>}
+    {!busy && !catalog.error && !catalog.nextQueries.length && !nationals.length && departmentCodes.length > 0 && <p className="fe-notice">Aucune formation nationale trouvée dans ces départements. Tu peux élargir la recherche pour explorer d’autres établissements.</p>}
     {!busy && !catalog.error && !catalog.nextQueries.length && hasSignals && !relevantCount && !search && <p className="fe-notice">Aucune correspondance trouvée pour le moment. Explore les partenaires ci-dessous ou essaie une recherche plus large.</p>}
     {!busy && catalog.nextQueries.length > 0 && !nationals.length && <p className="fe-notice">La recherche nationale se fait par petits lots. Continue pour découvrir d’autres formations.</p>}
 

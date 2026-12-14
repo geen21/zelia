@@ -3,6 +3,7 @@ import { usersAPI } from './api'
 import { SCHOOL_SHARING_VERSION } from './schoolSharing'
 import { currentProgressAnswers } from './orientationBank.js'
 import { readOrientationAttempt } from './orientationAttempt.js'
+import { getDepartmentCodes } from './departments.js'
 
 const AUTH_AFTER_KEY = 'zelia_auth_after'
 const REGISTRATION_CONSENT_KEY = 'registration_consent'
@@ -108,7 +109,7 @@ function buildMicroProfileEntries(profile) {
     { question_id: 'orientation_grade_confidence', question_text: 'Moyenne matières fortes', answer_text: profile.grade_confidence || '' },
     { question_id: 'orientation_school_level', question_text: 'Classe actuelle', answer_text: profile.school_level || '' },
     { question_id: 'orientation_study_location', question_text: 'Preference geographique', answer_text: profile.study_location || '' },
-    { question_id: 'orientation_study_department', question_text: 'Département souhaité pour les études', answer_text: profile.study_department ?? null },
+    { question_id: 'orientation_study_department', question_text: 'Départements souhaités pour les études', answer_text: Object.hasOwn(profile, 'study_department') ? JSON.stringify(getDepartmentCodes(profile.study_department)) : null },
     { question_id: 'orientation_department', question_text: 'Departement', answer_text: profile.department || '' },
     { question_id: 'orientation_department_name', question_text: 'Nom departement', answer_text: profile.department_name || '' },
     { question_id: 'orientation_school_type', question_text: 'Preference public/prive', answer_text: profile.school_type || '' },

@@ -142,8 +142,8 @@ async function generateOrientationAnalysis(req, res) {
       searchProfile.schoolLevel && `- Classe actuelle : ${searchProfile.schoolLevel}`,
       searchProfile.gradeConfidence && `- Moyenne dans les matières fortes : ${searchProfile.gradeConfidence}`,
       searchProfile.targetLevel && `- Niveau d'études visé : ${searchProfile.targetLevel}`,
-      searchProfile.studyDepartment
-        ? '- Mobilité pour les études : recherche limitée à un seul département dans le catalogue.'
+      searchProfile.studyDepartments?.length || searchProfile.studyDepartment
+        ? `- Mobilité pour les études : recherche limitée à ${searchProfile.studyDepartments?.length || 1} département${(searchProfile.studyDepartments?.length || 1) > 1 ? 's' : ''} dans le catalogue.`
         : searchProfile.studyLocation && `- Mobilité pour les études : ${locationLabel}`,
       searchProfile.strongSubjects.length && `- Matières fortes : ${searchProfile.strongSubjects.join(', ')}`,
       formationPreference && `- Formats de formation à privilégier : ${formationPreference}`,
@@ -191,7 +191,7 @@ async function generateOrientationAnalysis(req, res) {
       personalitySections: `personalitySections : vise environ 300 mots au total hors résumé, répartis librement entre quatre paragraphes, un par clé (${ORIENTATION_ANALYSIS_SECTION_GUIDE}). `
         + `Pas de titres ni de remplissage. Appuie-toi sur des choix précis et nuancés sans citer de métier ni de diplôme. Termine par une action réalisable pour comparer tes pistes : une question à poser, un geste à essayer ou un atelier à visiter. Ne répète pas l’accroche.`,
       skillsAssessment: `skillsAssessment : explique brièvement comment t’appuyer sur ces qualités : ${strengths.join(' ; ') || 'aucune tendance assez marquée, propose une façon de comparer deux situations'}. N’ajoute pas de qualités supposées.`,
-      proposals: `proposals : propose librement 1 à 6 couples métier–diplôme cohérents avec l’ensemble des réponses. Pas de quota : écarte les pistes fragiles. `
+      proposals: `proposals : propose exactement 4 à 6 couples métier–diplôme distincts, cohérents avec l’ensemble des réponses. Écarte les doublons et les pistes fragiles, mais donne assez de choix pour qu’au moins 3 couples puissent rester après vérification. `
         + `title est le métier, skills liste 3 à 4 compétences de ce métier, degree le nom usuel complet d’un diplôme réel qui y prépare, avec sa spécialité principale. Précise le parcours ou l’option officielle si elle est indispensable au métier. Pas de lieu, établissement, mineure ou voie d’accès annexe. `
         + `Dans signalIds, cite 1 à 3 repères précis qui justifient les deux intitulés. Croise si possible une activité avec un univers choisi. N’ajoute pas un repère pour remplir la liste. Un projet explicite doit être référencé par projet.\n`
         + `${jobInstructions}\n${formationPreferenceInstruction}\n${searchProfileInstruction}\n${FORMATION_RECOMMENDATION_GUIDELINES}`,

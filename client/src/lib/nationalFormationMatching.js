@@ -1,7 +1,10 @@
-import { DEPARTMENTS, getDepartmentCode } from './departments.js'
+import { DEPARTMENTS, getDepartmentCode, getDepartmentCodes } from './departments.js'
 import { getFormationTitle } from './formationDisplay.js'
 import { FORMATION_PREFERENCE_LEVELS, getNationalAcademicGrade, getNationalDiplomaFormat } from './formationLevel.js'
-import { buildFormationRelevanceProfile, buildRelevanceDiscoveryQueries, normalizeRelevanceText, scoreFormationRelevance } from './formationRelevance.js'
+import {
+  buildCareerDomainQueries, buildFormationRelevanceProfile,
+  buildRelevanceDiscoveryQueries, normalizeRelevanceText, scoreFormationRelevance
+} from './formationRelevance.js'
 
 export const NATIONAL_CODE_SUBJECTS = {
   sio: 'services informatiques organisations', ciel: 'cybersécurité informatique réseaux électronique',
@@ -52,7 +55,7 @@ export function inferNationalStudyLevel(row = {}) {
   if (/^(DSCG|DNSEP)(?:[-/\s]|$)/i.test(code)) return 5
   if (['du', 'doctorat_exercice', 'prepa', 'preparation'].includes(family) || /^(PASS|CUPGE|CPES)(?:[-/\s]|$)/i.test(code)) return null
   if (family === 'doctorat') return 8
-  if (['licence', 'but'].includes(family)) return 3
+  if (['licence', 'but', 'bachelor'].includes(family)) return 3
   if (family === 'bts') return 2
   if (family === 'voie_pro') return 1
   const title = normalizeRelevanceText(raw.nm?.[0] || code)
@@ -70,6 +73,18 @@ export function resolveNationalDepartment(value) {
   return match?.[1] || ''
 }
 
+export function resolveNationalDepartments(value) {
+  return getDepartmentCodes(value).map((code) => DEPARTMENTS.find(([entry]) => entry === code)?.[1]).filter(Boolean)
+}
+
+export function resolveNationalDepartmentCode(value) {
+  return getDepartmentCode(value)
+}
+
+export function resolveNationalDepartmentCodes(value) {
+  return getDepartmentCodes(value)
+}
+
 export function getNationalFormationTitle(row = {}) {
   const title = getFormationTitle(row)
     .replace(/^L([123])[-\s]/i, 'Licence $1 - ')
@@ -80,9 +95,10 @@ export function getNationalFormationTitle(row = {}) {
 }
 
 export function nationalFormationMatches(row, profile = {}, department = '') {
-  if (department) {
-    const code = getDepartmentCode(department)
-    if (!code || getDepartmentCode(row.departement) !== code) return false
+  const departmentCodes = getDepartmentCodes(department)
+  if (departmentCodes.length) {
+    const rowCode = getDepartmentCode(row.code_departement || row.departement)
+    if (!rowCode || !departmentCodes.includes(rowCode)) return false
   }
   const levels = getNationalStudyLevels(profile)
   if (levels.length && !levels.includes(inferNationalStudyLevel(row))) return false
@@ -111,7 +127,7 @@ export function nationalSearchParameters(profile = {}, department = '') {
     matching: 'profile',
     study_levels: getNationalStudyLevels(profile).join(','),
     formation_formats: (profile.formation_preferences || []).join(','),
-    ...(department ? { departement: department } : {})
+    ...(getDepartmentCodes(department).length ? { departement: getDepartmentCodes(department).join(',') } : department ? { departement: department } : {})
   }
 }
 
@@ -131,9 +147,32 @@ export function buildNationalRelevanceProfile(context = {}) {
   return buildFormationRelevanceProfile({ analysis: { studyRecommendations: studies } })
 }
 
+export function buildNationalExplorationProfile(context = {}) {
+  const block = context.analysis?.inscriptionResults || context.analysis || {}
+  const studies = Array.isArray(block.studyRecommendations)
+    ? block.studyRecommendations.map((study) => ({ degree: study?.degree || study?.title || '' })).filter((study) => study.degree)
+    : []
+  const jobs = Array.isArray(block.jobRecommendations)
+    ? block.jobRecommendations.map((job) => ({ title: typeof job === 'string' ? job : job?.title || '' })).filter((job) => job.title)
+    : []
+  return buildFormationRelevanceProfile({
+    analysis: {
+      studyRecommendations: studies,
+      jobRecommendations: jobs
+    },
+    profile: { career_domains: context.profile?.career_domains || [] }
+  })
+}
+
 export function buildNationalDiscoveryQueries(context = {}) {
   const seen = new Set()
-  return buildRelevanceDiscoveryQueries(buildNationalRelevanceProfile(context)).filter((query) => {
+  const strict = buildRelevanceDiscoveryQueries(buildNationalRelevanceProfile(context))
+  const exploratory = buildRelevanceDiscoveryQueries(buildNationalExplorationProfile(context))
+  const domainQueries = buildCareerDomainQueries(context.profile?.career_domains || [])
+  const ordered = domainQueries.length >= 2
+    ? [...domainQueries, ...strict, ...exploratory]
+    : [...strict, ...exploratory, ...domainQueries]
+  return ordered.filter((query) => {
     const key = normalizeRelevanceText(query)
     if (seen.has(key)) return false
     seen.add(key)

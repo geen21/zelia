@@ -1,8 +1,13 @@
 import { getDiplomaFamily, getFormationSlug } from './formationDisplay.js'
 import { normalizeRelevanceText } from './formationRelevance.js'
-import { getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from './departments.js'
+import { getDepartmentCodes, getStudyDepartmentCodes, STUDY_DEPARTMENT_QUESTION_ID } from './departments.js'
 import { buildPartnerMatchingProfile, getPartnerPriorityBonus } from './partnerRelevance.js'
-import { buildNationalDiscoveryQueries, buildNationalRelevanceProfile, getNationalAcademicGrade, getNationalFormationTitle, inferNationalStudyLevel, nationalFormationMatches, nationalSearchParameters, resolveNationalDepartment, scoreNationalFormation } from './nationalFormationMatching.js'
+import {
+  buildNationalDiscoveryQueries, buildNationalExplorationProfile, buildNationalRelevanceProfile,
+  getNationalAcademicGrade, getNationalFormationTitle, inferNationalStudyLevel,
+  nationalFormationMatches, nationalSearchParameters, scoreNationalFormation
+} from './nationalFormationMatching.js'
+import { BEST_MATCH_MIN_SCORE } from './formationRelevance.js'
 
 export function buildExplorerProfile(entries = [], profile = {}) {
   const latest = [...entries].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
@@ -13,7 +18,7 @@ export function buildExplorerProfile(entries = [], profile = {}) {
     ...buildPartnerMatchingProfile(pick),
     strong_subjects: parseSubjectList(pick('orientation_strong_subjects')),
     study_location: pick('orientation_study_location'),
-    study_department: getDepartmentCode(pick(STUDY_DEPARTMENT_QUESTION_ID)),
+    study_department: getDepartmentCodes(pick(STUDY_DEPARTMENT_QUESTION_ID)),
     department: pick('orientation_department_name') || institution.department_name || pick('orientation_department') || profile.department || '',
     city: pick('orientation_city') || profile.city || profile.location || institution.city || institution.ville || institution.commune || ''
   }
@@ -35,7 +40,8 @@ export async function loadExplorerCatalog(searchFormations, {
   context = {}, search = '', department = '', pageSize = 24, queries, signal, isCurrent = () => true
 } = {}) {
   const relevanceProfile = buildNationalRelevanceProfile(context)
-  const personalized = !search && relevanceProfile.groups.length > 0
+  const explorationProfile = buildNationalExplorationProfile(context)
+  const personalized = !search && (relevanceProfile.groups.length > 0 || explorationProfile.groups.length > 0)
   const pending = queries ? [...queries] : (search ? [search] : personalized ? buildNationalDiscoveryQueries(context) : [''])
     .map((q) => ({ q, page: 1 }))
   const rows = new Map()
@@ -85,7 +91,8 @@ export function externalFormationHref(value) {
 
 export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
   const relevanceProfile = buildNationalRelevanceProfile({ analysis, profile })
-  const department = resolveNationalDepartment(getStudyDepartmentCode(profile))
+  const explorationProfile = buildNationalExplorationProfile({ analysis, profile })
+  const departments = getStudyDepartmentCodes(profile)
   const seen = new Set()
   const seenSourceRecords = new Set()
   const newest = new Map()
@@ -99,7 +106,7 @@ export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
     seen.add(String(row.id))
     const key = `${row.etab_uai || row.etab_nom}|${row.commune}|${row.nmc}`
     if (newest.has(key) && String(row.annee || '') < newest.get(key)) return false
-    if (!nationalFormationMatches(row, profile, department)) return false
+    if (!nationalFormationMatches(row, profile, departments)) return false
     if (row.annee && row.gta && row.etab_uai) {
       const sourceKey = [row.annee, row.gta, row.etab_uai].join('|')
       if (seenSourceRecords.has(sourceKey)) return false
@@ -109,12 +116,23 @@ export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
   }).map((raw) => {
     const level = inferNationalStudyLevel(raw)
     const relevance = scoreNationalFormation(raw, relevanceProfile, profile)
-    const recommended = relevance.relevant && nationalFormationMatches(raw, profile, department)
+    const geographicLevelMatch = nationalFormationMatches(raw, profile, departments)
+    const exploratory = !relevance.relevant && relevanceProfile.reviewed
+      ? scoreNationalFormation(raw, explorationProfile, profile)
+      : relevance
+    const recommended = (relevance.relevant || exploratory.relevant) && geographicLevelMatch
+    const score = relevance.relevant
+      ? relevance.score
+      : exploratory.relevant
+        ? Math.min(BEST_MATCH_MIN_SCORE - 1, exploratory.score)
+        : null
+    const matchReason = relevance.relevant ? relevance.reason : exploratory.reason
     return {
       key: `national-${raw.id}`, id: raw.id, source: 'national',
       title: getNationalFormationTitle(raw), school: raw.etab_nom, city: raw.commune || raw.departement,
       level: getNationalAcademicGrade(raw) === 'master' ? 'Grade master' : getDiplomaFamily(raw) || (level ? `Bac +${level}` : ''),
-      score: recommended ? relevance.score : null, reason: recommended ? relevance.reason : '',
+      score: recommended ? score : null, reason: recommended ? matchReason : '',
+      exploratory: recommended && !relevance.relevant,
       href: `/formations/${getFormationSlug(raw)}`, externalHref: externalFormationHref(raw.etab_url || raw.fiche),
       raw
     }

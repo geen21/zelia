@@ -3,7 +3,7 @@ import { supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken } from '../middleware/auth.js'
 import { fetchActivePartnerFormations, matchPartnerFormations } from '../utils/partnerMatching.js'
 import { notifyPortalLeads, SHARING_VERSION } from '../utils/schoolDashboard.js'
-import { getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
+import { getStudyDepartmentCodes, parseDepartmentSelection, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
 import { createFormationRequestRouter } from './formationRequests.js'
 
 const router = express.Router()
@@ -112,22 +112,22 @@ router.get('/matched', authenticateToken, async (req, res) => {
     const departmentCode = pickFirstValue('orientation_department') || profile?.department || ''
     const departmentName = pickFirstValue('orientation_department_name') || institutionData.department_name || ''
     const requestedDepartment = pickFirstValue(STUDY_DEPARTMENT_QUESTION_ID)
-    if (requestedDepartment && !getDepartmentCode(requestedDepartment)) {
-      return res.status(400).json({ error: 'Le département souhaité pour les études est invalide.' })
+    if (!parseDepartmentSelection(requestedDepartment).valid) {
+      return res.status(400).json({ error: 'Les départements souhaités pour les études sont invalides.' })
     }
-    const searchDepartment = getStudyDepartmentCode(
+    const searchDepartments = getStudyDepartmentCodes(
       { study_location: studyLocation, study_department: requestedDepartment },
       { code: departmentCode, name: departmentName }
     )
 
-    if (studyLocation === 'near_home' && !searchDepartment) {
-      return res.status(400).json({ error: 'Renseigne un département reconnu pour rechercher près de chez toi.' })
+    if (studyLocation === 'near_home' && !searchDepartments.length) {
+      return res.status(400).json({ error: 'Renseigne au moins un département reconnu pour rechercher près de chez toi.' })
     }
 
-    const formations = await fetchActivePartnerFormations(supabaseAdmin, { resultsOnly: true, department: searchDepartment })
+    const formations = await fetchActivePartnerFormations(supabaseAdmin, { resultsOnly: true, department: searchDepartments })
 
     if (formations.length === 0) {
-      return res.json({ matched: [], userCity: storedCity || null, userDepartment: searchDepartment || null })
+      return res.json({ matched: [], userCity: storedCity || null, userDepartment: searchDepartments[0] || null, userDepartments: searchDepartments })
     }
 
     const { data: analysisResult, error: analysisError } = await supabaseAdmin
@@ -141,7 +141,7 @@ router.get('/matched', authenticateToken, async (req, res) => {
 
     const userCity = storedCity
     const matched = matchPartnerFormations(formations, { pickFirstValue, analysisResult, userCity })
-    res.json({ matched, userCity: userCity || null, userDepartment: searchDepartment || null })
+    res.json({ matched, userCity: userCity || null, userDepartment: searchDepartments[0] || null, userDepartments: searchDepartments })
   } catch (e) {
     console.error('GET /ecoles/matched error:', e)
     if (['42703', 'PGRST204'].includes(e.code) && String(e.message).includes('department')) {

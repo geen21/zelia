@@ -1,6 +1,9 @@
 import { PERSONALITY_SECTION_TITLES, readPersonalitySummary } from '../../client/src/lib/orientationPersonality.js'
 import { orientationHeadline } from '../../client/src/lib/orientationEvidence.js'
-import { enforceOrientationRecommendationQuality, readOrientationProposals, reviewOrientationProposals } from './orientationRecommendationGuard.js'
+import {
+  MIN_ORIENTATION_PROPOSALS, MIN_ORIENTATION_RECOMMENDATIONS,
+  enforceOrientationRecommendationQuality, readOrientationProposals, reviewOrientationProposals
+} from './orientationRecommendationGuard.js'
 import { zeliaGeminiText } from './zeliaGemini.js'
 
 const sectionKeys = ['motivation', 'learning', 'environment', 'nextSteps']
@@ -37,7 +40,7 @@ export function orientationAnalysisSchema(accepted, signals = {}, evidence) {
     personalitySummary: list(text, 2, 2),
     personalitySections: analysisProperties.personalitySections,
     skillsAssessment: text,
-    proposals: list(object({ title: text, skills: list(text, 3, 4), degree: text, signalIds: list(signalId, 1, 3) }), 1, 6)
+    proposals: list(object({ title: text, skills: list(text, 3, 4), degree: text, signalIds: list(signalId, 1, 3) }), MIN_ORIENTATION_PROPOSALS, 6)
   } : { ...analysisProperties }
   if (!evidence && signalId.enum.length) {
     properties.studyRecommendations = list(object({ degree: text, type: text, signalId }), 6, 6)
@@ -157,18 +160,24 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
     Object.assign(draft, recommendations)
   } else if (!readyForReview(accepted)) {
     draft.proposals = readOrientationProposals(result.proposals, signals)
-    if (!draft.proposals.length) issues.proposals = 'Donne au moins une paire avec une spécialité de diplôme précise et des signalIds valides.'
+    if (draft.proposals.length < MIN_ORIENTATION_PROPOSALS) {
+      issues.proposals = `Donne ${MIN_ORIENTATION_PROPOSALS} à 6 couples distincts avec une spécialité de diplôme précise et des signalIds valides.`
+    }
   } else {
     recommendations = reviewOrientationProposals(accepted.proposals, reply.checks, evidence, formationPreferences)
     if (typeof reply.portraitFits !== 'boolean' || !recommendations) {
       return { accepted, issues: ['Contrôle incomplet : vérifie le portrait et chaque paire exactement une fois avec son identifiant.'] }
     }
     const lead = recommendations.jobRecommendations[0]
-    if (!reply.portraitFits || !lead) {
+    const tooFewRecommendations = recommendations.jobRecommendations.length < MIN_ORIENTATION_RECOMMENDATIONS
+    if (!reply.portraitFits || !lead || tooFewRecommendations) {
       const corrections = []
       const retained = reply.portraitFits ? draft : { personalityType }
       if (!reply.portraitFits) corrections.push('Le portrait contredisait les réponses. Repars des activités et axes mesurés sans inventer de qualités.')
-      if (!lead) {
+      if (tooFewRecommendations) {
+        const pairs = accepted.proposals.map(({ title, degree }) => `${title} : ${degree}`)
+        corrections.push(`Seulement ${recommendations.jobRecommendations.length} piste(s) métier–diplôme ont été confirmées. Paires non confirmées ou à renforcer : ${JSON.stringify(pairs)}. Propose au moins ${MIN_ORIENTATION_RECOMMENDATIONS} pistes distinctes et vérifiables, sans inventer d’autres envies.`)
+      } else if (!lead) {
         const pairs = accepted.proposals.map(({ title, degree }) => `${title} : ${degree}`)
         corrections.push(`Paires non confirmées : ${JSON.stringify(pairs)}. Revois les métiers, diplômes et repères, en incluant le projet explicite s’il existe.`)
       } else if (recommendations.jobRecommendations.length === accepted.proposals.length) {

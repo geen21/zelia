@@ -169,6 +169,7 @@ try {
     for (let index = 0; index < 6; index += 1) {
       await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${index + 1} / 6`)
       await page.locator('.choice-card button').first().click()
+      if (index === 4) await page.getByLabel('Départements d’études', { exact: true }).selectOption('75')
       if ([1, 3, 4, 5].includes(index)) {
         await page.getByRole('button', { name: 'Continuer', exact: true }).evaluate((button) => { button.click(); button.click() })
       }
@@ -186,8 +187,8 @@ try {
     await page.getByLabel('Prénom', { exact: true }).fill('Camille')
     await page.getByLabel('Nom', { exact: true }).fill('Martin')
     await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
-    await page.getByLabel('Département', { exact: true }).selectOption('75')
-    await expect(page.locator('input[type=tel]')).toHaveCount(0)
+    await expect(page.getByLabel('Département', { exact: true })).toHaveCount(0)
+    await expect(page.locator('input[type=tel]')).toHaveCount(1)
     await page.getByLabel('Email', { exact: true }).fill('private@example.test')
     await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
     await page.getByRole('checkbox').first().check()

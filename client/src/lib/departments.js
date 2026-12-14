@@ -114,20 +114,58 @@ const departmentCodes = new Map(DEPARTMENTS.flatMap(([code, name]) => [
   [normalizeDepartmentKey(name), code]
 ]))
 
-export function getDepartmentCode(department = {}) {
-  const values = typeof department === 'string' || typeof department === 'number'
-    ? [department]
-    : [department?.code, department?.name, department?.department, department?.department_name]
-  for (const value of values) {
-    const code = departmentCodes.get(normalizeDepartmentKey(value))
-    if (code) return code
+export function parseDepartmentSelection(value = '') {
+  let decoded = value
+  let valid = true
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text) return { codes: [], valid: true }
+    if (text.startsWith('[')) {
+      try {
+        decoded = JSON.parse(text)
+        if (!Array.isArray(decoded)) valid = false
+      } catch {
+        return { codes: [], valid: false }
+      }
+    } else if (/[,;|]/.test(text)) {
+      decoded = text.split(/[,;|]/)
+    }
   }
-  return ''
+  const values = Array.isArray(decoded)
+    ? decoded.flatMap((item) => Array.isArray(item) ? item : [item])
+    : typeof decoded === 'object' && decoded !== null
+      ? [decoded.code, decoded.name, decoded.department, decoded.department_name]
+      : [decoded]
+  const codes = []
+  for (const item of values) {
+    if (item == null || String(item).trim() === '') continue
+    const code = departmentCodes.get(normalizeDepartmentKey(item))
+    if (!code) {
+      valid = false
+      continue
+    }
+    if (!codes.includes(code)) codes.push(code)
+  }
+  return { codes, valid }
+}
+
+export function getDepartmentCodes(department = {}) {
+  return parseDepartmentSelection(department).codes
+}
+
+export function getDepartmentCode(department = {}) {
+  return getDepartmentCodes(department)[0] || ''
 }
 
 export const STUDY_DEPARTMENT_QUESTION_ID = 'orientation_study_department'
 
+export function getStudyDepartmentCodes(profile = {}, residence = profile.department) {
+  const selected = getDepartmentCodes(profile.study_department)
+  if (selected.length) return selected
+  const fallback = profile.study_location === 'near_home' ? getDepartmentCodes(residence) : []
+  return fallback
+}
+
 export function getStudyDepartmentCode(profile = {}, residence = profile.department) {
-  return getDepartmentCode(profile.study_department)
-    || (profile.study_location === 'near_home' ? getDepartmentCode(residence) : '')
+  return getStudyDepartmentCodes(profile, residence)[0] || ''
 }

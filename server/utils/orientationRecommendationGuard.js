@@ -1,6 +1,9 @@
 import { formationDegree } from '../../client/src/lib/orientationEvidence.js'
 import { studyTerms } from '../../client/src/lib/formationRelevance.js'
 
+export const MIN_ORIENTATION_PROPOSALS = 4
+export const MIN_ORIENTATION_RECOMMENDATIONS = 3
+
 export const JOB_TITLE_GUIDELINES = `Utilise uniquement des métiers bien établis et reconnus en France, avec leur intitulé usuel en français, compréhensible par un collégien.
 Privilégie des noms courts et simples, sans jargon, anglicisme évitable, acronyme non expliqué ni accumulation de spécialités.
 N'invente jamais de métier, de titre valorisant ou de rôle hybride pour coller au profil. Ne combine pas plusieurs métiers dans un même intitulé.

@@ -13,7 +13,8 @@ import {
 import './Login.css'
 import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
-import { DEPARTMENTS } from '../lib/departments.js'
+import { DEPARTMENTS, getDepartmentCodes } from '../lib/departments.js'
+import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
 import { queueAuthAnalyticsEvent, trackSiteEvent } from '../lib/analytics.js'
 
 const ORIENTATION_PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
@@ -34,6 +35,7 @@ function getStoredOrientationIdentity() {
 export default function Register() {
   const [email, setEmail] = useState(() => localStorage.getItem('pending_registration_email') || '')
   const [password, setPassword] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
   const [identity, setIdentity] = useState(() => getStoredOrientationIdentity())
   const [departmentCode, setDepartmentCode] = useState(() => {
     try { return JSON.parse(localStorage.getItem('registration_department') || '{}')?.code || '' } catch { return '' }
@@ -47,6 +49,10 @@ export default function Register() {
   const [params] = useSearchParams()
   const after = useMemo(() => params.get('after') || '', [params])
   const cache = useMemo(() => getOnboardingCache(), [])
+  const registrationStudyLocation = cache.microProfile?.study_location === 'near_home'
+    ? 'near_home'
+    : cache.microProfile?.study_location ? 'both' : ''
+  const needsRegistrationDepartment = registrationStudyLocation !== 'near_home'
   const selectedDepartment = useMemo(() => {
     const match = DEPARTMENTS.find(([code]) => code === departmentCode)
     return match ? { code: match[0], name: match[1] } : { code: '', name: '' }
@@ -54,8 +60,10 @@ export default function Register() {
   const hasOrientationCache = cache.answers.length > 0 || Boolean(cache.avatarData)
 
   function persistDepartment() {
-    if (selectedDepartment.code) {
+    if (needsRegistrationDepartment && selectedDepartment.code) {
       localStorage.setItem('registration_department', JSON.stringify(selectedDepartment))
+    } else if (!needsRegistrationDepartment) {
+      localStorage.removeItem('registration_department')
     }
   }
 
@@ -82,8 +90,12 @@ export default function Register() {
       setError('Indique ton prénom et ton nom pour continuer.')
       return null
     }
-    if (!selectedDepartment.code) {
+    if (needsRegistrationDepartment && !selectedDepartment.code) {
       setError('Sélectionne ton département pour continuer.')
+      return null
+    }
+    if (phoneNumber && !isValidPhoneNumber(phoneNumber)) {
+      setError('Indique un numéro de téléphone valide ou laisse ce champ vide.')
       return null
     }
     if (!acceptTerms) {
@@ -115,12 +127,18 @@ export default function Register() {
 
     try {
       const onboardingCache = getOnboardingCache()
+      const normalizedPhone = normalizePhoneNumber(phoneNumber)
       const userData = {
         profile_type: 'student',
         first_name: completeIdentity.firstName,
         last_name: completeIdentity.lastName,
-        department: selectedDepartment.code,
-        department_name: selectedDepartment.name,
+        ...(needsRegistrationDepartment && selectedDepartment.code ? {
+          department: selectedDepartment.code,
+          department_name: selectedDepartment.name
+        } : {}),
+        ...(registrationStudyLocation ? { study_location: registrationStudyLocation } : {}),
+        study_departments: getDepartmentCodes(cache.microProfile?.study_department),
+        ...(normalizedPhone ? { phone_number: normalizedPhone } : {}),
         accept_data_transfer: acceptDataTransfer,
         accept_terms: acceptTerms,
         termsAcceptedAt: new Date().toISOString()
@@ -149,10 +167,11 @@ export default function Register() {
           first_name: completeIdentity.firstName,
           last_name: completeIdentity.lastName,
           contact_preference: acceptDataTransfer,
-          department: selectedDepartment.code,
+          ...(needsRegistrationDepartment && selectedDepartment.code ? { department: selectedDepartment.code } : {}),
+          ...(normalizedPhone ? { phone_number: normalizedPhone } : {}),
           institution_data: {
             profile_type: 'student',
-            department_name: selectedDepartment.name,
+            ...(needsRegistrationDepartment && selectedDepartment.name ? { department_name: selectedDepartment.name } : {}),
             accept_terms: acceptTerms,
             accept_data_transfer: acceptDataTransfer,
             terms_accepted_at: userData.termsAcceptedAt
@@ -218,19 +237,33 @@ export default function Register() {
                 required
               />
             </label>
+            {needsRegistrationDepartment && (
+              <label>
+                <span id="registration-department-label">Département</span>
+                <select
+                  aria-labelledby="registration-department-label"
+                  value={departmentCode}
+                  onChange={(event) => setDepartmentCode(event.target.value)}
+                  required
+                >
+                  <option value="">Choisir mon département</option>
+                  {DEPARTMENTS.map(([code, name]) => (
+                    <option key={code} value={code}>{code} - {name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
-              <span id="registration-department-label">Département</span>
-              <select
-                aria-labelledby="registration-department-label"
-                value={departmentCode}
-                onChange={(event) => setDepartmentCode(event.target.value)}
-                required
-              >
-                <option value="">Choisir mon département</option>
-                {DEPARTMENTS.map(([code, name]) => (
-                  <option key={code} value={code}>{code} - {name}</option>
-                ))}
-              </select>
+              <span>Téléphone (facultatif)</span>
+              <input
+                type="tel"
+                value={phoneNumber}
+                onChange={(event) => setPhoneNumber(event.target.value)}
+                placeholder="06 12 34 56 78"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={32}
+              />
             </label>
             <label>
               <span>Email</span>

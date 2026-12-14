@@ -1,8 +1,12 @@
-import { NATIONAL_CODE_SUBJECTS, NATIONAL_FORMAT_PATTERNS, getNationalStudyLevels, nationalFormationMatches, resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
+import {
+  NATIONAL_CODE_SUBJECTS, NATIONAL_FORMAT_PATTERNS, getNationalStudyLevels,
+  nationalFormationMatches, resolveNationalDepartments, resolveNationalDepartmentCodes
+} from '../../client/src/lib/nationalFormationMatching.js'
+import { parseDepartmentSelection } from '../../client/src/lib/departments.js'
 import { normalizeRelevanceText } from '../../client/src/lib/formationRelevance.js'
 import { canonicalFormationColumns, requireFormationCanonicals } from './formationCanonical.js'
 
-const COLUMNS = 'id,nmc,nm,fl,tf,app,int,aut,etab_nom,etab_uai,region,departement,commune,fiche,etab_url,annee,image,email,code_formation'
+const COLUMNS = 'id,nmc,nm,fl,tf,app,int,aut,etab_nom,etab_uai,region,departement,code_departement,commune,fiche,etab_url,annee,image,email,code_formation'
 const LEVEL_PATTERNS = {
   1: ['CAP*', '*Bac*pro*'],
   2: ['BTS*', 'DUT*', 'DEUST*', 'BPJEPS*'],
@@ -27,10 +31,14 @@ const GENERIC = new Set(['bts', 'but', 'dut', 'bac', 'licence', 'master', 'bache
 const quote = (value) => `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 const literal = (value) => String(value).replace(/[\\%_*]/g, '\\$&')
 
-function applyConstraints(query, profile, department) {
-  if (department) {
-    const variants = [...new Set([department, department.replace(/[’‘]/g, "'")])]
-    query = query.or(variants.map((name) => `departement.ilike.${quote(name)}`).join(','))
+function applyConstraints(query, profile, department = '', departmentCode = '') {
+  const departments = (Array.isArray(department) ? department : [department]).filter(Boolean)
+  const departmentCodes = (Array.isArray(departmentCode) ? departmentCode : [departmentCode]).filter(Boolean)
+  if (departments.length || departmentCodes.length) {
+    const filters = departmentCodes.map((code) => `code_departement.eq.${quote(code)}`)
+    filters.push(...departments.flatMap((name) => [...new Set([name, name.replace(/[’‘]/g, "'")])]
+      .map((variant) => `departement.ilike.${quote(variant)}`)))
+    query = query.or(filters.join(','))
   }
   const levels = getNationalStudyLevels(profile)
   if (levels.length) {
@@ -53,10 +61,17 @@ export function parseNationalSearch(query) {
   const levels = String(query.study_levels || '').split(',').filter(Boolean).map(Number)
   if (levels.some((level) => !Object.hasOwn(LEVEL_PATTERNS, level))) throw new Error('Niveau de formation invalide.')
   const formats = String(query.formation_formats || '').split(',').filter(Boolean).slice(0, 3)
-  const department = query.departement ? resolveNationalDepartment(query.departement) : ''
-  if (query.departement && !department) throw new Error('Département inconnu : précise un département français valide.')
+  const selectedDepartments = query.departement ? parseDepartmentSelection(query.departement) : { codes: [], valid: true }
+  if (query.departement && (!selectedDepartments.valid || !selectedDepartments.codes.length)) {
+    throw new Error('Département inconnu : précise un ou plusieurs départements français valides.')
+  }
+  const departmentCodes = resolveNationalDepartmentCodes(selectedDepartments.codes)
+  const departments = resolveNationalDepartments(selectedDepartments.codes)
   return {
-    department,
+    department: departments[0] || '',
+    departmentCode: departmentCodes[0] || '',
+    departments,
+    departmentCodes,
     profile: {
       formation_preferences: formats,
       study_levels: levels
@@ -64,7 +79,9 @@ export function parseNationalSearch(query) {
   }
 }
 
-export async function searchNationalFormations(db, { q = '', department, profile, pageSize = 24, from = 0 }) {
+export async function searchNationalFormations(db, {
+  q = '', department, departmentCode = '', departments = [], departmentCodes = [], profile, pageSize = 24, from = 0
+}) {
   const signal = AbortSignal.timeout(2500)
   const words = [...new Set((String(q).match(/[\p{L}\p{N}]+/gu) || [])
     .filter((word) => word.length >= 3 && !GENERIC.has(normalizeRelevanceText(word))))].slice(0, 5)
@@ -76,7 +93,16 @@ export async function searchNationalFormations(db, { q = '', department, profile
       .map(([code]) => code)
     return [word, ...(SUBJECT_ALIASES[normalized] || []), ...codes]
   }))]
-  let direct = applyConstraints(db.from('formation_france').select(canonicalFormationColumns(COLUMNS)), profile, department)
+  const effectiveDepartments = departments.length ? departments : (department ? [department] : [])
+  const effectiveDepartmentCodes = departmentCodes.length ? departmentCodes
+    : departmentCode ? [departmentCode]
+      : resolveNationalDepartmentCodes(department)
+  let direct = applyConstraints(
+    db.from('formation_france').select(canonicalFormationColumns(COLUMNS)),
+    profile,
+    effectiveDepartments,
+    effectiveDepartmentCodes
+  )
   if (terms.length) {
     direct = direct.or(terms.map((term) => `nmc.ilike.${quote(`*${literal(term)}*`)}`).join(','))
   }
@@ -87,23 +113,25 @@ export async function searchNationalFormations(db, { q = '', department, profile
   const levels = getNationalStudyLevels(profile)
   const doctorateOnly = levels.length === 1 && levels[0] === 8
   const discover = from === 0 && (words.length || doctorateOnly)
-  const [directResult, titleResult] = await Promise.all([
-    direct.abortSignal(signal),
-    discover
-      ? db.rpc('search_formations_simple', {
-        p_keyword: doctorateOnly ? 'doctorat' : words[0], p_department: department || null, p_limit: 50
-      }).abortSignal(signal)
-      : Promise.resolve({ data: [], error: null })
-  ])
+  const titleDepartments = effectiveDepartments.length === 1 ? effectiveDepartments : [null]
+  const directRequest = Promise.resolve(direct.abortSignal(signal))
+  const titleRequests = discover
+    ? Promise.all(titleDepartments.map((departmentName) => db.rpc('search_formations_simple', {
+      p_keyword: doctorateOnly ? 'doctorat' : words[0], p_department: departmentName, p_limit: 50
+    }).abortSignal(signal)))
+    : Promise.resolve([])
+  const [directResult, titleResults] = await Promise.all([directRequest, titleRequests])
   if (directResult.error) throw new Error(directResult.error.message, { cause: directResult.error })
-  if (titleResult.error) throw new Error(titleResult.error.message, { cause: titleResult.error })
+  const titleError = titleResults.find((result) => result.error)?.error
+  if (titleError) throw new Error(titleError.message, { cause: titleError })
   const rows = new Map((directResult.data || []).map((row) => [String(row.id), row]))
-  const missing = [...new Set((titleResult.data || [])
+  const titleRows = titleResults.flatMap((result) => result.data || [])
+  const missing = [...new Set(titleRows
     .filter((row) => !rows.has(String(row.id))).map((row) => row.id))]
   if (missing.length) {
     const extra = await applyConstraints(db.from('formation_france').select(canonicalFormationColumns(COLUMNS)).in('id', missing), {
       formation_preferences: [], study_levels: []
-    }, department)
+    }, effectiveDepartments, effectiveDepartmentCodes)
       .abortSignal(signal)
     if (extra.error) throw new Error(extra.error.message, { cause: extra.error })
     for (const row of extra.data || []) rows.set(String(row.id), row)
@@ -123,6 +151,10 @@ export async function searchNationalFormations(db, { q = '', department, profile
       unique.add(key)
       return true
     })
-  const items = candidates.filter((row) => nationalFormationMatches(row, profile, department))
+  const items = candidates.filter((row) => nationalFormationMatches(
+    row,
+    profile,
+    effectiveDepartmentCodes.length ? effectiveDepartmentCodes.join(',') : effectiveDepartments.join(',')
+  ))
   return { items: items.slice(0, pageSize), total: null, has_more: (directResult.data || []).length > pageSize, page_size: pageSize }
 }

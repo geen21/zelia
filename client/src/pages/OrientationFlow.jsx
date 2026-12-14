@@ -31,7 +31,6 @@ import {
   PiPath,
   PiShieldCheck,
   PiStorefront,
-  PiTrain,
   PiTranslate,
   PiWrench
 } from 'react-icons/pi'
@@ -44,14 +43,13 @@ import OrientationMilestoneReward from '../components/OrientationMilestoneReward
 import OrientationFormationResults, { FormationInterestHint } from '../components/OrientationFormationResults.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
 import OrientationCallback from '../components/OrientationCallback.jsx'
-import OrientationPartnerContact from '../components/OrientationPartnerContact.jsx'
 import OrientationResultsFeedback from '../components/OrientationResultsFeedback.jsx'
 import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
 import { CAREER_DOMAIN_LABELS } from '../lib/orientationEvidence.js'
 import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
-import { getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartment } from '../lib/nationalFormationMatching.js'
-import { DEPARTMENTS, getDepartmentCode, getStudyDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
+import { getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartments } from '../lib/nationalFormationMatching.js'
+import { getDepartmentCode, getDepartmentCodes, getStudyDepartmentCodes, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
 import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
 import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers } from '../lib/personas.js'
@@ -219,7 +217,6 @@ const MICRO_STEPS = [
     title: 'Où aimerais-tu étudier ?',
     options: [
       { label: 'Près de chez moi', value: 'near_home', icon: PiHouseLine },
-      { label: 'Changer de ville', value: 'move_city', icon: PiTrain },
       { label: "N'importe où", value: 'both', icon: PiGlobeHemisphereWest }
     ]
   },
@@ -270,12 +267,14 @@ function buildCareerDomainSignal(profile = {}) {
 }
 
 function buildOrientationSearchProfile(profile = {}) {
+  const studyDepartments = getDepartmentCodes(profile.study_department)
   return {
     gradeConfidence: String(profile.grade_confidence || '').trim(),
     schoolLevel: String(profile.school_level || '').trim(),
     targetLevel: String(profile.target_level || '').trim(),
     studyLocation: String(profile.study_location || '').trim(),
-    studyDepartment: getDepartmentCode(profile.study_department),
+    studyDepartment: studyDepartments[0] || '',
+    studyDepartments,
     strongSubjects: getSelectedOptionLabels(STRONG_SUBJECT_OPTIONS, profile.strong_subjects),
     formationPreferences: getSelectedFormationPreferenceOptions(profile).map((option) => option.label),
     careerDomains: getSelectedOptionLabels(CAREER_DOMAIN_OPTIONS, profile.career_domains)
@@ -287,7 +286,9 @@ function sanitizeMicroProfileForIntent(profile, intent) {
   const allowedIds = new Set(getMicroStepsForIntent(intent).map((step) => step.id))
   const sanitized = Object.fromEntries(Object.entries(profile).filter(([key]) => allowedIds.has(key)))
   if (Object.hasOwn(sanitized, 'career_domains')) sanitized.career_domains = getSelectedCareerDomainOptions(sanitized).map(({ value }) => value)
-  if (Object.hasOwn(profile, 'study_department')) sanitized.study_department = getDepartmentCode(profile.study_department)
+  if (sanitized.study_location === 'move_city') sanitized.study_location = 'both'
+  if (Object.hasOwn(profile, 'study_department')) sanitized.study_department = getDepartmentCodes(profile.study_department)
+  if (sanitized.study_location !== 'near_home') delete sanitized.study_department
   return sanitized
 }
 
@@ -402,9 +403,9 @@ function getCandidateCity(candidate) {
 }
 
 function filterNearHomeCandidates(candidates, profile = {}, department = {}) {
-  const code = getStudyDepartmentCode(profile, department)
-  if (!code) return profile.study_location === 'near_home' ? [] : candidates
-  return candidates.filter((candidate) => getDepartmentCode(candidate?.raw?.department) === code)
+  const codes = getStudyDepartmentCodes(profile, department)
+  if (!codes.length) return profile.study_location === 'near_home' ? [] : candidates
+  return candidates.filter((candidate) => codes.includes(getDepartmentCode(candidate?.raw?.department)))
 }
 
 function limitPartnerCandidates(candidates, maxCount = MAX_PARTNER_FINAL_RESULTS) {
@@ -511,22 +512,6 @@ function cacheFormationSelection(candidates) {
   } catch (storageError) {
     console.warn('Orientation selection cache update failed', storageError)
   }
-}
-
-function selectedPartnerSchoolLabels(candidates) {
-  const schools = new Map()
-  candidates.forEach((candidate) => {
-    const school = getCandidateSchoolTitle(candidate)
-    const departmentCode = getDepartmentCode(candidate.raw?.department)
-    const department = DEPARTMENTS.find(([code]) => code === departmentCode)?.[1]
-    const location = department || candidate.raw?.city
-    const key = normalizeDiversityText(school)
-    if (!schools.has(key)) schools.set(key, { school, locations: new Set() })
-    if (location) schools.get(key).locations.add(location)
-  })
-  const formatter = new Intl.ListFormat('fr', { type: 'conjunction' })
-  return [...schools.values()].map(({ school, locations }) =>
-    locations.size ? `${school} (${formatter.format(locations)})` : school)
 }
 
 function formationSuggestionKeys(candidate) {
@@ -1385,6 +1370,8 @@ function isConcreteFinalCandidate(candidate) {
 }
 
 function getFormationSearchDepartment(department = {}) {
+  const code = getDepartmentCode(department)
+  if (code) return code
   const name = String(department.name || department.department_name || '').trim()
   if (name && !/^\d/.test(name)) return name
   const city = String(department.city || department.ville || department.commune || '').trim()
@@ -1541,7 +1528,6 @@ export default function OrientationFlow() {
   const [selectionSaveError, setSelectionSaveError] = useState('')
   const [syncingLikes, setSyncingLikes] = useState(false)
   const [likeFailure, setLikeFailure] = useState(null)
-  const [partnerContactOpen, setPartnerContactOpen] = useState(false)
   const [questions, setQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [questionDirection, setQuestionDirection] = useState('forward')
@@ -1603,12 +1589,11 @@ export default function OrientationFlow() {
   }, [currentFormations, earlierFormations])
   const formationCandidates = useMemo(() => [...retainedFormations, ...currentFormations], [retainedFormations, currentFormations])
   const selectedFormations = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id))
-  const selectedPartnerFormations = selectedFormations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
   const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
   const selectionBusy = savingSelection || syncingLikes
   const advisorRequested = new URLSearchParams(location.search).get('etape') === 'conseiller'
-  const advisorOpen = phase === 'results' && selectionConfirmed && advisorRequested && !partnerContactOpen
-  const reviewHidden = partnerContactOpen || advisorOpen
+  const advisorOpen = phase === 'results' && selectionConfirmed && advisorRequested
+  const reviewHidden = advisorOpen
   // Settle both sources before showing the list, so partner cards won't
   // move the heart buttons under the user's pointer.
   const formationResultsReady = dbFormationsResolved && partnerFormationsResolved
@@ -1706,10 +1691,9 @@ export default function OrientationFlow() {
     if (phase === 'intro') return 'Bienvenue'
     if (phase === 'questions') return `Question ${Math.min(questionIndex + 1, questions.length)} / ${questions.length}`
     if (phase === 'info') return `Préférences ${infoIndex + 1} / ${Math.max(activeMicroSteps.length, 1)}`
-    if (partnerContactOpen) return 'Rappel par les écoles'
     if (advisorOpen) return 'Rendez-vous avec Zélia'
     return 'Ton bilan Zélia'
-  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length, partnerContactOpen, advisorOpen])
+  }, [phase, questionIndex, questions.length, infoIndex, activeMicroSteps.length, advisorOpen])
 
   useEffect(() => {
     if (loading || error || !phase) return
@@ -1951,7 +1935,6 @@ export default function OrientationFlow() {
       setLikedFormationIds(savedLikeIds.current)
       setLikeFailure(null)
       setConfirmedSelectionKey(null)
-      setPartnerContactOpen(false)
       setSelectionSaveError('')
       setDbFormationsResolved(false)
       setPartnerFormationsResolved(false)
@@ -2147,11 +2130,6 @@ export default function OrientationFlow() {
       }
       return
     }
-    if (phase === 'results' && partnerContactOpen) {
-      setPartnerContactOpen(false)
-      setSelectionSaveError('')
-      return
-    }
     lastAnswerAt.current = -Infinity
     completedMicroStep.current = null
     focusStepRef.current = true
@@ -2193,8 +2171,12 @@ export default function OrientationFlow() {
   const fetchTableCandidates = async (plans, pageSize = 8, intentValue = intent, searchContext = {}) => {
     const shouldSearchFormations = intentValue === 'formations' || intentValue === 'both'
     const nearHome = searchContext.studyLocation === 'near_home'
-    const requestedDepartment = resolveNationalDepartment(searchContext.profile?.study_department)
-    const formationDepartment = requestedDepartment || (nearHome ? getFormationSearchDepartment(searchContext.department || {}) : '')
+    const requestedDepartments = getDepartmentCodes(searchContext.profile?.study_department)
+    const fallbackDepartment = nearHome ? getFormationSearchDepartment(searchContext.department || {}) : ''
+    const formationDepartments = requestedDepartments.length
+      ? requestedDepartments
+      : getDepartmentCodes(fallbackDepartment)
+    const formationDepartment = formationDepartments.join(',')
     const targetLevel = getTargetStudyLevel(searchContext.profile || searchContext)
     const requestCache = new Map()
 
@@ -2303,11 +2285,15 @@ export default function OrientationFlow() {
 
   const loadFormationSuggestions = useCallback(async (profile, department, { queries, signal } = {}) => {
     const nearHome = profile.study_location === 'near_home'
-    const departmentName = resolveNationalDepartment(getStudyDepartmentCode(profile, department))
-    if (nearHome && !departmentName) throw new Error('Précise ton département pour rechercher près de chez toi.')
-    const context = { analysis: analysisData, profile: { ...profile, department: departmentName } }
+    const departmentCodes = getStudyDepartmentCodes(profile, department)
+    const departmentNames = resolveNationalDepartments(departmentCodes)
+    if (nearHome && !departmentCodes.length) throw new Error('Précise au moins un département pour rechercher près de chez toi.')
+    const context = {
+      analysis: analysisData,
+      profile: { ...profile, department: departmentNames.join(', '), code_departement: departmentCodes.join(',') }
+    }
     const result = await loadExplorerCatalog(orientationAPI.searchFormations, {
-      context, department: departmentName, pageSize: 30, queries, signal
+      context, department: departmentCodes, pageSize: 30, queries, signal
     })
     if (!result) return null
     if (result.errors.length && !result.rows.length) throw result.errors[0]
@@ -2522,16 +2508,10 @@ export default function OrientationFlow() {
       openAdvisor()
       return
     }
-    if (selectedPartnerFormations.length > 0) {
-      setSelectionSaveError('')
-      resultsReturnScroll.current = window.scrollY
-      setPartnerContactOpen(true)
-      return
-    }
     return confirmFormationSelection()
   }
 
-  const confirmFormationSelection = async (partnerPhone) => {
+  const confirmFormationSelection = async () => {
     if (formationsBusy || refreshController.current || selectionConfirmed || selectionInFlight.current || pendingLikes.current) return
     selectionInFlight.current = true
     setSavingSelection(true)
@@ -2539,7 +2519,7 @@ export default function OrientationFlow() {
     const ids = new Set(selectedFormations.map((candidate) => candidate.id))
     const candidates = selectionSnapshot(ids, true)
     try {
-      const { data } = await usersAPI.saveOrientationSelection(candidates, partnerPhone)
+      const { data } = await usersAPI.saveOrientationSelection(candidates)
       if (data?.message !== 'Saved') throw new Error('Missing orientation selection confirmation')
     } catch (saveError) {
       console.error('Orientation selection save failed', saveError.response?.status || saveError.name)
@@ -2551,7 +2531,6 @@ export default function OrientationFlow() {
     }
     cacheFormationSelection(candidates)
     savedLikeIds.current = ids
-    setPartnerContactOpen(false)
     setLikedFormationIds(ids)
     setConfirmedSelectionKey(selectionKey(ids))
     trackOrientationEvent('orientation_step_completed', {
@@ -2569,9 +2548,19 @@ export default function OrientationFlow() {
     completedMicroStep.current = completedStep.id
     const selection = nextProfile[completedStep.id]
     const selectionCount = Array.isArray(selection) ? selection.length : selection ? 1 : 0
-    const submittedProfile = completedStep?.id === 'formation_preferences'
+    let submittedProfile = completedStep?.id === 'formation_preferences'
       ? { ...nextProfile, formation_preferences: getVisibleFormationPreferences(nextProfile.formation_preferences) }
       : nextProfile
+    if (completedStep.id === LOCATION_STEP_ID) {
+      const studyLocation = submittedProfile.study_location === 'near_home' ? 'near_home' : 'both'
+      submittedProfile = {
+        ...submittedProfile,
+        study_location: studyLocation,
+        ...(studyLocation === 'near_home'
+          ? { study_department: getDepartmentCodes(submittedProfile.study_department) }
+          : { study_department: [] })
+      }
+    }
     if (completedStep.id === 'formation_preferences' || completedStep.id === LOCATION_STEP_ID) {
       setMicroProfile(submittedProfile)
       localStorage.setItem('orientation_micro_profile', JSON.stringify(submittedProfile))
@@ -2609,7 +2598,11 @@ export default function OrientationFlow() {
     const nextValue = step.multi
       ? Array.from(new Set([...(Array.isArray(currentValue) ? currentValue : []), option.value]))
       : option.value
-    const nextProfile = { ...microProfile, [step.id]: nextValue }
+    const nextProfile = {
+      ...microProfile,
+      [step.id]: nextValue,
+      ...(step.id === LOCATION_STEP_ID && nextValue !== 'near_home' ? { study_department: [] } : {})
+    }
     setMicroProfile(nextProfile)
     localStorage.setItem('orientation_micro_profile', JSON.stringify(nextProfile))
 
@@ -2621,7 +2614,7 @@ export default function OrientationFlow() {
       { question_id: 'orientation_grade_confidence', question_text: 'Moyenne matières fortes', answer_text: profile.grade_confidence || '' },
       { question_id: 'orientation_school_level', question_text: 'Classe actuelle', answer_text: profile.school_level || '' },
       { question_id: 'orientation_study_location', question_text: 'Préférence géographique', answer_text: profile.study_location || '' },
-      { question_id: STUDY_DEPARTMENT_QUESTION_ID, question_text: 'Département souhaité pour les études', answer_text: getDepartmentCode(profile.study_department) },
+      { question_id: STUDY_DEPARTMENT_QUESTION_ID, question_text: 'Départements souhaités pour les études', answer_text: JSON.stringify(getDepartmentCodes(profile.study_department)) },
       { question_id: 'orientation_department', question_text: 'Département', answer_text: departmentOverride?.code || '' },
       { question_id: 'orientation_department_name', question_text: 'Département nom', answer_text: departmentOverride?.name || '' },
       { question_id: 'orientation_strong_subjects', question_text: 'Matières fortes', answer_text: JSON.stringify(profile.strong_subjects || []) },
@@ -2781,7 +2774,7 @@ export default function OrientationFlow() {
         </>
       )}
 
-      {formationResultsReady && !dbFormationsError && !getNationalStudyLevels(microProfile).length && !microProfile.study_department && microProfile.study_location !== 'near_home' && dbFormations.length === 0 && formationRecommendations.length > 0 && (
+      {formationResultsReady && !dbFormationsError && !getNationalStudyLevels(microProfile).length && !getDepartmentCodes(microProfile.study_department).length && microProfile.study_location !== 'near_home' && dbFormations.length === 0 && formationRecommendations.length > 0 && (
         <div className="persona-portrait-grid">
           {formationRecommendations.map((formation) => (
             <div key={formation.id} className="persona-portrait-tile">
@@ -2822,17 +2815,6 @@ export default function OrientationFlow() {
   const renderResults = () => {
     return (
       <>
-        {partnerContactOpen && (
-          <div className="orientation-stage orientation-partner-contact-stage">
-            <OrientationPartnerContact
-              schools={selectedPartnerSchoolLabels(selectedPartnerFormations)}
-              saving={savingSelection}
-              error={selectionSaveError}
-              onContinue={confirmFormationSelection}
-              onBack={goBack}
-            />
-          </div>
-        )}
         {advisorOpen && (
           <div className="orientation-stage orientation-advisor-stage">
             <OrientationCallback headingRef={advisorHeadingRef} onContinue={completeOrientation} />
@@ -2946,6 +2928,8 @@ export default function OrientationFlow() {
       ? getVisibleFormationPreferences(microProfile[step.id])
       : microProfile[step.id]
     const isLocation = step.id === LOCATION_STEP_ID
+    const isNearHomeLocation = isLocation && selected === 'near_home'
+    const selectedStudyDepartments = getDepartmentCodes(microProfile.study_department)
     const domainRequired = step.id === 'career_domains' && !hasDeclaredInterest(questions, answers)
     const selectedCount = Array.isArray(selected) ? selected.length : 0
     return (
@@ -2985,29 +2969,34 @@ export default function OrientationFlow() {
                 )
               })}
             </div>
-            {isLocation && (
+            {isNearHomeLocation && (
               <div className="orientation-department-field">
-                <label htmlFor="orientation-study-department">Département d’études (facultatif)</label>
+                <label htmlFor="orientation-study-department">Départements d’études</label>
                 <select
                   id="orientation-study-department"
-                  value={microProfile.study_department || ''}
+                  multiple
+                  required
+                  size={6}
+                  value={selectedStudyDepartments}
                   onChange={(event) => {
-                    const next = { ...microProfile, study_department: getDepartmentCode(event.target.value) }
+                    const next = {
+                      ...microProfile,
+                      study_department: Array.from(event.target.selectedOptions, ({ value }) => getDepartmentCode(value)).filter(Boolean)
+                    }
                     setMicroProfile(next)
                     localStorage.setItem('orientation_micro_profile', JSON.stringify(next))
                   }}
                   aria-describedby="orientation-study-department-hint"
                 >
-                  <option value="">Aucun département précis</option>
                   {STUDY_DEPARTMENT_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
                 </select>
-                <small id="orientation-study-department-hint">Si tu en choisis un, je cherche dans tout le département, pas juste dans les villes indiquées.</small>
+                <small id="orientation-study-department-hint">Tu peux sélectionner plusieurs départements. Je cherche dans tous ces départements, pas seulement dans les villes indiquées.</small>
               </div>
             )}
           </div>
         </div>
         {(step.multi || isLocation) && (
-          <button type="button" className="primary-action" disabled={domainRequired && !selectedCount} onClick={() => advanceMicroStep({
+          <button type="button" className="primary-action" disabled={(domainRequired && !selectedCount) || (isNearHomeLocation && !selectedStudyDepartments.length)} onClick={() => advanceMicroStep({
             ...microProfile, ...(isLocation ? { study_location: selected || 'both' } : {})
           })}>Continuer</button>
         )}

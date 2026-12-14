@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { parseNationalSearch, searchNationalFormations } from '../utils/nationalFormationSearch.js'
-import { getNationalAcademicGrade, getNationalStudyLevels, inferNationalStudyLevel, nationalFormationMatches, nationalSearchNotice, resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
+import {
+  getNationalAcademicGrade, getNationalStudyLevels, inferNationalStudyLevel,
+  nationalFormationMatches, nationalSearchNotice, resolveNationalDepartment,
+  resolveNationalDepartmentCode
+} from '../../client/src/lib/nationalFormationMatching.js'
 import { buildExplorerProfile, nationalExplorerCards, loadExplorerCatalog } from '../../client/src/lib/formationExplorer.js'
 
 function fixture({ rows = [], titles = [], error = null } = {}) {
@@ -23,7 +27,7 @@ function fixture({ rows = [], titles = [], error = null } = {}) {
 }
 
 test('national level inference reads actual catalogue codes without changing partner rules', () => {
-  for (const [nmc, level] of [['L1-Chimie', 3], ['L3-Droit', 3], ['M2-Informatique', 5], ['DNM-Numérique', 3], ['FI-BAC5', 5], ['BUT-Informatique', 3], ['BTS-SIO-App', 2], ['Doctorat biologie', 8]]) {
+  for (const [nmc, level] of [['L1-Chimie', 3], ['L3-Droit', 3], ['M2-Informatique', 5], ['DNM-Numérique', 3], ['FI-BAC5', 5], ['BUT-Informatique', 3], ['Bachelor communication', 3], ['BTS-SIO-App', 2], ['Doctorat biologie', 8]]) {
     assert.equal(inferNationalStudyLevel({ nmc }), level, nmc)
   }
   assert.equal(inferNationalStudyLevel({ nmc: 'BTS-SIO', aut: 'Poursuite possible en master ou doctorat' }), 2)
@@ -118,8 +122,13 @@ test('department codes resolve to names, never a reference city or substring', (
   assert.equal(resolveNationalDepartment('2A'), 'Corse-du-Sud')
   assert.equal(resolveNationalDepartment('971'), 'Guadeloupe')
   assert.equal(resolveNationalDepartment('75'), 'Paris')
+  assert.equal(resolveNationalDepartmentCode('26'), '26')
   assert.equal(resolveNationalDepartment('inconnu'), '')
   assert.equal(nationalFormationMatches({ departement: 'Isère', commune: 'Seyssinet-Pariset' }, {}, 'Paris'), false)
+  assert.equal(nationalFormationMatches({ code_departement: '26', departement: 'Valeur historique' }, {}, '26'), true)
+  const nearby = parseNationalSearch({ departement: '26,07' })
+  assert.deepEqual(nearby.departmentCodes, ['26', '07'])
+  assert.deepEqual(nearby.departments, ['Drôme', 'Ardèche'])
   assert.throws(() => parseNationalSearch({ departement: 'inconnu' }), /Département inconnu/)
   assert.throws(() => parseNationalSearch({ study_levels: '4,100' }), /Niveau/)
 })
@@ -157,11 +166,13 @@ test('geography and level are applied in SQL before the bounded page, sparse nmc
   assert.equal(query.get('limit'), '13')
   assert.equal(query.get('order'), 'annee.desc.nullslast,id.asc')
   const filters = query.getAll('or')
+  assert.ok(filters.some((filter) => filter.includes('code_departement.eq."06"')))
   assert.ok(filters.some((filter) => filter.includes('departement.ilike."Alpes-Maritimes"')))
   assert.ok(!filters.some((filter) => filter.includes('commune.ilike')))
   assert.ok(filters.some((filter) => filter.includes('BTS*')))
   assert.ok(filters.some((filter) => filter.includes('*SIO*')))
   assert.ok(query.get('select').includes('fl,tf,app,int,aut'))
+  assert.ok(query.get('select').includes('code_departement'))
   assert.equal(calls[1].body.p_department, 'Alpes-Maritimes')
   assert.equal(calls[1].body.p_limit, 50)
 })
@@ -217,9 +228,9 @@ test('saved multiple formats and mobility reach every national query, without si
   const result = await loadExplorerCatalog(async (params) => {
     calls.push(params)
     return { data: { items: [], has_more: false } }
-  }, { context: { profile, analysis: { studyRecommendations: [{ degree: 'Master informatique' }] } }, department: resolveNationalDepartment(profile.department) })
+  }, { context: { profile, analysis: { studyRecommendations: [{ degree: 'Master informatique' }] } }, department: resolveNationalDepartmentCode(profile.department) })
   assert.ok(calls.length > 0 && calls.length <= 3)
-  assert.ok(calls.every((call) => call.matching === 'profile' && call.study_levels === '5,8' && call.departement === 'Alpes-Maritimes'))
+  assert.ok(calls.every((call) => call.matching === 'profile' && call.study_levels === '5,8' && call.departement === '06'))
   assert.equal(result.errors.length, 0)
   assert.deepEqual(nationalExplorerCards([{ id: 2, nmc: 'L1-Informatique', departement: 'Paris' }], { profile }), [])
 })

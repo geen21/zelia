@@ -4,6 +4,9 @@
 
 1. En préproduction, appliquer [migration_orientation_attempts.sql](server/database/migration_orientation_attempts.sql)
    et [migrate_questions_v7.sql](server/database/migrate_questions_v7.sql) **avant** de déployer le serveur puis le client.
+   Réappliquer aussi [rpc_search_formations.sql](server/database/rpc_search_formations.sql)
+   après la création de `formation_france.code_departement`, afin que les recherches
+   catalogue utilisent le code (`26`) aussi bien que le libellé (`Drôme`).
    Conserver la v6 pour les anciens clients et les réponses historiques. Vérifier que
    `GET /api/questionnaire/questions?type=inscription_v7&limit=20` renvoie les questions 800 à 819
    avec cinq réponses chacune, dont « Je ne sais pas » sans score. Cinq questions sont des comparaisons
@@ -15,6 +18,10 @@
    être écrit ; une reprise ne doit pas remplacer les réponses. Les journaux `ORIENTATION_*`
    permettent de rapprocher les étapes par `attemptId`, sans enregistrer le contenu du questionnaire.
    Essayer aussi un parcours sans intérêt positif : il doit exiger au moins un univers à la dernière étape.
+   Pour un profil avec plusieurs univers, vérifier plusieurs formations dans le département
+   choisi : les pistes secondaires gardent un score inférieur à 80 et ne reçoivent pas le
+   badge de meilleure correspondance. Le bilan doit conserver au moins trois couples
+   métier–diplôme validés par les deux passages.
 3. En cas de retour arrière, conserver les colonnes, fonctions et protections en base ainsi que
    l'API compatible pendant la transition des clients. Les anciens bilans restent consultables ;
    un ancien client sans identifiant ne peut pas écraser le résultat d’un nouveau passage.
@@ -398,8 +405,10 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    après le portail école et les rattachements partenaires. Utiliser les
    migrations de cette version : la migration de dashboard conserve alors le
    déclencheur privé installé par celle des formulaires.
-2. Appliquer ou rejouer [la migration des dashboards partenaires](server/database/migration_partner_dashboards.sql)
-   avant le déploiement de l’API et du client. Elle ajoute l’enregistrement privé du numéro de rappel des offres partenaires.
+2. Appliquer ou rejouer [la migration des dashboards partenaires](server/database/migration_partner_dashboards.sql),
+   puis [la migration de retrait du téléphone partenaire](server/database/migration_remove_partner_recontact_phone.sql),
+   avant le déploiement de l’API et du client. Le téléphone des écoles provient désormais uniquement du champ
+   facultatif du profil renseigné à l'inscription.
    Déployer ensemble l'API, le SSR et le client via `npm run build` depuis `client`.
    Dans `/admin/rendez-vous` (**Rendez-vous conseillers**), cliquer sur
    **Publier un créneau**, remplir **Date** et **Heure de Paris**, puis **Enregistrer**.
@@ -412,12 +421,10 @@ This process keeps the existing `clean-ai` service on port 5050 untouched while 
    reste vide malgré un créneau **Disponible**, vérifier la réponse authentifiée
    de `GET /api/orientation/callback` sur le même environnement : `200` avec
    `slots: []` indique l’absence de créneau éligible, tandis qu’un `503` est
-   une erreur de chargement. Vérifier alors la migration rendez-vous, la fonction
-   `school_orientation_recontact_phone` et la base Supabase utilisée par l’API.
-   Vérifier la
-   réservation sans partenaire avec un numéro dédié, sa non-transmission aux
-   écoles et la réutilisation du numéro si l’élève a déjà renseigné celui destiné
-   à ses partenaires. Ouvrir ensuite la fiche du créneau réservé dans
+   une erreur de chargement. Vérifier alors la migration rendez-vous et la base
+   Supabase utilisée par l’API. Vérifier la réservation avec un numéro dédié
+   fourni à cette étape, sa non-transmission aux écoles et l'absence d'étape
+   téléphone après la sélection partenaire. Ouvrir ensuite la fiche du créneau réservé dans
    `/admin/rendez-vous` (filtre **Tous** par défaut) : l’élève, son email et son
    téléphone y figurent, et **Créer l’invitation Google Meet** ouvre Google Agenda
    avec cet email en invité. L’agenda utilise la migration rendez-vous existante, sans

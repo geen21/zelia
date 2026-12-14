@@ -229,7 +229,7 @@ try {
       await expect(page.getByLabel('Ville', { exact: true })).toHaveValue('')
       await expect(page.locator('#formation-partner-00 .fe-score')).toHaveText('92 % de correspondance')
       assert.equal(state.mutations.length, 0)
-      assert.ok(state.requests.some((r) => r.path === '/catalog/formations/search' && r.department === 'Paris'))
+      assert.ok(state.requests.some((r) => r.path === '/catalog/formations/search' && r.department === '75'))
       assert.ok(state.requests.some((r) => r.q === 'services informatiques organisations' && r.page === '2'), 'Recover national formations after the exact title and first SQL page give no thematic matches')
       await noOverflow(page)
       await page.screenshot({ path: join(output, `${name}.png`), fullPage: true })
@@ -388,7 +388,7 @@ try {
       await expect(page.locator('.fe-card[data-source=national]')).toHaveCount(0)
       const searches = state.requests.filter((request) => request.path === '/catalog/formations/search')
       assert.ok(searches.length > 0 && searches.length <= 3)
-      assert.ok(searches.every((request) => request.department === 'Paris' && request.matching === 'profile'))
+      assert.ok(searches.every((request) => request.department === '75' && request.matching === 'profile'))
       assert.ok(searches.every((request) => request.levels === (formationPreferences.length === 1 ? '8' : '5,8')))
       assert.deepEqual(errors, [])
     } finally { await context.close() }

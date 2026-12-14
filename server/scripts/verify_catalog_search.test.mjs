@@ -12,7 +12,7 @@ let fixtureNumber = 0
 function parseOrFilter(value) {
   assert.ok(value.startsWith('(') && value.endsWith(')'))
   const contents = value.slice(1, -1)
-  const matches = [...contents.matchAll(/(?:^|,)([a-z_]+)\.ilike\.("(?:[^"\\]|\\.)*")(?=,|$)/g)]
+  const matches = [...contents.matchAll(/(?:^|,)([a-z_]+)\.(?:ilike|eq)\.("(?:[^"\\]|\\.)*")(?=,|$)/g)]
   assert.equal(matches.map((match) => match[0]).join(''), contents, 'Every OR value must be quoted, including commas and parentheses')
   return matches.map(([, column, pattern]) => ({ column, pattern: JSON.parse(pattern) }))
 }
@@ -42,14 +42,19 @@ async function fixture(t) {
   const source = await readFile(new URL('../routes/catalog.js', import.meta.url), 'utf8')
   const offset = source.indexOf('const router =')
   const imports = source.slice(0, offset).trim().split(/\r?\n/).filter(Boolean)
-  assert.equal(imports.length, 5)
+  assert.equal(imports.length, 7)
   assert.ok(imports.every((line) => line.startsWith('import ')))
   const key = `catalogSearchFixture${fixtureNumber++}`
-  globalThis[key] = { express, supabase: db, optionalAuth: (req, res, next) => next(), parseNationalSearch, searchNationalFormations, attachFormationCanonicals, canonicalFormationColumns }
+  globalThis[key] = {
+    express, supabase: db, optionalAuth: (req, res, next) => next(),
+    parseNationalSearch, searchNationalFormations, attachFormationCanonicals,
+    canonicalFormationColumns, getDepartmentCode: (value) => String(value || '').trim() === '75' ? '75' : '',
+    resolveNationalDepartment: (value) => String(value || '').trim() === '75' ? 'Paris' : ''
+  }
   let router
   try {
     const module = await import(`data:text/javascript;base64,${Buffer.from(
-      `const { express, supabase, optionalAuth, parseNationalSearch, searchNationalFormations, attachFormationCanonicals, canonicalFormationColumns } = globalThis.${key};\n${source.slice(offset)}`
+      `const { express, supabase, optionalAuth, parseNationalSearch, searchNationalFormations, attachFormationCanonicals, canonicalFormationColumns, getDepartmentCode, resolveNationalDepartment } = globalThis.${key};\n${source.slice(offset)}`
     ).toString('base64')}`)
     router = module.default
   } finally {
@@ -160,6 +165,8 @@ test('profile search validates its constraints and caches unavailable doctorates
   const tableCall = state.calls.find((request) => request.url.pathname.endsWith('/formation_france'))
   assert.equal(tableCall.url.searchParams.get('limit'), '21')
   assert.ok(tableCall.url.searchParams.getAll('or').some((filter) => filter.includes('Alpes-Maritimes')))
+  assert.ok(tableCall.url.searchParams.getAll('or').some((filter) => filter.includes('code_departement.eq."06"')))
+  assert.ok(tableCall.url.searchParams.get('select').includes('code_departement'))
   await call(params)
   assert.equal(state.calls.length, 2, 'Successful empty results may be cached, not database failures')
 })

@@ -2,16 +2,19 @@
 // client/src/lib/partnerRelevance.js so sponsored results use exactly the same
 // relevance rules as national catalog results.
 import { buildPartnerMatchingProfile, rankPartnerFormations } from '../../client/src/lib/partnerRelevance.js'
+import { getDepartmentCodes } from '../../client/src/lib/departments.js'
 
 export { buildPartnerMatchingProfile }
 
 export async function fetchActivePartnerFormations(db, { resultsOnly = false, department = '' } = {}) {
   const formations = []
   const pageSize = 1000
+  const departments = getDepartmentCodes(department)
   for (let offset = 0; ; offset += pageSize) {
     let query = db.from('ecoles_partenaires').select('*').eq('is_active', true)
     if (resultsOnly) query = query.eq('show_in_results', true)
-    if (department) query = query.eq('department', department)
+    if (departments.length === 1) query = query.eq('department', departments[0])
+    else if (departments.length > 1) query = query.in('department', departments)
     const { data, error } = await query
       .order('school_name')
       .order('city')

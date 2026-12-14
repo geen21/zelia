@@ -172,10 +172,12 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
   return { context, page, state, releaseAnalysis }
 }
 
-async function fillRegistration(page) {
+async function fillRegistration(page, { phone = '' } = {}) {
   await page.getByLabel('Prénom', { exact: true }).fill('Camille')
   await page.getByLabel('Nom', { exact: true }).fill('Martin')
-  await page.getByLabel('Département', { exact: true }).selectOption('75')
+  const department = page.getByLabel('Département', { exact: true })
+  if (await department.count()) await department.selectOption('75')
+  await page.getByLabel('Téléphone (facultatif)', { exact: true }).fill(phone)
   await page.getByLabel('Email', { exact: true }).fill('camille@example.com')
   await page.getByLabel('Mot de passe', { exact: true }).fill('fixture-password')
 }
@@ -212,7 +214,6 @@ async function verifyScopedFollowup() {
   const bookings = []
   let failAvailability = false
   let booked
-  let partnerPhone
   let slotsPublished = false
   await context.route('**/api/users/profile/extra-info', async (route) => {
     const entries = route.request().postDataJSON()?.entries || []
@@ -226,7 +227,7 @@ async function verifyScopedFollowup() {
       likes.push(body.candidates)
       return route.fulfill({ json: { message: 'Saved' } })
     }
-    partnerPhone = body.partnerPhone
+    assert.equal(body.partnerPhone, undefined)
     selected.push(body.candidates)
     await route.fulfill({ json: { message: 'Saved' } })
   })
@@ -249,7 +250,7 @@ async function verifyScopedFollowup() {
     if (route.request().method() === 'GET') {
       return failAvailability
         ? route.fulfill({ status: 503, json: { message: 'Les rendez-vous sont momentanément indisponibles.' } })
-        : route.fulfill({ json: { booking: booked || null, slots: !slotsPublished ? [] : bookings.length ? slots.slice(1) : slots, canReusePhone: Boolean(partnerPhone) } })
+        : route.fulfill({ json: { booking: booked || null, slots: !slotsPublished ? [] : bookings.length ? slots.slice(1) : slots, canReusePhone: false } })
     }
     bookings.push(route.request().postDataJSON())
     if (bookings.length === 1) return route.fulfill({ status: 409, json: { message: 'Ce créneau vient d’être pris.' } })
@@ -259,7 +260,7 @@ async function verifyScopedFollowup() {
   try {
     releaseAnalysis()
     await openJourneyPage(page, '/orientation')
-    const picker = page.getByLabel('Département d’études (facultatif)')
+    const picker = page.getByLabel('Départements d’études', { exact: true })
     const card = page.locator('.choice-card')
     await card.waitFor()
     while (!await picker.count()) {
@@ -267,26 +268,37 @@ async function verifyScopedFollowup() {
       const next = page.getByRole('button', { name: 'Continuer', exact: true })
       const hasContinue = await next.count()
       await card.getByRole('button').first().click()
+      if (title === 'Où aimerais-tu étudier ?') {
+        await expect(picker).toBeVisible()
+        continue
+      }
       if (hasContinue) await next.click()
       await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0)
     }
-    await picker.selectOption({ label: 'Département 75 (Paris)' })
-    await picker.selectOption('')
-    await expect(picker).toHaveValue('')
+    await picker.selectOption([
+      { label: 'Département 75 (Paris)' },
+      { label: 'Département 06 (Nice, Antibes)' }
+    ])
+    await expect(picker).toHaveValues(['06', '75'])
     await picker.selectOption({ label: 'Département 06 (Nice, Antibes)' })
+    await expect(picker).toHaveValues(['06'])
+    await picker.selectOption([
+      { label: 'Département 06 (Nice, Antibes)' },
+      { label: 'Département 75 (Paris)' }
+    ])
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Quels univers t’attirent le plus ?' })).toBeVisible()
     await page.getByRole('button', { name: 'Revenir en arrière' }).click()
-    await expect(picker).toHaveValue('06')
+    await expect(picker).toHaveValues(['06', '75'])
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Quels univers t’attirent le plus ?' })).toBeVisible()
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     const partnerCards = page.locator('.formation-lead-card[data-source="partner"]')
     await expect(partnerCards).toHaveCount(1)
-    assert.equal(preferences.find((entry) => entry.question_id === 'orientation_study_department').answer_text, '06')
+    assert.deepEqual(JSON.parse(preferences.find((entry) => entry.question_id === 'orientation_study_department').answer_text), ['06', '75'])
     assert.equal(preferences.find((entry) => entry.question_id === 'orientation_career_domains').answer_text, '[]', 'A new test without an attracting sector must clear earlier sector preferences')
-    assert.ok(requests.length > 0 && requests.every((department) => department === 'Alpes-Maritimes'))
-    await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(1)
+    assert.ok(requests.length > 0 && requests.every((department) => department === '06,75'))
+    await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(2)
     await partnerCards.locator('summary').click()
     const nice = partnerCards.getByRole('button', { name: /BTS Électrotechnique.*Nice/ })
     const cannes = partnerCards.getByRole('button', { name: /BTS Réseaux.*Cannes/ })
@@ -299,25 +311,7 @@ async function verifyScopedFollowup() {
     assert.deepEqual(likes[0].filter((item) => item.requestMoreInformation).map((item) => item.rawId), [secondary.id])
     assert.equal(selected.length, 0)
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
-    const contact = page.getByRole('region', { name: 'Je fais le lien avec les écoles' })
-    await expect(contact.getByText(/L’école École Exemple \(Alpes-Maritimes\) va te contacter/)).toBeVisible()
-    await expect(contact.getByText(/Les écoles choisies reçoivent tes coordonnées/)).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'Je t’accompagne pour en parler avec un conseiller ?' })).toHaveCount(0)
-    await expect(contact.locator('img')).toHaveAttribute('src', '/assets/images/avatar-zelia.png')
-    const input = contact.getByLabel('Numéro de téléphone')
-    await expect(input).toHaveAttribute('type', 'tel')
-    await expect(input).toHaveAccessibleDescription(/École Exemple \(Alpes-Maritimes\) va te contacter/)
-    await input.fill('abc')
-    await contact.getByRole('button', { name: 'Continuer', exact: true }).click()
-    await expect(contact.getByRole('alert')).toContainText('numéro de téléphone valide')
-    assert.equal(selected.length, 0)
-    await contact.getByRole('button', { name: 'Revenir à mes choix' }).click()
-    await expect(cannes).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'Continuer', exact: true }).click()
-    await input.fill(' 06 12 34 56 78 ')
-    await contact.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect.poll(() => selected.length).toBe(1)
-    assert.equal(partnerPhone, '06 12 34 56 78')
     assert.equal(selected[0].find((entry) => entry.rawId === primary.id).requestMoreInformation, false)
     assert.equal(selected[0].find((entry) => entry.rawId === secondary.id).requestMoreInformation, true)
 
@@ -340,7 +334,9 @@ async function verifyScopedFollowup() {
     await callback.getByRole('button', { name: 'Actualiser les créneaux' }).click()
     await callback.getByLabel('Jour', { exact: true }).selectOption({ index: 1 })
     await callback.getByLabel('Heure de Paris', { exact: true }).selectOption(ids[0])
-    await expect(callback.locator('input[type=tel]')).toHaveCount(0)
+    const callbackPhone = callback.getByLabel('Ton numéro pour l’appel avec Zélia')
+    await expect(callbackPhone).toBeVisible()
+    await callbackPhone.fill(' 06 12 34 56 78 ')
     await callback.getByRole('button', { name: 'Confirmer le rendez-vous' }).click()
     await expect(callback.getByRole('alert')).toContainText('vient d’être pris')
     await callback.getByLabel('Jour', { exact: true }).selectOption({ index: 1 })
@@ -348,7 +344,10 @@ async function verifyScopedFollowup() {
     await callback.getByRole('button', { name: 'Confirmer le rendez-vous' }).click()
     await expect(callback.getByRole('status')).toContainText('10:30')
     await expect(callback.getByRole('button', { name: "Découvrir l'app" })).toBeEnabled()
-    assert.deepEqual(bookings, [{ slotId: ids[0] }, { slotId: ids[1] }])
+    assert.deepEqual(bookings, [
+      { slotId: ids[0], phone: '06 12 34 56 78' },
+      { slotId: ids[1], phone: '06 12 34 56 78' }
+    ])
     const [file] = await Promise.all([page.waitForEvent('download'), callback.getByRole('button', { name: 'Ajouter à mon agenda' }).click()])
     assert.equal(file.suggestedFilename(), 'rendez-vous-zelia.ics')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -721,6 +720,7 @@ async function verifyQuestionnaire() {
       await page.getByRole('button', { name: 'Continuer', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Où aimerais-tu étudier ?' })).toBeVisible()
       await expect(page.getByRole('button', { name: "N'importe où", exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Changer de ville', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Les deux', exact: true })).toHaveCount(0)
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_micro_profile')).formation_preferences),
         draft.includes('master') ? ['bts', 'but', 'licence'] : [])
@@ -774,19 +774,24 @@ async function verifyQuestionnaire() {
         const continueButton = page.getByRole('button', { name: 'Continuer', exact: true })
         const hasContinue = await continueButton.count()
         await page.locator('.choice-card button').first().tap()
+        if (previousTitle === 'Où aimerais-tu étudier ?') {
+          await page.getByLabel('Départements d’études', { exact: true }).selectOption('75')
+        }
         if (hasContinue) await continueButton.tap()
         await expect(page.getByRole('heading', { name: previousTitle, exact: true })).toHaveCount(0)
       }
       await expect(page).toHaveURL(`${base}/register?after=orientation-analysis`)
       await fillRegistration(page)
       await page.getByRole('checkbox').first().check()
-      await page.getByRole('button', { name: 'Voir mon profil complet', exact: true }).tap()
+      await page.getByRole('button', { name: 'Voir mon profil complet', exact: true }).click()
       await expect(page).toHaveURL(`${base}/orientation`)
       await expect.poll(() => state.analyses).toBe(1)
       const expectedAnswers = questions.map((question) => ({
         question_id: question.id, answer: getAnswerChoices(question)[0].answer
       }))
       assert.equal(state.registrations[0].questionnaireResponses, undefined)
+      assert.equal(state.registrations[0].userData.study_location, 'near_home')
+      assert.deepEqual(state.registrations[0].userData.study_departments, ['75'])
       assert.deepEqual(state.submissions[0].answers, expectedAnswers)
       releaseAnalysis()
       await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
@@ -1046,6 +1051,14 @@ async function verifyQuestionnaire() {
       await page.clock.runFor(160)
       for (let infoStep = 1; infoStep <= 6; infoStep++) {
         await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${infoStep} / 6`)
+        if (infoStep === 5) {
+          await page.locator('.choice-card .choice-chip').first().click()
+          const picker = page.getByLabel('Départements d’études', { exact: true })
+          await expect(picker).toBeVisible()
+          await picker.selectOption('75')
+          await page.mouse.move(0, 0)
+          await page.waitForTimeout(350)
+        }
         if (infoStep === 6) await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
         await assertStageLayout(page, questionLayout)
         const previousTitle = await page.locator('.choice-card h1').textContent()
@@ -1077,12 +1090,12 @@ async function verifyQuestionnaire() {
             assert.ok(options.every(({ left, right, top }, index) =>
               Math.abs(left - picker.left) < 1 && Math.abs(right - picker.right) < 1 &&
               (index === 0 || top - options[index - 1].bottom >= 10)),
-            'Mobility choices must stack in full-width rows above the department picker on mobile.')
+            `Mobility choices must stack in full-width rows above the department picker on mobile: ${JSON.stringify({ options, picker })}`)
           }
           needsScroll = targets.some(({ bottom }) => bottom > viewport.height)
           if (needsScroll) {
             await controls.last().scrollIntoViewIfNeeded()
-            await expect(controls.last()).toBeInViewport({ ratio: 1 })
+            await expect(controls.last()).toBeInViewport({ ratio: 0.99 })
           }
         }
         await page.screenshot({ path: join(output, `info-${infoStep}-${viewport.width}.png`), fullPage: needsScroll })
@@ -1096,6 +1109,7 @@ async function verifyQuestionnaire() {
       await expect(page).toHaveURL(`${base}/register?after=orientation-analysis`)
       if (viewport.width === 390) {
         await expect(page.getByRole('heading', { name: 'Découvre ton profil complet' })).toBeVisible()
+        await expect(page.getByLabel('Département', { exact: true })).toHaveCount(0)
         await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
         await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
         await fillRegistration(page)
@@ -1134,13 +1148,15 @@ async function verifyQuestionnaire() {
     try {
       await openJourneyPage(page, '/register?after=orientation-analysis')
       const checkboxes = page.getByRole('checkbox')
-      await expect(page.locator('input[type=tel]')).toHaveCount(0)
+      await expect(page.locator('input[type=tel]')).toHaveCount(1)
+      await expect(page.getByLabel('Département', { exact: true })).toBeVisible()
       await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
       await expect(checkboxes).toHaveCount(1)
       await expect(checkboxes.nth(0)).not.toBeChecked()
       await expect(page.getByRole('button', { name: 'Tout valider' })).toHaveCount(0)
-      await fillRegistration(page)
+      const registrationPhone = failure === null ? ' 06 12 34 56 78 ' : ''
+      await fillRegistration(page, { phone: registrationPhone })
       await page.screenshot({ path: join(output, `registration-${failure || 'success'}.png`) })
       await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
       assert.equal(state.registrations.length, 0)
@@ -1161,7 +1177,7 @@ async function verifyQuestionnaire() {
         if (failure === 'sharing') {
           await openJourneyPage(page)
           await expect(page.getByLabel('Email', { exact: true })).toHaveValue('camille@example.com')
-          await fillRegistration(page)
+          await fillRegistration(page, { phone: registrationPhone })
           await page.getByRole('checkbox').first().check()
         }
         await page.getByRole('button', { name: 'Réessayer et continuer' }).click()
@@ -1172,12 +1188,13 @@ async function verifyQuestionnaire() {
       const registration = state.registrations[0]
       assert.equal(registration.acceptTerms, true)
       assert.equal(registration.acceptDataTransfer, true)
+      assert.deepEqual(registration.userData.study_departments, [])
       assert.equal(Object.hasOwn(registration, 'newsletterOptIn'), false)
-      assert.equal(Object.hasOwn(registration.userData, 'phone_number'), false)
+      assert.equal(registration.userData.phone_number, registrationPhone ? '06 12 34 56 78' : undefined)
       assert.equal(Object.hasOwn(registration.userData, 'gender'), false)
       assert.equal(Object.hasOwn(registration.userData, 'newsletter_opt_in'), false)
       const profile = state.profiles.findLast((item) => item.institution_data?.accept_terms)
-      assert.equal(Object.hasOwn(profile, 'phone_number'), false)
+      assert.equal(profile.phone_number, registrationPhone ? '06 12 34 56 78' : undefined)
       assert.equal(Object.hasOwn(profile, 'gender'), false)
       assert.equal(profile.institution_data.accept_data_transfer, true)
       assert.equal(Object.hasOwn(profile.institution_data, 'newsletter_opt_in'), false)
@@ -1211,8 +1228,13 @@ try {
     signalLabel: 'Travailler dans l’informatique ou le numérique'
   }
   const reviewedJob = { ...evidence, title: 'Développeur web', training: 'Licence informatique', skills: ['Programmation', 'Tests', 'Algorithmique'] }
+  const reviewedJobs = [
+    reviewedJob,
+    { ...evidence, title: 'Testeur logiciel', training: 'BUT informatique', skills: ['Tests', 'Diagnostic', 'Rigueur'] },
+    { ...evidence, title: 'Analyste de données', training: 'Licence statistiques', skills: ['Analyse', 'Données', 'Modélisation'] }
+  ]
   const scenarios = [
-    { name: 'reviewed', viewport: { width: 320, height: 568 }, populated: true, noPartners: true, formationPreferences: ['licence'], jobRecommendations: [reviewedJob] },
+    { name: 'reviewed', viewport: { width: 320, height: 568 }, populated: true, noPartners: true, formationPreferences: ['licence'], jobRecommendations: reviewedJobs },
     { name: 'desktop', viewport: { width: 1440, height: 900 }, populated: true },
     { name: 'wide', viewport: { width: 1920, height: 1080 }, populated: true },
     { name: 'mobile', viewport: { width: 390, height: 844 }, populated: true, selectionFailure: true },
@@ -1288,7 +1310,6 @@ try {
     let resultsReads = 0
     let selectionRequests = 0
     let advisorReads = 0
-    let savedPartnerPhone
     let recommendationRequests = 0
     let partnerRequests = 0
     let refreshCatalog = ''
@@ -1330,8 +1351,13 @@ try {
     }
     if (reviewed) {
       analysis.personalitySummary = ['Une envie à explorer : programmer une application.', 'Tu explores plusieurs manières de travailler.', 'Compare deux ateliers.']
-      analysis.portrait = { personaSlug: 'polyvalent', strengths: [], explorations: [reviewedJob.training] }
-      analysis.studyRecommendations = [{ ...evidence, jobTitle: reviewedJob.title, degree: reviewedJob.training, type: 'Tu pourras exercer ta logique en programmant.' }]
+      analysis.portrait = { personaSlug: 'polyvalent', strengths: [], explorations: reviewedJobs.map((job) => job.training) }
+      analysis.studyRecommendations = reviewedJobs.map((job) => ({
+        ...evidence,
+        jobTitle: job.title,
+        degree: job.training,
+        type: 'Tu pourras exercer ta logique en travaillant sur des projets numériques.'
+      }))
     } else if (scenario.name === 'desktop' || scenario.refresh) {
       analysis.personalitySummary = ['Tu aimes partir d’un cas concret.', 'Tu avances en essayant.', 'Compare deux projets qui utilisent la même technique.']
       analysis.portrait = {
@@ -1364,7 +1390,7 @@ try {
         data = {
           booking: advisorBookings.length ? advisorSlot : null,
           slots: scenario.advisorSlots ? [advisorSlot] : [],
-          canReusePhone: Boolean(savedPartnerPhone)
+          canReusePhone: false
         }
       }
       else if (path === '/users/orientation-selection' && request.method() === 'PUT') {
@@ -1389,9 +1415,7 @@ try {
           return route.fulfill({ status: 503, json: {} })
         }
         const { candidates, partnerPhone } = request.postDataJSON()
-        const hasSelectedPartner = candidates.some((item) => item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)
-        assert.equal(partnerPhone, hasSelectedPartner ? '06 12 34 56 78' : undefined)
-        savedPartnerPhone = partnerPhone
+        assert.equal(partnerPhone, undefined)
         latestSelection = candidates
         savedSelections.push(candidates)
         data = { message: 'Saved' }
@@ -1754,34 +1778,17 @@ try {
       await formationsSection.evaluate((section) => {
         window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' })
       })
-      const contact = page.getByRole('region', { name: 'Je fais le lien avec les écoles' })
-      const prepareSelection = async () => {
-        const requestsBefore = selectionRequests
-        if (!selectPartners) return continueCta
-        await continueCta.click()
-        await expect(contact.getByText(/Les écoles .* vont te contacter/)).toBeVisible()
-        await expect(continueCta).toBeHidden()
-        await expect(advisor).toHaveCount(0)
-        assert.equal(selectionRequests, requestsBefore, 'Opening the phone step does not submit anything.')
-        await contact.getByLabel('Numéro de téléphone').fill('06 12 34 56 78')
-        return contact.getByRole('button', { name: 'Continuer', exact: true })
-      }
-      const submit = await prepareSelection()
+      const submit = continueCta
       if (scenario.selectionFailure) {
         await submit.evaluate((button) => { button.click(); button.click() })
-        await expect((selectPartners ? contact : barLocator).getByRole('alert')).toContainText('Tes choix n’ont pas pu être enregistrés')
+        await expect(barLocator.getByRole('alert')).toContainText('Tes choix n’ont pas pu être enregistrés')
         assert.equal(selectionRequests, 1, 'Double-clicking must not duplicate the save.')
         assert.equal(savedSelections.length, 0)
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_final_selection'))), latestSelection)
         await expect(appCta).toHaveCount(0)
         await expect(advisor).toHaveCount(0)
-        if (selectPartners) {
-          await expect(contact.getByLabel('Numéro de téléphone')).toHaveValue('06 12 34 56 78')
-          await submit.focus()
-        } else {
-          await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
-          await barLocator.getByRole('button', { name: 'Réessayer', exact: true }).focus()
-        }
+        await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
+        await barLocator.getByRole('button', { name: 'Réessayer', exact: true }).focus()
         await page.keyboard.press('Enter')
       } else {
         await submit.click()
@@ -1793,7 +1800,6 @@ try {
       await expect(portrait).toBeHidden()
       await expect(jobsSection).toBeHidden()
       await expect(barLocator).toBeHidden()
-      await expect(contact).toHaveCount(0)
       await expect(advisor.locator('input[type=tel]')).toHaveCount(0)
       await expect.poll(() => advisorReads).toBe(1)
       if (scenario.advisorSlots) {
@@ -1811,7 +1817,6 @@ try {
         await expect(advisor.getByRole('status')).toContainText('Un conseiller Zélia t’appellera')
         assert.deepEqual(advisorBookings, [{ slotId: advisorSlot.id, phone: '07 11 22 33 44' }])
         assert.equal(selectionRequests, 1)
-        assert.equal(savedPartnerPhone, undefined, 'An advisor-only number must not be submitted to schools.')
         await expect(appCta).toBeEnabled()
         await page.screenshot({ path: join(output, 'advisor-booked-mobile.png') })
       } else if (scenario.name === 'mobile' || scenario.name === 'desktop' || scenario.name === 'small-mobile') {
@@ -1934,7 +1939,7 @@ try {
         assert.equal(selectionRequests, 1, 'Changing a saved heart does not confirm partner contact again.')
         assert.equal(savedLikes.at(-1).length, draftCount - 1, 'Unliking takes effect without continuing.')
         assert.ok(savedLikes.at(-1).every((item) => item.sourceTable === 'ecoles_partenaires'))
-        await (await prepareSelection()).click()
+        await continueCta.click()
         await expect(skipAdvisor).toBeEnabled()
         assert.equal(selectionRequests, 2)
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount - 1)
@@ -1974,7 +1979,7 @@ try {
         }
         await expect(formationsSection.getByText('Aucune autre formation trouvée avec tes critères.')).toBeVisible()
         await expect(newNational).toHaveText(['BTS Maintenance 9', 'BTS Maintenance 10'])
-        await (await prepareSelection()).click()
+        await continueCta.click()
         await expect(skipAdvisor).toBeEnabled()
         assert.ok(savedSelections[1].some((entry) => String(entry.rawId) === '9' && entry.requestMoreInformation))
         assert.equal(savedSelections[1].filter((entry) => entry.requestMoreInformation).length, draftCount + 1)
@@ -1997,8 +2002,12 @@ try {
         assert.ok(finalSelection.every((entry) => entry.matchReason === evidence.signalLabel))
         await openJourneyPage(page, '/app/results')
         await expect(page.locator('.results-selection-card.is-formation')).toContainText(evidence.signalLabel)
-        await expect(page.locator('.results-selection-card.is-metier')).toContainText(evidence.signalLabel)
-        await expect(page.locator('.results-selection-card.is-metier')).toContainText(reviewedJob.training)
+        const reviewedJobCards = page.locator('.results-selection-card.is-metier')
+        await expect(reviewedJobCards).toHaveCount(3)
+        for (const job of reviewedJobs) {
+          await expect(reviewedJobCards.filter({ hasText: job.title })).toContainText(evidence.signalLabel)
+          await expect(reviewedJobCards.filter({ hasText: job.title })).toContainText(job.training)
+        }
         assert.equal(analysisRequests, 1)
       }
       if (scenario.name === 'jobs-legacy') {

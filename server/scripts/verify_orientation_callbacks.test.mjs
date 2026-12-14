@@ -84,7 +84,7 @@ test('only the booking owner can download an ICS with a reminder and no contact 
   assert.doesNotMatch(renderCallbackCalendar({ id: slot, starts_at: starts, phone: '0612345678' }), /0612345678/)
 })
 
-test('the advisor can use a private booking number or reuse the partner number without exposing it', async (t) => {
+test('the advisor requires a private booking number without exposing it', async (t) => {
   const phone = '06 11 22 33 44'
   const slot = { id: '00000000-0000-4000-8000-000000000010', starts_at: '2099-06-10T08:30:00Z' }
   const saved = []
@@ -100,7 +100,6 @@ test('the advisor can use a private booking number or reuse the partner number w
         }
       },
       async rpc(name, args) {
-        if (name === 'school_orientation_recontact_phone') return { data: args.p_user === first ? phone : null }
         assert.equal(name, 'orientation_book_callback')
         saved.push(args)
         return { data: slot }
@@ -116,7 +115,7 @@ test('the advisor can use a private booking number or reuse the partner number w
     ...(body ? { body: JSON.stringify(body) } : {})
   })
   const response = await request(first)
-  assert.deepEqual(await response.json(), { slots: [slot], booking: null, canReusePhone: true })
+  assert.deepEqual(await response.json(), { slots: [slot], booking: null, canReusePhone: false })
   assert.deepEqual(await (await request(second)).json(), { slots: [slot], booking: null, canReusePhone: false })
   const missing = await request(second, { slotId: slot.id })
   assert.equal(missing.status, 400)
@@ -128,7 +127,7 @@ test('the advisor can use a private booking number or reuse the partner number w
   const privateNumber = await request(second, { slotId: slot.id, phone: ' 07 11  22 33 44 ' })
   assert.equal(privateNumber.status, 201)
   assert.deepEqual(await privateNumber.json(), { booking: slot })
-  assert.equal((await request(first, { slotId: slot.id })).status, 201)
+  assert.equal((await request(first, { slotId: slot.id, phone })).status, 201)
   assert.deepEqual(saved, [
     { p_user: second, p_slot: slot.id, p_phone: '07 11 22 33 44' },
     { p_user: first, p_slot: slot.id, p_phone: phone }

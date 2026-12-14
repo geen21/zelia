@@ -1,4 +1,4 @@
-import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
+import { parseDepartmentSelection, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
 import { CAREER_DOMAIN_LABELS } from '../../client/src/lib/orientationEvidence.js'
 
 const FORMAT_LABELS = {
@@ -7,7 +7,7 @@ const FORMAT_LABELS = {
   prepa: 'Prépa', voie_pro: 'CAP ou bac pro'
 }
 const SUBJECT_LABELS = { maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique' }
-const LOCATION_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où" }
+const LOCATION_LABELS = { near_home: 'Près de chez moi', move_city: "N'importe où", both: "N'importe où" }
 
 function text(value, limit = 100) {
   return typeof value === 'string' || typeof value === 'number'
@@ -54,8 +54,22 @@ export function buildOrientationSearchContext(orientationProfile = {}, saved = [
     formationPreferences: savedOrClientList('formationPreferences', 'orientation_formation_preferences', 3, FORMAT_LABELS),
     careerDomains: savedOrClientList('careerDomains', 'orientation_career_domains', 3, CAREER_DOMAIN_LABELS)
   }
-  const studyDepartment = getDepartmentCode(scalar('studyDepartment', STUDY_DEPARTMENT_QUESTION_ID))
-  if (studyDepartment) searchProfile.studyDepartment = studyDepartment
+  const studyDepartmentValue = Object.hasOwn(raw, 'studyDepartments')
+    ? raw.studyDepartments
+    : Object.hasOwn(raw, 'studyDepartment')
+      ? raw.studyDepartment
+      : pick(STUDY_DEPARTMENT_QUESTION_ID)
+  const studyDepartments = parseDepartmentSelection(studyDepartmentValue)
+  if (!studyDepartments.valid) throw new Error('Préférence de départements invalide.')
+  if (studyDepartments.codes.length) {
+    const primaryStudyDepartment = Object.hasOwn(raw, 'studyDepartment')
+      ? parseDepartmentSelection(raw.studyDepartment)
+      : { codes: [], valid: true }
+    if (!primaryStudyDepartment.valid) throw new Error('Département d’études principal invalide.')
+    const primary = primaryStudyDepartment.codes[0] || studyDepartments.codes[0]
+    searchProfile.studyDepartment = primary
+    searchProfile.studyDepartments = [primary, ...studyDepartments.codes.filter((code) => code !== primary)]
+  }
   return {
     searchProfile,
     formationPreference: Object.hasOwn(raw, 'formationPreferences') ? searchProfile.formationPreferences.join(', ')

@@ -803,33 +803,9 @@
 .formation-lead-other-offers summary { cursor: pointer; font-weight: 700; }
 .formation-lead-offer { display: grid; gap: 8px; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--ui-rule); }
 .orientation-callback > :is(p:not([role="alert"]), small) { margin: 0; color: var(--ui-muted); }
-.orientation-partner-contact-stage,
 .orientation-advisor-stage { justify-content: flex-start; }
-.orientation-partner-contact,
 .orientation-callback { width: min(100%, 600px); }
 .orientation-advisor-continue { justify-self: start; }
-.orientation-partner-contact-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.orientation-partner-contact-head img {
-  width: 72px;
-  height: 72px;
-  flex: none;
-  object-fit: contain;
-  border: 2px solid var(--ui-line);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-cream);
-  box-shadow: var(--ui-shadow);
-}
-.orientation-partner-contact > p { margin: 0; }
-.orientation-partner-contact-form { display: grid; gap: 8px; }
-.orientation-partner-contact-form label { font-weight: 750; }
-.orientation-partner-contact-form input { width: min(100%, 360px); }
-.zelia-ui--orientation .orientation-partner-contact-form input {
-  min-height: 52px;
-  padding: 12px 16px !important;
-  border: 2px solid var(--ui-control-line) !important;
-  border-radius: var(--ui-radius-sm);
-}
-.orientation-partner-contact-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .orientation-callback-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .orientation-callback-form, .orientation-callback-form label { display: grid; gap: 8px; }
 .orientation-callback-form { width: min(100%, 480px); margin-bottom: 12px; }
@@ -1347,6 +1323,9 @@
   border-radius: var(--ui-radius-sm);
   background: var(--ui-surface);
   color: var(--ui-ink);
+}
+.zelia-ui--orientation .orientation-department-field select[multiple] {
+  min-height: 160px;
 }
 .intent-grid { grid-template-columns: 1fr; }
 .choice-chip {

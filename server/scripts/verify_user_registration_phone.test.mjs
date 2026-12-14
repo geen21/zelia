@@ -10,7 +10,7 @@ import {
   normalizePhoneNumber
 } from '../utils/userRegistration.js'
 
-async function createPgFixture({ runTrigger = true } = {}) {
+async function createPgFixture({ runTrigger = true, captchaResult = { ok: true } } = {}) {
   const pg = new PGlite()
   const setup = await readFile(new URL('../database/setup.sql', import.meta.url), 'utf8')
   const permissions = await readFile(new URL('../database/security_payment_profile_columns.sql', import.meta.url), 'utf8')
@@ -18,8 +18,9 @@ async function createPgFixture({ runTrigger = true } = {}) {
     setup.indexOf('CREATE TABLE IF NOT EXISTS public.profiles'),
     setup.indexOf('CREATE TABLE IF NOT EXISTS public.class_groups')
   )
+  const guardStart = setup.indexOf('CREATE OR REPLACE FUNCTION public.guard_email_registration_channel()')
   const triggerSql = setup.slice(
-    setup.indexOf('CREATE OR REPLACE FUNCTION public.handle_new_user()'),
+    guardStart >= 0 ? guardStart : setup.indexOf('CREATE OR REPLACE FUNCTION public.handle_new_user()'),
     setup.indexOf('CREATE OR REPLACE FUNCTION public.update_updated_at_column()')
   )
 
@@ -34,7 +35,8 @@ async function createPgFixture({ runTrigger = true } = {}) {
     CREATE TABLE auth.users (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       email text UNIQUE NOT NULL,
-      raw_user_meta_data jsonb DEFAULT '{}'::jsonb
+      raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+      raw_app_meta_data jsonb DEFAULT '{}'::jsonb
     );
     CREATE TABLE public.companies (id bigint PRIMARY KEY);
     CREATE TABLE public.questions (id bigint PRIMARY KEY);
@@ -163,19 +165,30 @@ async function createPgFixture({ runTrigger = true } = {}) {
   }
 
   const createdUsers = []
+  const captchaRequests = []
   const supabaseAdmin = {
     from: tableApi,
     auth: {
       admin: {
-        async createUser({ email, user_metadata }) {
+        async createUser({ email, user_metadata, app_metadata, email_confirm }) {
           const inserted = await pg.query(
-            'INSERT INTO auth.users (email, raw_user_meta_data) VALUES ($1, $2::jsonb) RETURNING id, email, raw_user_meta_data',
-            [email, JSON.stringify(user_metadata || {})]
+            'INSERT INTO auth.users (email, raw_user_meta_data, raw_app_meta_data) VALUES ($1, $2::jsonb, $3::jsonb) RETURNING id, email, raw_user_meta_data, raw_app_meta_data',
+            [email, JSON.stringify(user_metadata || {}), JSON.stringify(app_metadata || {})]
           )
           const row = inserted.rows[0]
-          const user = { id: row.id, email: row.email, user_metadata: row.raw_user_meta_data }
+          const user = {
+            id: row.id,
+            email: row.email,
+            user_metadata: row.raw_user_meta_data,
+            app_metadata: row.raw_app_meta_data,
+            email_confirm
+          }
           createdUsers.push(user)
           return { data: { user }, error: null }
+        },
+        async deleteUser(userId) {
+          await pg.query('DELETE FROM auth.users WHERE id = $1', [userId])
+          return { data: {}, error: null }
         }
       }
     }
@@ -183,7 +196,13 @@ async function createPgFixture({ runTrigger = true } = {}) {
 
   const app = express()
   app.use(express.json())
-  app.post('/api/auth/register', createRegisterHandler({ supabase: supabaseAdmin, supabaseAdmin }))
+  app.post('/api/auth/register', createRegisterHandler({
+    supabaseAdmin,
+    verifyCaptcha: async (options) => {
+      captchaRequests.push(options)
+      return captchaResult
+    }
+  }))
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -191,10 +210,28 @@ async function createPgFixture({ runTrigger = true } = {}) {
   return {
     pg,
     createdUsers,
+    captchaRequests,
     baseUrl,
     async close() {
       await new Promise((resolve) => server.close(resolve))
       await pg.close()
+    }
+  }
+
+  function registrationBody(email, userData = {}, extras = {}) {
+    return {
+      email,
+      password: 'password123',
+      acceptTerms: true,
+      acceptDataTransfer: true,
+      captchaToken: 'fixture-captcha-token',
+      userData: {
+        first_name: 'Camille',
+        last_name: 'Martin',
+        department: '75',
+        ...userData
+      },
+      ...extras
     }
   }
 }
@@ -218,23 +255,24 @@ test('user registration no longer requires a phone; existing clients can still s
     const withPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'with-phone@example.com',
-        password: 'password123',
-        userData: {
-          first_name: 'Camille',
-          last_name: 'Martin',
+      body: JSON.stringify(registrationBody('with-phone@example.com', {
           gender: 'Femme',
           newsletter_opt_in: true,
           department: '75',
           phone_number: ' \u202A+33\u00A06\u00A012\u00A034\u00A056\u00A078\u202C '
-        },
+      }, {
         questionnaireResponses: [{ question_id: 600, answer: 'Carrément' }]
-      })
+      }))
     })
     assert.equal(withPhoneRes.status, 201)
     const withPhoneBody = await withPhoneRes.json()
     const userWithPhoneId = withPhoneBody.user.id
+    assert.equal(withPhoneBody.emailConfirmed, true)
+    assert.equal(withPhoneBody.requiresEmailConfirmation, false)
+    assert.equal(fixture.createdUsers[0].email_confirm, true)
+    assert.deepEqual(fixture.createdUsers[0].app_metadata, { registration_channel: 'student_registration' })
+    assert.equal(fixture.captchaRequests[0].expectedAction, 'register')
+    assert.equal(fixture.captchaRequests[0].token, 'fixture-captcha-token')
     assert.equal(fixture.createdUsers[0].user_metadata.phone_number, '+33 6 12 34 56 78')
     assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'gender'), false)
     assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'newsletter_opt_in'), false)
@@ -254,15 +292,11 @@ test('user registration no longer requires a phone; existing clients can still s
     const withoutPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'without-phone@example.com',
-        password: 'password123',
-        userData: {
+      body: JSON.stringify(registrationBody('without-phone@example.com', {
           first_name: 'Alex',
           last_name: 'Dupont',
           department: '69'
-        }
-      })
+      }))
     })
     assert.equal(withoutPhoneRes.status, 201)
     const userWithoutPhone = (await withoutPhoneRes.json()).user
@@ -284,16 +318,12 @@ test('user registration no longer requires a phone; existing clients can still s
     const invalidPhoneRes = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'invalid-phone@example.com',
-        password: 'password123',
-        userData: {
+      body: JSON.stringify(registrationBody('invalid-phone@example.com', {
           first_name: 'Lou',
           last_name: 'Bernard',
           department: '33',
           phone_number: 'pas-un-numero'
-        }
-      })
+      }))
     })
     assert.equal(invalidPhoneRes.status, 400)
     assert.equal(fixture.createdUsers.length, 2)
@@ -308,16 +338,12 @@ test('user registration fallback stores phone_number when DB trigger did not cre
     const res = await fetch(`${fixture.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'fallback-phone@example.com',
-        password: 'password123',
-        userData: {
+      body: JSON.stringify(registrationBody('fallback-phone@example.com', {
           first_name: 'Inès',
           last_name: 'Moreau',
           department: '44',
           phone_number: '06 11 22 33 44'
-        }
-      })
+      }))
     })
     assert.equal(res.status, 201)
     const { user } = await res.json()

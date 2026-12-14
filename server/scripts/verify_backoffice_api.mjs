@@ -48,7 +48,6 @@ const db = {
       data:{ items:args.p_campuses.map((campus,index) => ({ id:`campus-${index}`,...args.p_patch,...campus })),total:args.p_campuses.length },error:null
     }
     if (name === 'backoffice_users' && args.p_user_id) return { data: { items: userDetailExists ? [student] : [],total: Number(userDetailExists) },error: null }
-    if (name === 'school_orientation_recontact_phone') return { data: '06 11 22 33 44', error: null }
     return { data: ['backoffice_users','backoffice_results','backoffice_selections','backoffice_recommendations'].includes(name) ? { items: [],total: 0 } : { id: '1' },error: null }
   },
   auth: { admin: { async updateUserById(id,patch) { calls.push({ name: 'Auth',id,patch }); return { error: authError } } } }
@@ -127,12 +126,11 @@ try {
   const details = await userDetail.json()
   assert.deepEqual(details.orientationResponses,orientationResponses)
   assert.deepEqual(details.orientationAnalysis,orientationAnalysis)
-  assert.equal(details.partnerRecontactPhone, '06 11 22 33 44')
+  assert.equal(Object.hasOwn(details, 'partnerRecontactPhone'), false)
   const orientationInfoRead = reads.find((read) =>
     read.table === 'informations_complementaires' &&
     read.exclusions.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations'))
   assert.equal(orientationInfoRead.fields, 'question_id,answer_text,created_at')
-  assert.deepEqual(calls.find((call) => call.name === 'school_orientation_recontact_phone').args, { p_user: student.id })
   const recommendationRead = reads.find((read) => read.table === 'informations_complementaires' && read.filters.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations'))
   assert.equal(recommendationRead.limit,1)
   assert.deepEqual(recommendationRead.orders,[['created_at',{ ascending:false }],['id',{ ascending:false }]])

@@ -288,18 +288,32 @@ const proposal = {
   title: 'Développeur web', skills: ['Programmation', 'Tests', 'Algorithmique'],
   degree: 'Licence informatique', signalIds: ['r707', 'domaine1', 'r713']
 }
+const proposalSet = (signalIds = proposal.signalIds) => [
+  { ...proposal, signalIds },
+  { ...proposal, title: 'Administrateur systèmes', degree: 'Licence systèmes numériques', signalIds },
+  { ...proposal, title: 'Analyste de données', degree: 'Licence statistiques', signalIds },
+  { ...proposal, title: 'Technicien support informatique', degree: 'BUT informatique', signalIds }
+]
 const draft = {
   personalitySummary: ['Tu aimes comprendre avant de te lancer.', 'Combien de temps peux-tu consacrer à un projet en autonomie ?'],
   personalitySections: analysisFixture.personalitySections,
   skillsAssessment: 'Ta rigueur et ton autonomie peuvent t’aider à vérifier ton travail étape par étape.',
-  proposals: [proposal]
+  proposals: proposalSet()
 }
 const check = {
   id: 'p1', fitsAnswers: true, leadsToJob: true, signalIds: ['r707', 'domaine1'],
   reason: 'Ton envie de travailler dans le numérique peut se concrétiser en apprenant à programmer des sites.'
 }
-const approved = { portraitFits: true, checks: [check] }
-const refused = { portraitFits: true, checks: [{ ...check, leadsToJob: false, signalIds: [], reason: '' }] }
+const checksFor = (proposals = proposalSet(), signalIds) => proposals.map((item, index) => ({
+  ...check,
+  id: `p${index + 1}`,
+  signalIds: signalIds || item.signalIds.filter((id) => id !== 'r713').slice(0, 2)
+}))
+const approved = { portraitFits: true, checks: checksFor() }
+const refused = {
+  portraitFits: true,
+  checks: checksFor().map((item) => ({ ...item, fitsAnswers: false, leadsToJob: false, signalIds: [], reason: '' }))
+}
 const orientationProfile = {
   personaSlug: 'createur', searchProfile: { careerDomains: ['science_numerique'], formationPreferences: ['licence'] }
 }
@@ -314,12 +328,13 @@ test('v7 carries only explicit interests into both passes without requiring a do
   const signalIds = ['r802']
   const { state, request } = await routeFixture(t, {
     answers: independentAnswers({ 802: 'Carrément', 803: 'Pas du tout', 807: 'Carrément', 809: 'Plutôt oui' }),
-    reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
-      : { portraitFits: true, checks: [{ ...check, signalIds }] }
+    reply: (attempt) => attempt === 1 ? { ...draft, proposals: proposalSet(signalIds) }
+      : { portraitFits: true, checks: checksFor(proposalSet(signalIds), signalIds) }
   })
   const response = await request()
   assert.equal(response.status, 200)
   assert.equal(state.prompts.length, 2)
+  assert.equal(state.schemas[0].properties.proposals.minItems, 4)
   for (const prompt of state.prompts) {
     assert.match(prompt, /r802 : Travailler dans l’informatique ou le numérique/)
     assert.match(prompt, /r807 : Manipuler des chiffres, un budget ou de la finance/)
@@ -330,12 +345,29 @@ test('v7 carries only explicit interests into both passes without requiring a do
   assert.deepEqual(state.writes[0].skills_data.portrait.strengths, [])
 })
 
+test('a review that confirms only one pair is regenerated instead of persisting a single job', async (t) => {
+  const oneApproved = {
+    portraitFits: true,
+    checks: checksFor().map((item, index) => index === 0 ? item : {
+      ...item, fitsAnswers: false, leadsToJob: false, signalIds: [], reason: ''
+    })
+  }
+  const { state, request } = await routeFixture(t, {
+    answers,
+    reply: (attempt) => [draft, oneApproved, { proposals: proposalSet() }, approved][attempt - 1]
+  })
+  const response = await request({ orientationProfile })
+  assert.equal(response.status, 200)
+  assert.equal(state.prompts.length, 4)
+  assert.ok(state.writes[0].job_recommendations.length >= 3)
+})
+
 test('v7 requires a domain instead of falling back to inferred jobs when no activity appeals', async (t) => {
   const signalIds = ['domaine1']
   const { state, request } = await routeFixture(t, {
     answers: independentAnswers({ 800: 'Carrément', 801: 'Plutôt pas', 804: 'Plutôt oui', 805: 'Pas du tout' }),
-    reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
-      : { portraitFits: true, checks: [{ ...check, signalIds }] }
+    reply: (attempt) => attempt === 1 ? { ...draft, proposals: proposalSet(signalIds) }
+      : { portraitFits: true, checks: checksFor(proposalSet(signalIds), signalIds) }
   })
   const missing = await request()
   assert.equal(missing.status, 422)
@@ -348,16 +380,17 @@ test('v7 requires a domain instead of falling back to inferred jobs when no acti
 })
 
 test('v6 reviews the proposed pairs independently and persists only the common evidence and approved links', async (t) => {
+  const proposed = [
+    { ...proposal, title: 'Commercial', degree: 'Licence commerce' },
+    proposal,
+    { ...proposal, title: 'Analyste de données', degree: 'Licence statistiques' },
+    { ...proposal, title: 'Analyste juridique', degree: 'Licence droit', signalIds: ['r713'] }
+  ]
   const { state, request, results } = await routeFixture(t, { answers, reply: (attempt) => attempt === 1
-    ? { ...draft, proposals: [
-      { ...proposal, title: 'Commercial' },
-      proposal,
-      { ...proposal, degree: 'Licence droit' },
-      { ...proposal, title: 'Analyste', signalIds: ['r713'] }
-    ] }
+    ? { ...draft, proposals: proposed }
     : { portraitFits: true, checks: [
-      { ...check, id: 'p2' }, { ...check, fitsAnswers: false }, { ...check, id: 'p3', leadsToJob: false },
-      { ...check, id: 'p4', signalIds: ['r719'] }
+      { ...check, id: 'p1' }, { ...check, id: 'p2' }, { ...check, id: 'p3' },
+      { ...check, id: 'p4', fitsAnswers: false, signalIds: [], reason: '' }
     ] }
   })
   const response = await request({ orientationProfile })
@@ -370,16 +403,16 @@ test('v6 reviews the proposed pairs independently and persists only the common e
   assert.doesNotMatch(state.prompts[1], /"signalIds"|"signalLabel"|Le Stratège|Le Créateur/)
   const { analysis } = await response.json()
   assert.equal(analysis.portrait.personaSlug, 'stratege')
-  assert.deepEqual(analysis.portrait.explorations, [proposal.degree])
+  assert.deepEqual(analysis.portrait.explorations, proposed.slice(0, 3).map(({ degree }) => degree))
   assert.equal(analysis.personalitySummary.length, 3)
   assert.match(analysis.personalitySummary[0], /travailler dans le numérique/)
   const evidence = { signalId: 'r707', signalLabel: 'Travailler dans le numérique', signalIds: ['r707', 'domaine1'] }
-  assert.deepEqual(analysis.jobRecommendations, [
-    { title: proposal.title, training: proposal.degree, skills: proposal.skills, ...evidence }
-  ])
-  assert.deepEqual(analysis.studyRecommendations, [
-    { degree: proposal.degree, jobTitle: proposal.title, type: check.reason, ...evidence }
-  ])
+  assert.deepEqual(analysis.jobRecommendations, proposed.slice(0, 3).map((item) => ({
+    title: item.title, training: item.degree, skills: item.skills, ...evidence
+  })))
+  assert.deepEqual(analysis.studyRecommendations, proposed.slice(0, 3).map((item) => ({
+    degree: item.degree, jobTitle: item.title, type: check.reason, ...evidence
+  })))
   assert.equal(state.writes.length, 1)
   const stored = (await (await results()).json()).results.inscriptionResults
   assert.deepEqual(stored.jobRecommendations, analysis.jobRecommendations)
@@ -387,8 +420,9 @@ test('v6 reviews the proposed pairs independently and persists only the common e
 })
 
 test('a rejected diploma is replaced without rewriting the portrait and must pass a fresh review', async (t) => {
+  const wrongProposals = proposalSet().map((item) => ({ ...item, degree: 'Licence droit' }))
   const { state, request } = await routeFixture(t, { answers, reply: (attempt) => [
-    { ...draft, proposals: [{ ...proposal, degree: 'Licence droit' }] }, refused, { proposals: [proposal] }, approved
+    { ...draft, proposals: wrongProposals }, refused, { proposals: proposalSet() }, approved
   ][attempt - 1] })
   const response = await request({ orientationProfile })
   assert.equal(response.status, 200)
@@ -563,7 +597,7 @@ test('a transient provider 503 recovers within the existing generation deadline'
   assert.equal(state.writes.length, 1)
 })
 
-test('one study department preserves its scope while a missing section is repaired', async (t) => {
+test('multiple study departments preserve their scope while a missing section is repaired', async (t) => {
   const { state, request } = await routeFixture(t, {
     model: 'gemini-4-hydrogen',
     reply: (attempt) => attempt === 1
@@ -573,15 +607,16 @@ test('one study department preserves its scope while a missing section is repair
       } }
       : { personalitySections: analysisFixture.personalitySections, personalitySummary: ['Réponse hors schéma.'] }
   })
-  const response = await request({ orientationProfile: { searchProfile: { studyDepartment: '75', studyLocation: 'move_city' } } })
+  const response = await request({ orientationProfile: { searchProfile: { studyDepartment: '06', studyDepartments: ['06', '75'], studyLocation: 'near_home' } } })
   assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
   assert.equal(state.prompts.length, 2)
-  assert.match(state.prompts[0], /un seul département/)
+  assert.match(state.prompts[0], /2 départements/)
   assert.doesNotMatch(state.prompts[0], /Paris|Alpes-Maritimes|Changer de ville/)
   assert.match(state.prompts[1], /trop longues : motivation\./)
   assert.deepEqual(state.schemas[1].required, ['personalitySections'])
   assert.equal(state.writes.length, 1)
-  assert.equal(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartment, '75')
+  assert.equal(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartment, '06')
+  assert.deepEqual(state.writes[0].skills_data.orientationProfile.searchProfile.studyDepartments, ['06', '75'])
   const { analysis } = await response.json()
   assert.deepEqual(analysis.personalitySummary, personalitySummary)
   assert.deepEqual(analysis.jobRecommendations, analysisFixture.jobRecommendations)

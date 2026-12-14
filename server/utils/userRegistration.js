@@ -1,8 +1,11 @@
+import { DEPARTMENTS, getDepartmentCode, parseDepartmentSelection } from '../../client/src/lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../../client/src/lib/phoneNumber.js'
+import { verifyTurnstileToken } from './turnstile.js'
 
 export { isValidPhoneNumber, normalizePhoneNumber }
 
 const INVALID_PHONE_MESSAGE = 'Indique un numéro de téléphone valide.'
+const REGISTRATION_CHANNEL = 'student_registration'
 
 export function isValidOptionalPhoneNumber(value) {
   const normalized = normalizePhoneNumber(value)
@@ -10,158 +13,302 @@ export function isValidOptionalPhoneNumber(value) {
   return isValidPhoneNumber(normalized)
 }
 
-export function createRegisterHandler({ supabase, supabaseAdmin }) {
+function registrationError(message, code = 'INVALID_REGISTRATION') {
+  const error = new Error(message)
+  error.status = 400
+  error.code = code
+  return error
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function requiredText(value, label, maxLength = 120) {
+  const text = String(value ?? '').trim()
+  if (!text) throw registrationError(`${label} est requis.`)
+  if (text.length > maxLength || /[\u0000-\u001f\u007f]/.test(text)) {
+    throw registrationError(`${label} est invalide.`)
+  }
+  return text
+}
+
+function optionalText(value, label, maxLength = 240) {
+  const text = String(value ?? '').trim()
+  if (text.length > maxLength || /[\u0000-\u001f\u007f]/.test(text)) {
+    throw registrationError(`${label} est invalide.`)
+  }
+  return text
+}
+
+function normalizeEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase()
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw registrationError('Indique une adresse email valide.', 'INVALID_EMAIL')
+  }
+  return email
+}
+
+function normalizeResponses(value) {
+  if (value == null) return null
+  if (!Array.isArray(value) || value.length > 500) {
+    throw registrationError('Les réponses d’orientation sont invalides.', 'INVALID_QUESTIONNAIRE')
+  }
+  return value.filter((entry) => (
+    isPlainObject(entry)
+    && String(entry.question_id || '').trim()
+    && entry.answer != null
+    && String(entry.answer).length <= 12000
+  )).map((entry) => ({
+    question_id: entry.question_id,
+    answer: String(entry.answer)
+  }))
+}
+
+function normalizeAvatar(value) {
+  if (value == null) return null
+  if (!isPlainObject(value)) throw registrationError('L’avatar est invalide.')
+  let serialized
+  try {
+    serialized = JSON.stringify(value)
+  } catch {
+    throw registrationError('L’avatar est invalide.')
+  }
+  if (Buffer.byteLength(serialized, 'utf8') > 50000) {
+    throw registrationError('L’avatar est trop volumineux.')
+  }
+  return value
+}
+
+export function validateRegistrationRequest(body = {}) {
+  if (!isPlainObject(body)) throw registrationError('La demande d’inscription est invalide.')
+
+  const email = normalizeEmail(body.email)
+  const password = typeof body.password === 'string' ? body.password : ''
+  if (password.length < 6 || password.length > 128) {
+    throw registrationError('Le mot de passe doit contenir entre 6 et 128 caractères.', 'INVALID_PASSWORD')
+  }
+  if (body.acceptTerms !== true || body.acceptDataTransfer !== true) {
+    throw registrationError('Tu dois accepter les conditions et le partage demandé.', 'CONSENT_REQUIRED')
+  }
+  if (typeof body.captchaToken !== 'string' || !body.captchaToken.trim()) {
+    throw registrationError('Valide la vérification anti-bot.', 'CAPTCHA_REQUIRED')
+  }
+
+  const userData = isPlainObject(body.userData) ? body.userData : {}
+  const requestedProfileType = String(userData.profile_type || 'student').trim().toLowerCase()
+  if (requestedProfileType !== 'student') {
+    throw registrationError('Le type de compte demandé est invalide.', 'INVALID_PROFILE_TYPE')
+  }
+
+  const firstName = requiredText(userData.prenom ?? userData.first_name, 'Le prénom', 100)
+  const lastName = requiredText(userData.nom ?? userData.last_name, 'Le nom', 100)
+  const rawDepartment = String(userData.departement ?? userData.department ?? '').trim()
+  const department = rawDepartment ? getDepartmentCode(rawDepartment) : ''
+  if (rawDepartment && !department) {
+    throw registrationError('Sélectionne un département valide.', 'INVALID_DEPARTMENT')
+  }
+
+  const studyLocation = optionalText(userData.study_location, 'La localisation des études', 40)
+  if (studyLocation && !['near_home', 'both'].includes(studyLocation)) {
+    throw registrationError('La localisation des études est invalide.', 'INVALID_STUDY_LOCATION')
+  }
+  const studySelection = parseDepartmentSelection(
+    userData.study_departments ?? userData.study_department ?? userData.departments_etudes ?? []
+  )
+  if (!studySelection.valid) {
+    throw registrationError('Sélectionne uniquement des départements d’études valides.', 'INVALID_STUDY_DEPARTMENT')
+  }
+  if (studyLocation === 'near_home' && studySelection.codes.length === 0) {
+    throw registrationError('Sélectionne au moins un département d’études pour rester près de chez toi.', 'STUDY_DEPARTMENT_REQUIRED')
+  }
+  if (!department && !(studyLocation === 'near_home' && studySelection.codes.length > 0)) {
+    throw registrationError('Sélectionne ton département.', 'DEPARTMENT_REQUIRED')
+  }
+
+  const phoneNumber = normalizePhoneNumber(
+    userData.numeroTelephone ?? userData.numero_telephone ?? userData.phone_number ?? ''
+  )
+  if (phoneNumber && !isValidPhoneNumber(phoneNumber)) {
+    throw registrationError(INVALID_PHONE_MESSAGE, 'INVALID_PHONE')
+  }
+
+  const rawAge = userData.age
+  const age = rawAge == null || rawAge === '' ? 18 : Number(rawAge)
+  if (!Number.isInteger(age) || age < 13 || age > 120) {
+    throw registrationError('L’âge est invalide.', 'INVALID_AGE')
+  }
+
+  return {
+    email,
+    password,
+    captchaToken: body.captchaToken.trim(),
+    firstName,
+    lastName,
+    age,
+    department,
+    departmentName: DEPARTMENTS.find(([code]) => code === department)?.[1] || '',
+    school: optionalText(userData.ecole ?? userData.school, 'L’établissement'),
+    phoneNumber,
+    studyLocation,
+    studyDepartments: studySelection.codes,
+    avatarData: normalizeAvatar(body.avatarData),
+    questionnaireResponses: normalizeResponses(body.questionnaireResponses)
+  }
+}
+
+async function deleteIncompleteRegistration(supabaseAdmin, userId) {
+  if (!userId) return
+  try {
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId)
+    if (error) console.error('Registration cleanup failed:', error)
+  } catch (error) {
+    console.error('Registration cleanup failed:', error)
+  }
+}
+
+export function createRegisterHandler({
+  supabaseAdmin,
+  verifyCaptcha = verifyTurnstileToken,
+  now = () => new Date()
+}) {
   return async (req, res) => {
+    let createdUserId = ''
     try {
-      const { email, password, userData, avatarData, questionnaireResponses } = req.body || {}
-
-      if (!email || !password) {
-        return res.status(400).json({ error: 'Email and password are required' })
-      }
-
-      const rawPhoneNumber = userData?.numeroTelephone ?? userData?.numero_telephone ?? userData?.phone_number ?? ''
-      const phoneNumber = normalizePhoneNumber(rawPhoneNumber)
-      if (phoneNumber && !isValidPhoneNumber(phoneNumber)) {
-        return res.status(400).json({ error: INVALID_PHONE_MESSAGE })
-      }
-
-      // Prepare user metadata including avatar and questionnaire data
-      const userMetadata = {
-        email,
-        profile_type: userData?.profile_type || 'student',
-        // Map French field names to English
-        first_name: userData?.prenom || userData?.first_name || '',
-        last_name: userData?.nom || userData?.last_name || '',
-        age: userData?.age || 18,
-        department: userData?.departement || userData?.department || '',
-        department_name: userData?.department_name || userData?.nom_departement || '',
-        school: userData?.ecole || userData?.school || '',
-        ...(phoneNumber ? { phone_number: phoneNumber } : {}),
-        accept_data_transfer: userData?.accept_data_transfer || false,
-        // Include avatar and questionnaire data in metadata for trigger function
-        avatarData: avatarData || null,
-        questionnaireResponses: questionnaireResponses || null
-      }
-
-      console.log('Creating user with metadata:', {
-        ...userMetadata,
-        phone_number: phoneNumber ? 'present' : '',
-        avatarData: avatarData ? 'present' : 'null',
-        questionnaireResponses: questionnaireResponses ? `${questionnaireResponses.length} responses` : 'null'
+      const registration = validateRegistrationRequest(req.body)
+      const captcha = await verifyCaptcha({
+        token: registration.captchaToken,
+        remoteIp: req.ip,
+        expectedAction: 'register'
       })
-
-      if (!supabaseAdmin?.auth?.admin) {
-        return res.status(500).json({
-          error: 'Supabase admin client is required to create accounts without email validation'
+      if (!captcha?.ok) {
+        return res.status(captcha?.status || 400).json({
+          error: 'La vérification anti-bot a échoué. Recharge le contrôle puis réessaie.',
+          code: captcha?.code || 'CAPTCHA_REJECTED'
         })
       }
 
-      const result = await supabaseAdmin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: userMetadata
-      })
-      const data = { user: result.data?.user || null, session: null }
-      const error = result.error
-
-      if (error) {
-        console.error('Supabase signup error:', error)
-        return res.status(400).json({ error: error.message })
+      if (!supabaseAdmin?.auth?.admin) {
+        return res.status(503).json({
+          error: 'Le service d’inscription est indisponible.',
+          code: 'SUPABASE_ADMIN_UNAVAILABLE'
+        })
+      }
+      const termsAcceptedAt = now().toISOString()
+      const userMetadata = {
+        email: registration.email,
+        profile_type: 'student',
+        first_name: registration.firstName,
+        last_name: registration.lastName,
+        age: registration.age,
+        department: registration.department,
+        department_name: registration.departmentName,
+        school: registration.school,
+        ...(registration.phoneNumber ? { phone_number: registration.phoneNumber } : {}),
+        accept_terms: true,
+        accept_data_transfer: true,
+        terms_accepted_at: termsAcceptedAt,
+        ...(registration.studyLocation ? { study_location: registration.studyLocation } : {}),
+        ...(registration.studyDepartments.length ? { study_departments: registration.studyDepartments } : {}),
+        avatarData: registration.avatarData,
+        questionnaireResponses: registration.questionnaireResponses
       }
 
-      // If user was created successfully but data wasn't processed by trigger, store it manually as fallback
-      if (data.user) {
-        try {
-          const userId = data.user.id
-          const db = supabaseAdmin || supabase
+      const result = await supabaseAdmin.auth.admin.createUser({
+        email: registration.email,
+        password: registration.password,
+        email_confirm: true,
+        user_metadata: userMetadata,
+        app_metadata: { registration_channel: REGISTRATION_CHANNEL }
+      })
+      if (result.error) {
+        console.error('Supabase signup error:', result.error)
+        return res.status(400).json({ error: 'Impossible de créer ce compte avec cette adresse email.' })
+      }
 
-          const { data: profileCheck } = await db
-            .from('profiles')
-            .select('id, phone_number, avatar_json')
-            .eq('id', userId)
-            .maybeSingle()
+      createdUserId = result.data?.user?.id || ''
+      if (!createdUserId) {
+        const error = new Error('Réponse Auth incomplète')
+        error.status = 503
+        error.code = 'AUTH_RESPONSE_INCOMPLETE'
+        throw error
+      }
 
-          const profileFallbackUpdates = {}
-          if (avatarData && (!profileCheck || !profileCheck.avatar_json)) {
-            profileFallbackUpdates.avatar_json = avatarData
-            profileFallbackUpdates.avatar = avatarData.url || avatarData.provider || 'dicebear'
-          }
-          if (phoneNumber && (!profileCheck || !profileCheck.phone_number)) {
-            profileFallbackUpdates.phone_number = phoneNumber
-          }
+      const db = supabaseAdmin
+      try {
+        const { data: profileCheck } = await db
+          .from('profiles')
+          .select('id, phone_number, avatar_json')
+          .eq('id', createdUserId)
+          .maybeSingle()
 
-          if (Object.keys(profileFallbackUpdates).length > 0) {
-            const updatedAt = new Date().toISOString()
-            const { error: profileFallbackError } = profileCheck
-              ? await db
-                .from('profiles')
-                .update({
-                  ...profileFallbackUpdates,
-                  updated_at: updatedAt
-                })
-                .eq('id', userId)
-              : await db
-                .from('profiles')
-                .upsert({
-                  id: userId,
-                  first_name: userMetadata.first_name,
-                  last_name: userMetadata.last_name,
-                  age: userMetadata.age,
-                  department: userMetadata.department,
-                  school: userMetadata.school,
-                  ...profileFallbackUpdates,
-                  updated_at: updatedAt
-                })
-
-            if (profileFallbackError) {
-              console.error('Profile fallback storage error during registration:', profileFallbackError)
-            }
-          }
-
-          // Check if questionnaire responses were stored by trigger
-          const { data: responsesCheck } = await db
-            .from('user_responses')
-            .select('id')
-            .eq('user_id', userId)
-            .limit(1)
-
-          // Store questionnaire responses if not already stored by trigger
-          if (questionnaireResponses && Array.isArray(questionnaireResponses) && questionnaireResponses.length > 0 && (!responsesCheck || responsesCheck.length === 0)) {
-            const rows = questionnaireResponses
-              .filter(r => r.question_id && r.answer)
-              .map((r) => ({
-                user_id: userId,
-                question_id: Number(r.question_id),
-                response: String(r.answer),
-                questionnaire_type: 'inscription'
-              }))
-
-            if (rows.length > 0) {
-              const { error: responseError } = await db
-                .from('user_responses')
-                .insert(rows)
-
-              if (responseError) {
-                console.error('Questionnaire storage error during registration:', responseError)
-              } else {
-                console.log(`Stored ${rows.length} questionnaire responses as fallback`)
-              }
-            }
-          }
-        } catch (storageError) {
-          console.error('Additional data storage error:', storageError)
-          // Don't fail registration if additional data storage fails
+        const profileFallbackUpdates = {}
+        if (registration.avatarData && (!profileCheck || !profileCheck.avatar_json)) {
+          profileFallbackUpdates.avatar_json = registration.avatarData
+          profileFallbackUpdates.avatar = registration.avatarData.url || registration.avatarData.provider || 'dicebear'
         }
+        if (registration.phoneNumber && (!profileCheck || !profileCheck.phone_number)) {
+          profileFallbackUpdates.phone_number = registration.phoneNumber
+        }
+        if (Object.keys(profileFallbackUpdates).length > 0) {
+          const updatedAt = now().toISOString()
+          const { error: profileFallbackError } = profileCheck
+            ? await db.from('profiles').update({
+                ...profileFallbackUpdates,
+                updated_at: updatedAt
+              }).eq('id', createdUserId)
+            : await db.from('profiles').upsert({
+                id: createdUserId,
+                first_name: registration.firstName,
+                last_name: registration.lastName,
+                age: registration.age,
+                department: registration.department,
+                school: registration.school,
+                ...profileFallbackUpdates,
+                updated_at: updatedAt
+              })
+          if (profileFallbackError) {
+            console.error('Profile fallback storage error during registration:', profileFallbackError)
+          }
+        }
+
+        const { data: responsesCheck } = await db
+          .from('user_responses')
+          .select('id')
+          .eq('user_id', createdUserId)
+          .limit(1)
+        if (registration.questionnaireResponses?.length && (!responsesCheck || responsesCheck.length === 0)) {
+          const rows = registration.questionnaireResponses
+            .filter((entry) => /^\d+$/.test(String(entry.question_id)))
+            .map((entry) => ({
+              user_id: createdUserId,
+              question_id: Number(entry.question_id),
+              response: entry.answer,
+              questionnaire_type: 'inscription'
+            }))
+          if (rows.length > 0) {
+            const { error: responseError } = await db.from('user_responses').insert(rows)
+            if (responseError) console.error('Questionnaire storage error during registration:', responseError)
+          }
+        }
+      } catch (storageError) {
+        console.error('Additional data storage error:', storageError)
       }
 
       res.status(201).json({
         message: 'User registered successfully',
-        user: data.user,
-        session: data.session,
-        emailConfirmed: Boolean(supabaseAdmin?.auth?.admin)
+        user: result.data.user,
+        session: null,
+        emailConfirmed: true,
+        requiresEmailConfirmation: false
       })
     } catch (error) {
+      if (createdUserId) {
+        await deleteIncompleteRegistration(supabaseAdmin, createdUserId)
+      }
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message, code: error.code })
+      }
       console.error('Registration error:', error)
       res.status(500).json({ error: 'Internal server error' })
     }

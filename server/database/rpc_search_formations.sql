@@ -174,7 +174,7 @@ BEGIN
             0::int AS score
         FROM formation_france f
         WHERE
-            (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+            (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -195,7 +195,7 @@ BEGIN
         FROM formation_france f
         WHERE clean_query <> ''
             AND public.formation_search_text(f.nm, f.nmc, f.tc, f.etab_nom, f.code_formation, f.commune, f.departement, f.region) LIKE '%' || clean_query || '%'
-            AND (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+            AND (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -206,7 +206,7 @@ BEGIN
         SELECT f.id, 90 AS score
         FROM formation_france f
         JOIN keyword_terms kt ON public.formation_nm_text(f.nm) ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -217,7 +217,7 @@ BEGIN
         SELECT f.id, 65 AS score
         FROM formation_france f
         JOIN keyword_terms kt ON f.code_formation ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -228,7 +228,7 @@ BEGIN
         SELECT f.id, 55 AS score
         FROM formation_france f
         JOIN keyword_terms kt ON f.tc ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -239,7 +239,7 @@ BEGIN
         SELECT f.id, 45 AS score
         FROM formation_france f
         JOIN keyword_terms kt ON f.nmc ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -250,7 +250,7 @@ BEGIN
         SELECT f.id, 35 AS score
         FROM formation_france f
         JOIN keyword_terms kt ON f.etab_nom ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -263,7 +263,7 @@ BEGIN
         JOIN keyword_terms kt ON f.commune ILIKE '%' || kt.term || '%'
             OR f.departement ILIKE '%' || kt.term || '%'
             OR f.region ILIKE '%' || kt.term || '%'
-        WHERE (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+        WHERE (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -275,7 +275,7 @@ BEGIN
         FROM formation_france f
         WHERE LENGTH(clean_query) >= 4
             AND public.formation_search_text(f.nm, f.nmc, f.tc, f.etab_nom, f.code_formation, f.commune, f.departement, f.region) % clean_query
-            AND (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
+            AND (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%' OR f.commune ILIKE '%' || p_department || '%')
             AND (p_region IS NULL OR p_region = '' OR f.region ILIKE '%' || p_region || '%')
             AND LOWER(f.etab_nom) NOT LIKE '%ecole primaire%'
             AND LOWER(f.etab_nom) NOT LIKE '%école primaire%'
@@ -373,7 +373,7 @@ BEGIN
     FROM formation_france f
     WHERE
         -- Filtre département (optionnel)
-        (p_department IS NULL OR p_department = '' OR f.departement ILIKE '%' || p_department || '%')
+        (p_department IS NULL OR p_department = '' OR f.code_departement::text = p_department OR f.departement ILIKE '%' || p_department || '%')
         -- Recherche textuelle
         AND (
             clean_keyword = '' 

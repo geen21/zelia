@@ -39,10 +39,10 @@ const outcomes = [
 ]
 
 const faqs = [
-  { q: 'Vous vendez mes données ?', a: 'Non. Aimer une formation ne transmet rien. C’est toi qui confirmes ta demande avant que ton numéro de téléphone soit transmis aux partenaires que tu as choisis.' },
+  { q: 'Vous vendez mes données ?', a: 'Non. Aimer une formation ne transmet rien. C’est toi qui confirmes ta demande avant que tes coordonnées facultatives soient transmises aux partenaires que tu as choisis.' },
   { q: 'C’est vraiment gratuit ?', a: 'Oui. Le test, ta carte, ton analyse de personnalité et les pistes de métiers et de formations sont gratuits.' },
   { q: 'Combien d’écoles peuvent me contacter ?', a: 'Tu choisis les écoles partenaires que tu souhaites solliciter. Tu peux n’en choisir aucune. Une sélection ne garantit pas qu’une école t’appellera.' },
-  { q: 'Pourquoi créer un compte ?', a: 'Pour retrouver ton bilan et tes choix. Aucun téléphone n’est demandé à l’inscription : il est demandé dans le bilan si tu choisis de poursuivre avec une offre partenaire.' },
+  { q: 'Pourquoi créer un compte ?', a: 'Pour retrouver ton bilan et tes choix. Tu peux renseigner ton téléphone à l’inscription, mais ce champ reste facultatif.' },
   { q: 'Je suis déjà en études, ça marche pour moi ?', a: 'Oui. Le parcours t’aide aussi à faire le point sur ce que tu aimes et à explorer une autre voie.' },
   { q: 'Vous êtes un établissement ?', a: 'L’espace écoles explique comment devenir partenaire et recevoir les demandes des élèves qui ont choisi vos formations.' }
 ]
@@ -234,7 +234,7 @@ export default function Home() {
               </article>
               <article className="zelia-card home-contact-card ui-hover-lift">
                 <h3>Les autres formations, à explorer</h3>
-                <p>Retrouve les pistes du catalogue dans ton bilan. Elles ne déclenchent pas d’étape téléphone.</p>
+                <p>Retrouve les pistes du catalogue dans ton bilan. Tu confirmes ensuite les écoles que tu souhaites solliciter.</p>
               </article>
             </div>
           </Container>

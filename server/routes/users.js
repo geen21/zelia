@@ -4,8 +4,7 @@ import { authenticateToken } from '../middleware/auth.js'
 import { checked, notifyPortalLeads, portalError, readAll, SHARING_VERSION } from '../utils/schoolDashboard.js'
 import { identifier } from '../utils/adminInput.js'
 import { publishSelectionActivity } from '../utils/selectionActivity.js'
-import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
-import { isValidPhoneNumber, normalizePhoneNumber } from '../utils/userRegistration.js'
+import { getDepartmentCode, parseDepartmentSelection, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
 
 const router = express.Router()
 
@@ -317,20 +316,11 @@ async function updateSelectionActivity(db, userId, previous, likesOnly) {
 async function saveOrientationSelection(req, res) {
   res.set('Cache-Control', 'no-store')
   const likesOnly = req.method === 'PUT'
-  const { candidates, partnerPhone } = req.body || {}
-  if (!Array.isArray(candidates) || candidates.some((item) => !item || typeof item !== 'object' || Array.isArray(item))
-    || (partnerPhone != null && (likesOnly || typeof partnerPhone !== 'string'))) {
+  const { candidates } = req.body || {}
+  if (!Array.isArray(candidates) || candidates.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
     return res.status(400).json({ error: 'Sélection de formations invalide.' })
   }
   const selection = candidates.map(compactFinalSelectionCandidate)
-  const needsPhone = selection.some((item) => item.type === 'formation' && item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)
-  const phone = partnerPhone == null ? '' : normalizePhoneNumber(partnerPhone)
-  if (!likesOnly && needsPhone && !isValidPhoneNumber(phone)) {
-    return res.status(400).json({ code: 'PARTNER_RECONTACT_PHONE_REQUIRED', error: 'Indique un numéro de téléphone valide.' })
-  }
-  if (!needsPhone && partnerPhone != null) {
-    return res.status(400).json({ error: 'Le numéro est réservé aux demandes adressées aux écoles partenaires.' })
-  }
   const db = supabaseAdmin || supabase
   try {
     const userId = req.user.id
@@ -344,7 +334,7 @@ async function saveOrientationSelection(req, res) {
       if (candidates.some((item) => item.attemptId != null)) await checkSelectionAttempt(db, userId, selection)
       for (const item of selection) delete item.confirmationPending
       await checked(db.rpc('school_save_orientation_selection', {
-        p_user: userId, p_text: JSON.stringify(selection), p_question: 'Sélection finale orientation', p_phone: phone || null
+        p_user: userId, p_text: JSON.stringify(selection), p_question: 'Sélection finale orientation'
       }))
     }
     await updateSelectionActivity(db, userId, previous, likesOnly)
@@ -353,9 +343,6 @@ async function saveOrientationSelection(req, res) {
     if (error.status === 400 || error.status === 409) return res.status(error.status).json({ error: error.message })
     if (error.message === 'PARTNER_RECONTACT_OFFER_UNAVAILABLE') {
       return res.status(409).json({ error: 'Une formation partenaire sélectionnée n’est plus disponible. Reviens à tes choix pour la retirer.' })
-    }
-    if (error.message === 'PARTNER_RECONTACT_PHONE_REQUIRED') {
-      return res.status(400).json({ code: error.message, error: 'Indique un numéro de téléphone valide.' })
     }
     console.error('Orientation selection save failed:', error.code || error.name)
     res.status(503).json({ error: 'Impossible d’enregistrer tes choix pour le moment. Réessaie.' })
@@ -389,8 +376,8 @@ router.post('/profile/extra-info', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'No valid entries' })
     }
     const studyDepartments = rows.filter((row) => row.question_id === STUDY_DEPARTMENT_QUESTION_ID)
-    if (studyDepartments.length > 1 || studyDepartments.some((row) => row.answer_text && !getDepartmentCode(row.answer_text))) {
-      return res.status(400).json({ error: 'Indique un département d’études valide ou efface le choix.' })
+    if (studyDepartments.length > 1 || studyDepartments.some((row) => !parseDepartmentSelection(row.answer_text).valid)) {
+      return res.status(400).json({ error: 'Indique uniquement des départements d’études valides ou efface le choix.' })
     }
 
     const db = supabaseAdmin || supabase
@@ -402,7 +389,7 @@ router.post('/profile/extra-info', authenticateToken, async (req, res) => {
       }
       if (!Array.isArray(selection)) return res.status(400).json({ error: 'La sélection doit être un tableau JSON valide.' })
       if (selection.some((item) => item?.type === 'formation' && item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)) {
-        return res.status(400).json({ code: 'PARTNER_RECONTACT_PHONE_REQUIRED', error: 'Confirme ton numéro pour les écoles partenaires sélectionnées.' })
+        return res.status(400).json({ code: 'PARTNER_SELECTION_CONFIRMATION_REQUIRED', error: 'Confirme tes choix depuis le bilan avant de les enregistrer.' })
       }
     }
     if (rows.filter((row) => row.question_id === FINAL_SELECTION_QUESTION_ID).length > 1) return res.status(400).json({ error: 'Une seule sélection finale est autorisée.' })

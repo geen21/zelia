@@ -71,7 +71,7 @@ const CAREER_DOMAIN_TERMS = {
   construction_technique: ['bâtiment', 'BTP', 'génie civil', 'travaux publics', 'maintenance', 'mécanique'],
   creation_communication: ['communication', 'design', 'audiovisuel', 'graphisme'],
   service_public: ['droit', 'administration', 'sécurité', 'social'],
-  terrain_sport: ['sport', 'environnement', 'agriculture', 'aménagement'],
+  terrain_sport: ['sport', 'environnement', 'nature', 'agriculture', 'aménagement'],
   science_numerique: ['informatique', 'numérique', 'data', 'mathématiques', 'physique', 'biologie'],
   hotellerie_restauration: ['hôtellerie', 'restauration', 'cuisine', 'tourisme'],
   commerce_entrepreneuriat: ['commerce', 'vente', 'management', 'entrepreneuriat', 'marketing'],
@@ -92,6 +92,42 @@ const CAREER_DOMAIN_TERMS = {
   cuisine_hotellerie: ['cuisine', 'hôtellerie', 'restauration'],
   social_humanitaire: ['social', 'humanitaire', 'éducateur'],
   culture_patrimoine: ['culture', 'patrimoine', 'musée']
+}
+
+const CAREER_DOMAIN_QUERY = {
+  sante_soin: 'santé',
+  construction_technique: 'bâtiment',
+  creation_communication: 'communication',
+  service_public: 'social',
+  terrain_sport: 'environnement',
+  science_numerique: 'informatique',
+  hotellerie_restauration: 'restauration',
+  commerce_entrepreneuriat: 'commerce',
+  arts_creation: 'design',
+  sciences_recherche: 'sciences',
+  technologie_numerique: 'informatique',
+  sante_bien_etre: 'santé',
+  education_formation: 'enseignement',
+  commerce_vente: 'commerce',
+  marketing_communication: 'marketing',
+  finance_gestion: 'finance',
+  droit_justice: 'droit',
+  environnement_developpement_durable: 'environnement',
+  sport_loisirs: 'sport',
+  transport_logistique: 'logistique',
+  batiment_travaux_publics: 'bâtiment',
+  cuisine_hotellerie: 'cuisine',
+  social_humanitaire: 'social',
+  culture_patrimoine: 'culture'
+}
+
+export function buildCareerDomainQueries(domains = []) {
+  return [...new Set((Array.isArray(domains) ? domains : []).flatMap((domain) => {
+    const key = Object.hasOwn(CAREER_DOMAIN_TERMS, domain)
+      ? domain
+      : Object.keys(CAREER_DOMAIN_LABELS).find((id) => CAREER_DOMAIN_LABELS[id] === domain)
+    return key && CAREER_DOMAIN_QUERY[key] ? [CAREER_DOMAIN_QUERY[key]] : []
+  }))]
 }
 
 // Light stemming: a shared 6-letter prefix is enough to equate

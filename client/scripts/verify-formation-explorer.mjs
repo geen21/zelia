@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { buildExplorerProfile, externalFormationHref, filterExplorerCards, loadExplorerCatalog, mixExplorerCards, nationalExplorerCards, partnerExplorerCards, sortExplorerCards } from '../src/lib/formationExplorer.js'
 import { buildFormationRelevanceProfile, buildRelevanceDiscoveryQueries, scoreFormationRelevance } from '../src/lib/formationRelevance.js'
+import { buildNationalDiscoveryQueries } from '../src/lib/nationalFormationMatching.js'
 import { rankPartnerFormations } from '../src/lib/partnerRelevance.js'
 
 const profile = buildExplorerProfile([
@@ -13,6 +14,20 @@ const profile = buildExplorerProfile([
 assert.deepEqual(profile.formation_preferences, ['bts'])
 assert.equal(profile.target_level, '')
 const analysis = { studyRecommendations: [{ degree: 'BTS SIO' }] }
+const multiDepartmentProfile = buildExplorerProfile([
+  { question_id: 'orientation_study_location', answer_text: 'near_home' },
+  { question_id: 'orientation_study_department', answer_text: '["06","75"]' }
+])
+assert.deepEqual(multiDepartmentProfile.study_department, ['06', '75'])
+const geographicRows = [
+  { id: 201, nm: ['BTS SIO'], nmc: 'BTS-SIO', etab_nom: 'Lycée de Nice', commune: 'Nice', code_departement: '06' },
+  { id: 202, nm: ['BTS SIO'], nmc: 'BTS-SIO', etab_nom: 'Lycée de Paris', commune: 'Paris', code_departement: '75' },
+  { id: 203, nm: ['BTS SIO'], nmc: 'BTS-SIO', etab_nom: 'Lycée de Bordeaux', commune: 'Bordeaux', code_departement: '33' }
+]
+assert.deepEqual(
+  nationalExplorerCards(geographicRows, { profile: multiDepartmentProfile }).map((card) => card.id),
+  [201, 202]
+)
 const rows = [
   { id: 1, nm: ['BTS Services informatiques aux organisations'], nmc: 'BTS-SIO', etab_nom: 'Lycée', commune: 'Paris' },
   { id: 2, nm: ['BTS Tourisme'] }
@@ -24,6 +39,27 @@ assert.equal(national[1].score, null)
 assert.equal(national[0].score, 92)
 assert.equal(nationalExplorerCards(rows)[0].score, null)
 assert.equal(nationalExplorerCards(rows, { analysis: { studyRecommendations: [{ degree: 'BTS Tourisme' }] }, profile })[1].score, 92, 'A changed analysis is recalculated, not restored from the old selections')
+const dromeProfile = {
+  formation_preferences: ['bts', 'bachelor'],
+  career_domains: ['creation_communication', 'service_public', 'terrain_sport'],
+  study_location: 'near_home',
+  department: '26'
+}
+const dromeAnalysis = {
+  jobRecommendations: [{ title: 'Chargé de communication', training: 'Bachelor communication', signalIds: ['domaine1'] }],
+  studyRecommendations: [{ degree: 'Bachelor communication', jobTitle: 'Chargé de communication', signalIds: ['domaine1'] }]
+}
+const dromeContext = { analysis: dromeAnalysis, profile: dromeProfile }
+assert.deepEqual(buildNationalDiscoveryQueries(dromeContext).slice(0, 3), ['communication', 'social', 'environnement'])
+const exploratoryRows = [
+  { id: 31, nmc: 'BTS-COM', nm: ['BTS - Services - Communication'], fl: ['BTS Communication'], code_departement: '26', departement: 'Drôme' },
+  { id: 32, nmc: 'Bachelor-Sport', nm: ['Bachelor - Sport et animation'], fl: ['Sport'], code_departement: '26', departement: 'Drôme' },
+  { id: 33, nmc: 'BTS-GPN', nm: ['BTS - Gestion de la protection de la nature'], fl: ['Protection de la nature'], code_departement: '26', departement: 'Drôme' },
+  { id: 34, nmc: 'Bachelor-Droit', nm: ['Bachelor droit'], fl: ['Droit'], code_departement: '26', departement: 'Drôme' }
+]
+const exploratory = nationalExplorerCards(exploratoryRows, dromeContext)
+assert.equal(exploratory.filter((card) => card.score != null).length, 4)
+assert.ok(exploratory.every((card) => card.exploratory && card.score < 80), 'Local nearby matches stay below the verified best-match threshold')
 const partners = Array.from({ length: 1005 }, (_, i) => ({
   id: `p-${i}`, formation_name: 'BTS Services informatiques aux organisations', school_name: 'École', city: i % 2 ? 'Lyon' : 'Paris',
   is_active: true, diploma_level: 'Bac+2', results_priority: 100
@@ -46,6 +82,13 @@ assert.equal(externalFormationHref('/relative'), '')
 assert.equal(externalFormationHref('https://example.com/formation'), 'https://example.com/formation')
 
 const context = { analysis, profile: { formation_preferences: ['bts'] } }
+const multiContext = { analysis, profile: { ...multiDepartmentProfile, formation_preferences: ['bts'] } }
+const multiRequests = []
+await loadExplorerCatalog(async (params) => {
+  multiRequests.push(params)
+  return { data: { items: geographicRows, has_more: false } }
+}, { context: multiContext, department: ['06', '75'] })
+assert.ok(multiRequests.length > 0 && multiRequests.every(({ departement }) => departement === '06,75'))
 const queries = buildRelevanceDiscoveryQueries(buildFormationRelevanceProfile(context))
 assert.ok(queries.includes('BTS SIO'), 'Keep the original recommendation query')
 assert.ok(queries.includes('services informatiques organisations'), 'Expand acronyms and remove generic diploma terms for discovery')
@@ -55,7 +98,7 @@ const nationalRows = Array.from({ length: 60 }, (_, i) => ({ ...rows[0], id: i +
 const requests = []
 const loaded = await loadExplorerCatalog(async (params) => {
   requests.push(params)
-  assert.equal(params.departement, 'Paris', 'Discovery never widens the location silently')
+  assert.equal(params.departement, '75', 'Discovery never widens the location silently')
   if (params.q === 'BTS SIO') return { data: { items: [rows[1]], has_more: false } }
   if (params.page === 1) return { data: { items: [rows[1]], has_more: true } }
   const offset = (params.page - 2) * 24
@@ -117,7 +160,7 @@ const gentleSearch = async (params) => {
 const gentle = await loadExplorerCatalog(gentleSearch, { context, queries: manyQueries, department: 'Paris' })
 assert.equal(gentleRequests.length, 3, 'The budget applies across every topic and page, not per topic')
 assert.equal(maxConcurrent, 1, 'No parallel national requests')
-assert.ok(gentleRequests.every((params) => params.page_size === 24 && params.departement === 'Paris'))
+assert.ok(gentleRequests.every((params) => params.page_size === 24 && params.departement === '75'))
 assert.deepEqual(gentle.nextQueries, [
   ...manyQueries.slice(3), ...manyQueries.slice(0, 3).map((query) => ({ ...query, page: 2 }))
 ])

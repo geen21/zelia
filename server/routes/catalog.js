@@ -3,6 +3,8 @@ import { supabase } from '../config/supabase.js'
 import { optionalAuth } from '../middleware/auth.js'
 import { parseNationalSearch, searchNationalFormations } from '../utils/nationalFormationSearch.js'
 import { attachFormationCanonicals, canonicalFormationColumns } from '../utils/formationCanonical.js'
+import { getDepartmentCode } from '../../client/src/lib/departments.js'
+import { resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
 
 const router = express.Router()
 
@@ -56,6 +58,7 @@ const FORMATION_SEARCH_COLUMNS = [
   'etab_uai',
   'region',
   'departement',
+  'code_departement',
   'commune',
   'tc',
   'tf',
@@ -178,8 +181,11 @@ async function runFormationFallbackSearch({ normalizedQuery, region, departement
 
   if (region) query = query.ilike('region', `%${escapePostgrestFilterValue(region)}%`)
   if (departement) {
+    const code = getDepartmentCode(departement)
     const pattern = quotePostgrestFilterValue(`%${escapePostgrestFilterValue(departement)}%`)
-    query = query.or(`departement.ilike.${pattern},commune.ilike.${pattern}`)
+    const filters = [`departement.ilike.${pattern}`, `commune.ilike.${pattern}`]
+    if (code) filters.unshift(`code_departement.eq.${quotePostgrestFilterValue(code)}`)
+    query = query.or(filters.join(','))
   }
 
   const fallbackTerms = buildFormationFallbackTerms(normalizedQuery)
@@ -280,9 +286,10 @@ router.get('/formations/search', optionalAuth, async (req, res) => {
       return res.json(cachedPayload)
     }
 
+    const rpcDepartment = resolveNationalDepartment(departement) || departement || null
     const runFormationRpc = (keywordList, includeQuery = true) => supabase.rpc('search_formations', {
       p_keywords: keywordList,
-      p_department: departement || null,
+      p_department: rpcDepartment,
       p_region: region || null,
       p_limit: pageSize + 1,
       p_offset: from,

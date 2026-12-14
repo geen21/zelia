@@ -41,7 +41,6 @@ let profile = { id: student.id, department: '75' }
 let analysis = { id: '1', user_id: student.id, questionnaire_type: 'inscription', job_recommendations: [{ title: 'Developpeur Web' }] }
 let partnerErrorOffset = null
 let companyLookups = 0
-let partnerRecontactPhone
 const attemptId = '55555555-5555-4555-8555-555555555555'
 const notificationClaims = []
 let selectionEvents = []
@@ -133,7 +132,6 @@ const db = {
       return { data: false }
     }
     if (name === 'school_save_selection' || name === 'school_save_orientation_selection') {
-      if (name === 'school_save_orientation_selection') partnerRecontactPhone = args.p_phone
       selectionEvents = JSON.parse(args.p_text).filter((item) => item.rawId && item.requestMoreInformation).map((item) => ({
         event_key: `selection:${item.rawId}`, user_id: args.p_user, channel: 'questionnaire', source: item.sourceTable,
         formation_ref: item.rawId, recipient_company_id: [newPartnerId, '42'].includes(item.rawId) ? 1 : null, sharing_version: item.sharingVersion
@@ -143,7 +141,6 @@ const db = {
       return { data:null,error:null }
     }
     if (name === 'backoffice_users') return { data: { items: [student], total: 1 }, error: null }
-    if (name === 'school_orientation_recontact_phone') return { data: partnerRecontactPhone || null, error: null }
     if (name === 'backoffice_create_partner_campuses_with_departments') {
       const items = args.p_campuses.map((campus,index) => ({
         ...args.p_patch,...campus,id:`ecv-campus-${index}`,is_active:true
@@ -302,13 +299,17 @@ try {
   profile.department = '06'
   assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)),new Set(['nice','cannes','valbonne']),'All matching cities in the department are eligible, regardless of the stored city')
   entries = [
-    { user_id: student.id, question_id: 'orientation_study_location', answer_text: 'move_city' },
-    { user_id: student.id, question_id: 'orientation_study_department', answer_text: '06' }
+    { user_id: student.id, question_id: 'orientation_study_location', answer_text: 'near_home' },
+    { user_id: student.id, question_id: 'orientation_study_department', answer_text: '["06","75"]' }
   ]
-  profile.department = '75'
-  assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)), new Set(['nice','cannes','valbonne']))
-  entries[1].answer_text = ''
-  assert.ok((await matched()).matched.some((row) => row.id === 'wrong-paris'), 'Clearing the destination restores the saved mobility')
+  profile = { id: student.id }
+  const multiDepartment = await matched()
+  assert.deepEqual(new Set(multiDepartment.matched.map((row) => row.id)), new Set(['nice','cannes','valbonne','wrong-paris']))
+  assert.deepEqual(multiDepartment.userDepartments, ['06', '75'])
+  entries[0].answer_text = 'both'
+  entries[1].answer_text = '[]'
+  profile = { id: student.id, department: '75' }
+  assert.ok((await matched()).matched.some((row) => row.id === 'wrong-paris'), 'N’importe où keeps the national mobility of the registration department')
   entries[0].answer_text = 'near_home'
   profile = { id: student.id,institution_data:{city:'Muret'} }
   assert.equal((await request('/ecoles/matched')).status,400,'A city alone must not silently infer or broaden the department')
@@ -351,7 +352,6 @@ try {
   const initialActivity = await activity()
   const initialSchool = await schoolActivity()
   assert.equal((await request('/admin/selection-activity')).status, 403)
-  assert.equal((await request('/users/orientation-selection', 'PUT', { candidates: [livePartner], partnerPhone: '0611223344' })).status, 400)
   assert.equal((await likes([{ ...livePartner, attemptId: student.id }])).status, 409)
   assert.equal((await likes([{ ...livePartner, rawId: student.id }])).status, 409)
   assert.equal((await likes([{ ...livePartner, rawId: admin.id }])).status, 409, 'Hidden offer')
@@ -370,7 +370,6 @@ try {
   assert.equal(savedLike.confirmationPending, true)
   assert.equal(savedLike.requestMoreInformation, true)
   assert.equal(savedLike.sharingVersion, undefined, 'A like cannot grant a new detailed sharing agreement')
-  assert.equal(partnerRecontactPhone, undefined)
   assert.deepEqual(notificationClaims, [{ p_company: 1, p_key: `user:${student.id}` }])
   assert.equal((await likes([liveNational, livePartner])).status, 200)
   assert.equal(currentSelection().filter((item) => item.requestMoreInformation).length, 2)
@@ -399,7 +398,7 @@ try {
   const unlinked = { ...liveNational, id: 'formation-43', rawId: '43' }
   assert.equal((await likes([unlinked])).status, 200)
   assert.deepEqual(await schoolActivity(), emptySchool, 'A national formation without a validated link has no recipient')
-  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: [livePartner], partnerPhone: '0611223344' })).status, 200)
+  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: [livePartner] })).status, 200)
   assert.equal(currentSelection()[0].confirmationPending, undefined)
   assert.equal((await likes([livePartner, liveNational, unlinked])).status, 200)
   assert.deepEqual(currentSelection().map((item) => item.sharingVersion), ['orientation-dossier-v1', undefined, undefined])
@@ -444,19 +443,11 @@ try {
     ...recommendedPartners
   ]
   recommendations.at(-1).requestMoreInformation = false
-  const existingSelection = entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text
-  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: recommendations })).status, 400)
-  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: dismissedPartners, partnerPhone: '06 11 22 33 44' })).status, 400)
-  assert.equal(entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text, existingSelection)
-  const recommendationsSave = await request('/users/orientation-selection', 'POST', {
-    candidates: recommendations, partnerPhone: ' 06 11 22 33 44 '
-  })
+  const recommendationsSave = await request('/users/orientation-selection', 'POST', { candidates: recommendations })
   assert.equal(recommendationsSave.status, 200)
-  assert.equal(partnerRecontactPhone, '06 11 22 33 44')
   const recommendationRead = await request('/users/profile/extra-info')
   assert.equal(recommendationRead.status, 200)
   const savedRecommendations = JSON.parse((await recommendationRead.json()).entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text)
-  assert.doesNotMatch(JSON.stringify(savedRecommendations), /06 11 22 33 44/)
   assert.equal(savedRecommendations.length, 11, 'Store all 8 national and 3 displayed partner recommendations')
   assert.equal(savedRecommendations[0].matchReason, recommendations[0].matchReason)
   const savedPartners = savedRecommendations.filter((candidate) => candidate.sourceTable === 'ecoles_partenaires')
@@ -473,7 +464,7 @@ try {
     sourceTable: index < 8 ? 'formation_france' : index < 32 ? 'ecoles_partenaires' : 'metiers',
     detail: { title: `Choix ${index}`, link: `https://example.com/formation-${index}`, description: 'Details '.repeat(300) }
   }))
-  const saved = await request('/users/orientation-selection', 'POST', { candidates: choices, partnerPhone: '06 11 22 33 44' })
+  const saved = await request('/users/orientation-selection', 'POST', { candidates: choices })
   assert.equal(saved.status, 200)
   const stored = JSON.parse(entries.find((entry) => entry.question_id === 'orientation_final_selection').answer_text)
   assert.deepEqual(stored.map((candidate) => candidate.id), choices.map((candidate) => candidate.id))
@@ -487,7 +478,6 @@ try {
   assert.equal((await adminResult.json()).selections.length, 38)
   const withoutPartner = await request('/users/orientation-selection', 'POST', { candidates: dismissedPartners })
   assert.equal(withoutPartner.status, 200)
-  assert.equal(partnerRecontactPhone, null)
   const legacyLinks = [
     { id:'raw-link',type:'formation',requestMoreInformation:true,raw:{ link:'https://example.com/raw-link' } },
     { id:'catalogue-fiche',type:'formation',requestMoreInformation:true,fiche:'https://example.com/fiche' },

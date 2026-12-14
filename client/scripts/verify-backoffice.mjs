@@ -117,7 +117,7 @@ const partner = { id:'44444444-4444-4444-8444-444444444444',school_name:'École 
 const school = { id:1,name:'École Numérique',email:'school@example.com',owner_id:user.id,approved_at:null,contact_first_name:'Camille',contact_last_name:'Martin',created_at:'2026-09-20T12:00:00Z' }
 const analysis = { id:1,user_id:user.id,email:user.email,first_name:user.first_name,last_name:user.last_name,questionnaire_type:'inscription',updated_at:'2026-09-20T12:00:00Z' }
 const orientationResponses = Array.from({ length:20 },(_,index) => ({ id:index+1,question_id:200+index,response:index % 2 ? 'Avec une équipe' : 'Construire un objet',questions:index === 19 ? null : { content:`Quel environnement préfères-tu pour l’activité ${index+1} ?` } }))
-const userDetails = { user,profile:{ ...user,age:17,phone_number:'',department:'75',school:'Lycée',contact_preference:false },partnerRecontactPhone:'06 12 34 56 78',extraInfo:[
+const userDetails = { user,profile:{ ...user,age:17,phone_number:'',department:'75',school:'Lycée',contact_preference:false },extraInfo:[
   { question_id:'orientation_recommendations',answer_text:JSON.stringify(recommendationFixtures) },
   { question_id:'orientation_results_feedback',answer_text:JSON.stringify({ answer:'no',reason:'Les formations ne correspondent pas à mes réponses.',attemptId:'attempt-1' }),created_at:'2026-12-14T10:00:00Z' },
   { question_id:'orientation_school_level',answer_text:'Terminale' },
@@ -202,7 +202,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const rows = allRows.filter((row) => (!department || row.department_code === department) && (activity === 'all' || row.is_active_student === (activity === 'active')))
       data = { items:rows.slice(offset,offset+50),total:rows.length }
     } else if (path.startsWith('/users/')) data = user.is_active_student ? userDetails : {
-      ...userDetails, partnerRecontactPhone: null,
+      ...userDetails,
       extraInfo: userDetails.extraInfo.map((entry) => entry.question_id === 'orientation_final_selection' ? { ...entry, answer_text: '[]' } : entry)
     }
     else if (path === '/school-options') data = { items:[{ school_name: school.name,source:'formation_france' }] }
@@ -416,8 +416,7 @@ try {
   await page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true }).click()
   const profile = page.getByRole('dialog',{ name:'Camille Martin',exact:true })
   await expect(profile.getByRole('heading',{ name:'Profil',exact:true })).toBeVisible()
-  await expect(profile.getByText('Souhaite être recontacté', { exact:true })).toBeVisible()
-  await expect(profile.getByText('06 12 34 56 78', { exact:true })).toBeVisible()
+  await expect(profile.getByText('Souhaite être recontacté', { exact:true })).toHaveCount(0)
   await expectFormationLink(profile.getByRole('link',{ name:'BTS Informatique',exact:true }),'https://example.com/formation')
   await expectFormationLink(profile.getByRole('region',{ name:'Formations sélectionnées',exact:true }).getByRole('link',{ name:'Licence professionnelle CPMM',exact:true }),'https://example.com/cpmm')
   await expect(profile.getByRole('region',{ name:'Formations sélectionnées',exact:true }).getByText('Partenaire décoché',{ exact:true })).toHaveCount(0)

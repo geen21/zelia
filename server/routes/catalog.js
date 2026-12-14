@@ -1,10 +1,11 @@
 import express from 'express'
-import { supabase } from '../config/supabase.js'
+import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { optionalAuth } from '../middleware/auth.js'
 import { parseNationalSearch, searchNationalFormations } from '../utils/nationalFormationSearch.js'
 import { attachFormationCanonicals, canonicalFormationColumns } from '../utils/formationCanonical.js'
 import { getDepartmentCode } from '../../client/src/lib/departments.js'
 import { resolveNationalDepartment } from '../../client/src/lib/nationalFormationMatching.js'
+import { readFormationMatchingContext } from '../utils/partnerMatching.js'
 
 const router = express.Router()
 
@@ -252,6 +253,22 @@ router.get('/formations/search', optionalAuth, async (req, res) => {
     const { q, region, departement } = req.query
     const { page, pageSize, from } = getPagination(req.query)
     const normalizedQuery = typeof q === 'string' ? q.trim().replace(/\s+/g, ' ').slice(0, 120) : ''
+    if (req.query.matching === 'orientation') {
+      res.set('Cache-Control', 'private, no-store')
+      if (!req.user?.id) return res.status(401).json({ error: 'Connexion requise pour consulter ton bilan.' })
+      if (!Number.isSafeInteger(from) || !Number.isSafeInteger(pageSize)) {
+        return res.status(400).json({ error: 'Pagination invalide.' })
+      }
+      try {
+        const context = await readFormationMatchingContext(supabaseAdmin, req.user.id)
+        const result = await req.app.locals.orientationCatalog.search(context, { from, pageSize })
+        return res.json({ ...result, page })
+      } catch (error) {
+        if (error.status === 400) return res.status(400).json({ error: error.message })
+        console.error('Orientation catalogue search failed:', error.code || error.message)
+        return res.status(503).json({ error: 'La recherche de formations est temporairement indisponible. Réessaie dans un instant.' })
+      }
+    }
     if (req.query.matching === 'profile') {
       let constraints
       try {

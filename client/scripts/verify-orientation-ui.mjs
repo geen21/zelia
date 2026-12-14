@@ -8,6 +8,8 @@ import { getOrientationMilestone } from '../src/lib/orientationMilestones.js'
 import { questions } from './fixtures/orientation-bank-v7.mjs'
 import { PERSONALITY_SECTION_TITLES } from '../src/lib/orientationPersonality.js'
 import { getPersonaBySlug } from '../src/lib/personas.js'
+import { nationalExplorerCards } from '../src/lib/formationExplorer.js'
+import { nationalSearchNotice } from '../src/lib/nationalFormationMatching.js'
 
 const base = process.env.ORIENTATION_TEST_URL || 'http://127.0.0.1:5187'
 const advisorUrl = `${base}/orientation?etape=conseiller`
@@ -55,7 +57,7 @@ const partner = {
 const partners = [
   partner,
   { ...partner, id: 'partner-second', school_name: 'École Tourisme', formation_name: 'BTS Tourisme', results_priority: 20, match_score: 96 },
-  { ...partner, id: 'partner-third', school_name: 'École Commerce', formation_name: 'BTS Commerce', results_priority: 10, match_score: 70 },
+  { ...partner, id: 'partner-third', school_name: 'École Commerce', formation_name: 'BTS Commerce', results_priority: 10, match_score: 70, highlight_in_results: false },
   { ...partner, id: 'partner-fourth', school_name: 'École Gestion', formation_name: 'BTS Gestion', results_priority: 5, match_score: 100 },
   { ...partner, id: 'partner-hidden', show_in_results: false, results_priority: 100, match_score: 100 },
   { ...partner, id: 'partner-inactive', is_active: false, results_priority: 100, match_score: 100 },
@@ -236,9 +238,9 @@ async function verifyScopedFollowup() {
     json: { attempt: { id: route.request().postDataJSON().attemptId, status: 'saved' }, analysis: { ...journeyAnalysis, studyRecommendations: [{ degree: 'BTS Maintenance' }] } }
   }))
   await context.route('**/api/catalog/formations/search**', (route) => {
-    requests.push(new URL(route.request().url()).searchParams.get('departement'))
+    requests.push(Object.fromEntries(new URL(route.request().url()).searchParams))
     return route.fulfill({ json: { items: [
-      { ...formations[0], commune: 'Cannes', departement: 'Alpes-Maritimes' }, formations[1]
+      { ...formations[0], commune: 'Cannes', departement: 'Alpes-Maritimes', match_score: 92 }, { ...formations[1], match_score: 78 }
     ], has_more: false } })
   })
   await context.route(/\/api\/orientation\/callback(?:\/[^/?]+\/calendar\.ics)?$/, (route) => {
@@ -308,7 +310,7 @@ async function verifyScopedFollowup() {
     await expect(partnerCards).toHaveCount(1)
     assert.deepEqual(JSON.parse(preferences.find((entry) => entry.question_id === 'orientation_study_department').answer_text), ['06', '75'])
     assert.equal(preferences.find((entry) => entry.question_id === 'orientation_career_domains').answer_text, '[]', 'A new test without an attracting sector must clear earlier sector preferences')
-    assert.ok(requests.length > 0 && requests.every((department) => department === '06,75'))
+    assert.deepEqual(requests, [{ matching: 'orientation', page: '1', page_size: '30' }], 'The server uses the saved departments, not URL preferences')
     await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(2)
     await partnerCards.locator('summary').click()
     const nice = partnerCards.getByRole('button', { name: /BTS Électrotechnique.*Nice/ })
@@ -1308,8 +1310,8 @@ try {
     { name: 'mobile', viewport: { width: 390, height: 844 }, populated: true, selectionFailure: true },
     { name: 'small-mobile', viewport: { width: 320, height: 568 }, populated: true, reducedMotion: 'reduce' },
     { name: 'slow-partners', viewport: { width: 390, height: 844 }, populated: true, slowPartners: true },
-    { name: 'national-best', viewport: { width: 1440, height: 900 }, populated: true, partnerMatchScore: 0 },
-    { name: 'equal-best', viewport: { width: 390, height: 844 }, populated: true, partnerMatchScore: 99 },
+    { name: 'national-best', viewport: { width: 1440, height: 900 }, populated: true, partnerMatchScore: 78 },
+    { name: 'equal-best', viewport: { width: 390, height: 844 }, populated: true, partnerMatchScore: 92 },
     { name: 'many-partners', viewport: { width: 390, height: 844 }, populated: true, manyPartners: true },
     { name: 'partner-retry', viewport: { width: 390, height: 844 }, populated: true, partnerFailure: true },
     { name: 'catalog-failure', viewport: { width: 390, height: 844 }, populated: false, catalogFailure: true },
@@ -1353,7 +1355,7 @@ try {
     })) : []
     const partnerCount = hasPartners ? 3 : 0
     const nationalCount = reviewed ? 1 : scenario.populated ? (scenario.masterCoverage ? 2 : 8) : 0
-    // Relevance (match_score) ranks partners; the back-office priority only adds up to +5.
+    // Back-office priority only breaks ties between matching offers.
     const expectedPartnerIds = scenario.partnerMatchScore === undefined
       ? ['partner-fourth', 'partner-second', 'partner-third']
       : ['partner-fixture', 'partner-second', 'partner-third']
@@ -1380,6 +1382,7 @@ try {
     let advisorReads = 0
     let recommendationRequests = 0
     let partnerRequests = 0
+    const catalogPages = []
     let refreshCatalog = ''
     let releaseCatalog
     const catalogReady = new Promise((resolve) => { releaseCatalog = resolve })
@@ -1489,10 +1492,20 @@ try {
         data = { message: 'Saved' }
       }
       else if (path === '/users/profile/extra-info') {
-        if (request.method() === 'GET') return route.fulfill({ json: { entries: [
-          ...(latestFeedback ? [{ question_id: 'orientation_results_feedback', answer_text: JSON.stringify(latestFeedback) }] : []),
-          ...(latestSelection ? [{ question_id: 'orientation_final_selection', answer_text: JSON.stringify(latestSelection) }] : [])
-        ] } })
+        if (request.method() === 'GET') {
+          const saved = latestSelection?.map((item) => {
+            if (!scenario.refresh || !item.partner) return item
+            const { raw, detail, partner, ...compact } = item
+            return {
+              ...compact, title: detail.title, subtitle: detail.subtitle, schoolName: raw.school_name,
+              city: raw.city, highlight_in_results: raw.highlight_in_results
+            }
+          })
+          return route.fulfill({ json: { entries: [
+            ...(latestFeedback ? [{ question_id: 'orientation_results_feedback', answer_text: JSON.stringify(latestFeedback) }] : []),
+            ...(saved ? [{ question_id: 'orientation_final_selection', answer_text: JSON.stringify(saved) }] : [])
+          ] } })
+        }
         const entries = request.postDataJSON()?.entries || []
         const feedback = entries.find((entry) => entry.question_id === 'orientation_results_feedback')
         if (feedback) latestFeedback = JSON.parse(feedback.answer_text)
@@ -1517,10 +1530,12 @@ try {
       }
       else if (path === '/catalog/formations/search') {
         await catalogReady
-        if (scenario.catalogFailure) return route.fulfill({ status: 503, json: { error: 'Catalog unavailable' } })
+        const params = new URL(request.url()).searchParams
+        assert.equal(params.get('matching'), 'orientation')
+        assert.equal(params.has('q'), false)
+        catalogPages.push(Number(params.get('page')))
+        if (scenario.catalogFailure) return route.fulfill({ status: 503, json: { error: 'La recherche de formations est temporairement indisponible.' } })
         if (scenario.refresh) {
-          const params = new URL(request.url()).searchParams
-          assert.equal(params.get('departement'), 'Paris')
           if (refreshCatalog === 'error') return route.fulfill({ status: 503, json: { error: 'Next catalog page unavailable' } })
           data = refreshCatalog === 'exhausted' ? { items: [formations[0], formations[8]], has_more: false } : refreshCatalog ? {
             items: [
@@ -1542,6 +1557,17 @@ try {
             { id: 3661, nmc: 'CMI-Info', nm: ['Cursus Master en Ingénierie - Informatique'], etab_nom: 'Université exemple', commune: 'Paris', departement: 'Paris' }
           ]
         } : { items: scenario.populated ? formations : [] }
+        const profile = { formation_preferences: scenario.formationPreferences || ['bts'], study_location: 'near_home', department: '75' }
+        data.notice = nationalSearchNotice(profile, data.items)
+        data.items = nationalExplorerCards(data.items, { analysis, profile })
+          .filter(({ score }) => score != null)
+          .sort((a, b) => b.score - a.score)
+          .map(({ raw, score, reason }) => ({ ...raw, match_score: score, match_reason: reason }))
+        if (scenario.refresh) {
+          data.items = data.items.map((row) => row.id <= 3
+            ? { ...row, etab_nom: 'Lycée Exemple 1' }
+            : { ...row, match_score: 78 })
+        }
       } else {
         errors.push(`Unexpected API request: ${request.method()} ${path}`)
         return route.fulfill({ status: 404, json: { error: 'Unexpected fixture request' } })
@@ -1686,7 +1712,7 @@ try {
         await expect(page.getByRole('alert')).toHaveCount(0)
       }
       if (scenario.catalogFailure) {
-        await expect(formationsSection.getByRole('alert')).toContainText('Impossible de rechercher les formations nationales')
+        await expect(formationsSection.getByRole('alert')).toContainText('La recherche de formations est temporairement indisponible')
         await expect(formationsSection.getByText('Aucune formation ne correspond', { exact: false })).toHaveCount(0)
       }
       await expect(partnerCards).toHaveCount(partnerCount)
@@ -1708,8 +1734,23 @@ try {
       await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(nationalCount)
       for (const title of offTopicTitles) await expect(page.locator('.formation-lead-card', { hasText: title })).toHaveCount(0)
       await expect(partnerCards).toHaveCount(partnerCount)
+      assert.deepEqual(catalogPages, [1], 'The first reveal is one ranked page, not a wave of topic queries')
       const cardSources = await page.locator('.formation-lead-card').evaluateAll((cards) => cards.map((card) => card.dataset.source))
-      if (hasPartners) assert.equal(cardSources.indexOf('partner'), scenario.populated ? 3 : 0, 'The first partner comes after the first three national results.')
+      const nationalFirst = scenario.populated && (!hasPartners || ['national-best', 'equal-best'].includes(scenario.name))
+      if (hasPartners) {
+        assert.equal(cardSources.indexOf('partner'), nationalFirst ? 1 : 0)
+        if (scenario.populated) assert.deepEqual(cardSources.slice(0, 6), Array(3).fill(
+          nationalFirst ? ['national', 'partner'] : ['partner', 'national']
+        ).flat())
+        await expect(partnerCards.locator('.formation-lead-partner-label')).toHaveText(Array(partnerCount).fill('Partenaire'))
+        await expect(partnerCards.first()).toHaveClass(/formation-lead-card-partner/)
+        await expect(partnerCards.first()).toHaveCSS('box-shadow', /inset.*6px|6px.*inset/)
+        await expect(partnerCards.filter({ hasText: 'BTS Commerce' })).not.toHaveClass(/formation-lead-card-partner/)
+        if (scenario.name === 'national-best') {
+          await expect(formationsSection.locator('.formation-lead-score').nth(0)).toHaveText('92%')
+          await expect(formationsSection.locator('.formation-lead-score').nth(1)).toHaveText('78%')
+        }
+      }
       const likeButtons = formationsSection.locator('.formation-like')
       await expect(likeButtons).toHaveCount(nationalCount + partnerCount)
       if (scenario.viewport.width >= 1440) {
@@ -1751,6 +1792,7 @@ try {
       await expect(formationsSection.locator('.formation-like[aria-pressed="true"]')).toHaveCount(0)
       const recommendationCount = nationalCount + partnerCount
       await expect.poll(() => savedRecommendations.at(-1)?.length).toBe(recommendationCount)
+      assert.deepEqual(savedRecommendations.at(-1).map((item) => item.partner ? 'partner' : 'national'), cardSources)
       assert.ok(savedRecommendations.at(-1).every((item) => !Object.hasOwn(item,'requestMoreInformation')),'A displayed recommendation does not represent a choice or a request for information.')
       assert.equal(savedSelections.length,0,'Displayed recommendations must be recorded before continuation, separately from choices.')
       assert.equal(likeRequests, 0, 'A displayed recommendation or the tutorial must not create a lead.')
@@ -1761,7 +1803,8 @@ try {
         const bestScore = Number((await bestCard.locator('.formation-lead-score').textContent()).replace('%', ''))
         const allScores = await page.locator('.formation-lead-score').allTextContents()
         assert.equal(bestScore, Math.max(...allScores.map((score) => Number(score.replace('%', '')))))
-        await expect(bestCard).toHaveAttribute('data-source', scenario.name === 'national-best' || !hasPartners ? 'national' : 'partner')
+        await expect(bestCard).toHaveAttribute('data-source', nationalFirst ? 'national' : 'partner')
+        await expect(formationsSection.locator('.formation-lead-card').first()).toContainText('Là où tu peux exceller')
       }
       const currentNational = formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="national"]')
       const nationalLikes = currentNational.locator('.formation-like')
@@ -2014,6 +2057,7 @@ try {
       }
       if (scenario.refresh) {
         const originalNational = await currentNational.locator('.formation-lead-head strong').allTextContents()
+        await expect(currentNational.locator('.formation-lead-score')).toHaveText(['92%', '92%', '92%', '78%', '78%', '78%', '78%', '78%'])
         refreshCatalog = 'error'
         await refreshCta.click()
         await expect(formationsSection.getByRole('alert')).toContainText('Impossible de chercher de nouvelles formations')
@@ -2021,8 +2065,10 @@ try {
         refreshCatalog = 'more'
         await refreshCta.click()
         await expect(formationsSection.getByText('Voici de nouvelles pistes.')).toBeVisible()
+        assert.deepEqual(catalogPages, [1, 2, 2], 'The failed continuation retries the same ranked page')
         const newNational = currentNational.locator('.formation-lead-head strong')
         await expect(newNational).toHaveText(['BTS Maintenance 9', 'BTS Maintenance 10'])
+        await expect(currentNational.locator('.formation-lead-score')).toHaveText(['78%', '78%'])
         await expect(formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="partner"]')).toHaveCount(1)
         const retained = formationsSection.getByRole('region', { name: 'Tes choix précédents' })
         await expect(formationsSection.getByRole('heading', { name: 'Autres formations à explorer' })).toBeFocused()
@@ -2064,6 +2110,10 @@ try {
         await expect(page.getByRole('heading', { name: 'À explorer', exact: true })).toHaveCount(0)
         await expect(page.getByRole('region', { name: 'Tes formations validées' }).getByText('BTS Maintenance 9', { exact: true })).toBeVisible()
         await expect(page.getByText('BTS Maintenance 10', { exact: true })).toHaveCount(0)
+        const partnerChoices = page.locator('.results-selection-card.is-formation').filter({ hasText: 'Formation partenaire' })
+        await expect(partnerChoices.locator('h3')).toHaveText(['BTS Gestion', 'BTS Tourisme', 'BTS Commerce'])
+        await expect(partnerChoices.first()).toHaveClass(/is-partner/)
+        await expect(partnerChoices.last()).not.toHaveClass(/is-partner/)
         await expect(page.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)
       }
       if (reviewed) {

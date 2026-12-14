@@ -2,7 +2,7 @@ import { DEPARTMENTS, getDepartmentCode, getDepartmentCodes } from './department
 import { getFormationTitle } from './formationDisplay.js'
 import { FORMATION_PREFERENCE_LEVELS, getNationalAcademicGrade, getNationalDiplomaFormat } from './formationLevel.js'
 import {
-  buildCareerDomainQueries, buildFormationRelevanceProfile,
+  buildCareerDomainQueries, buildFormationExplorationProfile, buildFormationRelevanceProfile,
   buildRelevanceDiscoveryQueries, normalizeRelevanceText, scoreFormationRelevance
 } from './formationRelevance.js'
 
@@ -100,25 +100,34 @@ export function nationalFormationMatches(row, profile = {}, department = '') {
     const rowCode = getDepartmentCode(row.code_departement || row.departement)
     if (!rowCode || !departmentCodes.includes(rowCode)) return false
   }
-  const levels = getNationalStudyLevels(profile)
-  if (levels.length && !levels.includes(inferNationalStudyLevel(row))) return false
+  return matchesNationalStudy(prepareNationalStudy(row), profile)
+}
+
+export function prepareNationalStudy(row) {
+  return {
+    level: inferNationalStudyLevel(row),
+    format: getNationalDiplomaFormat(row),
+    grade: getNationalAcademicGrade(row),
+    alternance: /apprentissage|alternance|(?:^|[-/])app(?:$|[-/])/i.test([row.app, row.nmc, row.nm].join(' ')),
+    prepa: /cpge|pr[eé]pa/i.test([row.nmc, row.nm, row.fl].join(' '))
+  }
+}
+
+export function matchesNationalStudy(study, profile = {}, levels = getNationalStudyLevels(profile)) {
+  if (levels.length && !levels.includes(study.level)) return false
   const preferences = profile.formation_preferences || []
   const diplomaFormats = preferences.filter((preference) => Object.hasOwn(NATIONAL_FORMAT_PATTERNS, preference))
-  const matchesMasterGrade = diplomaFormats.includes('master') && getNationalAcademicGrade(row) === 'master'
+  const matchesMasterGrade = diplomaFormats.includes('master') && study.grade === 'master'
   if (diplomaFormats.length && !preferences.includes('ecole_specialisee')
-    && !diplomaFormats.includes(getNationalDiplomaFormat(row)) && !matchesMasterGrade) return false
-  if (preferences.length === 1 && preferences[0] === 'alternance') {
-    return /apprentissage|alternance|(?:^|[-/])app(?:$|[-/])/i.test([row.app, row.nmc, row.nm].join(' '))
-  }
-  if (preferences.length === 1 && preferences[0] === 'prepa') {
-    return /cpge|pr[eé]pa/i.test([row.nmc, row.nm, row.fl].join(' '))
-  }
+    && !diplomaFormats.includes(study.format) && !matchesMasterGrade) return false
+  if (preferences.length === 1 && preferences[0] === 'alternance') return study.alternance
+  if (preferences.length === 1 && preferences[0] === 'prepa') return study.prepa
   return true
 }
 
-export function scoreNationalFormation(row, relevanceProfile, profile = {}) {
+export function scoreNationalFormation(row, relevanceProfile, profile = {}, explorationProfile) {
   return scoreFormationRelevance({ title: getNationalFormationTitle(row), raw: row }, relevanceProfile, {
-    levelMatches: getNationalStudyLevels(profile).includes(inferNationalStudyLevel(row))
+    levelMatches: getNationalStudyLevels(profile).includes(inferNationalStudyLevel(row)), explorationProfile
   })
 }
 
@@ -147,27 +156,11 @@ export function buildNationalRelevanceProfile(context = {}) {
   return buildFormationRelevanceProfile({ analysis: { studyRecommendations: studies } })
 }
 
-export function buildNationalExplorationProfile(context = {}) {
-  const block = context.analysis?.inscriptionResults || context.analysis || {}
-  const studies = Array.isArray(block.studyRecommendations)
-    ? block.studyRecommendations.map((study) => ({ degree: study?.degree || study?.title || '' })).filter((study) => study.degree)
-    : []
-  const jobs = Array.isArray(block.jobRecommendations)
-    ? block.jobRecommendations.map((job) => ({ title: typeof job === 'string' ? job : job?.title || '' })).filter((job) => job.title)
-    : []
-  return buildFormationRelevanceProfile({
-    analysis: {
-      studyRecommendations: studies,
-      jobRecommendations: jobs
-    },
-    profile: { career_domains: context.profile?.career_domains || [] }
-  })
-}
-
 export function buildNationalDiscoveryQueries(context = {}) {
   const seen = new Set()
-  const strict = buildRelevanceDiscoveryQueries(buildNationalRelevanceProfile(context))
-  const exploratory = buildRelevanceDiscoveryQueries(buildNationalExplorationProfile(context))
+  const relevance = buildNationalRelevanceProfile(context)
+  const strict = buildRelevanceDiscoveryQueries(relevance)
+  const exploratory = relevance.reviewed ? buildRelevanceDiscoveryQueries(buildFormationExplorationProfile(relevance, context.profile)) : []
   const domainQueries = buildCareerDomainQueries(context.profile?.career_domains || [])
   const ordered = domainQueries.length >= 2
     ? [...domainQueries, ...strict, ...exploratory]

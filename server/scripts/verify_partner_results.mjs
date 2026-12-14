@@ -294,7 +294,7 @@ try {
     { ...partnerTemplate, id:'wrong-paris',city:'Paris',department:'75' },
     { ...partnerTemplate, id:'missing-department',city:'Muret',department:null }
   ]
-  profile = { id: student.id,department:'31',institution_data:{city:'Toulouse'} }
+  profile = { id: student.id,department:'31',institution_data:{city:'Toulouse',department_name:'Paris'} }
   assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)),new Set(['muret','toulouse']),'Muret is local even when the profile city is Toulouse')
   profile.department = '06'
   assert.deepEqual(new Set((await matched()).matched.map((row) => row.id)),new Set(['nice','cannes','valbonne']),'All matching cities in the department are eligible, regardless of the stored city')
@@ -306,6 +306,24 @@ try {
   const multiDepartment = await matched()
   assert.deepEqual(new Set(multiDepartment.matched.map((row) => row.id)), new Set(['nice','cannes','valbonne','wrong-paris']))
   assert.deepEqual(multiDepartment.userDepartments, ['06', '75'])
+  const evidence = { signalId: 'r813', signalIds: ['r813', 'domaine1'], signalLabel: 'Créer des applications' }
+  const degree = 'Licence Informatique'
+  const title = 'Développeur web'
+  const previousAnalysis = analysis
+  analysis = {
+    ...analysis,
+    job_recommendations: [{ ...evidence, title, training: degree }],
+    study_recommendations: [{ ...evidence, jobTitle: title, degree }]
+  }
+  entries.push({ user_id: student.id, question_id: 'orientation_formation_preferences', answer_text: '["bachelor","licence"]' })
+  entries[1].answer_text = '["26"]'
+  assert.deepEqual((await matched()).matched, [], 'No compatible campus in the selected department')
+  entries[1].answer_text = '["06"]'
+  const related = (await matched()).matched
+  assert.deepEqual(new Set(related.map((row) => row.id)), new Set(['nice', 'cannes', 'valbonne']))
+  assert.ok(related.every((row) => row.match_score === 79 && row.match_reason === degree))
+  entries.pop()
+  analysis = previousAnalysis
   entries[0].answer_text = 'both'
   entries[1].answer_text = '[]'
   profile = { id: student.id, department: '75' }
@@ -360,7 +378,7 @@ try {
   assert.equal((await likes([{ ...livePartner, type: 'metier' }])).status, 400)
   assert.deepEqual(await activity(), initialActivity)
   assert.deepEqual(await schoolActivity(), initialSchool)
-  assert.equal((await likes([livePartner])).status, 200)
+  assert.equal((await likes([{ ...livePartner, raw: { highlight_in_results: false } }])).status, 200)
   const activated = await activity(initialActivity.revision)
   assert.notEqual(activated.revision, initialActivity.revision)
   const firstSchool = await schoolActivity()
@@ -369,6 +387,7 @@ try {
   const [savedLike] = JSON.parse(reopened.answer_text)
   assert.equal(savedLike.confirmationPending, true)
   assert.equal(savedLike.requestMoreInformation, true)
+  assert.equal(savedLike.highlight_in_results, false, 'Reopening the compact partner choice preserves a disabled visual accent')
   assert.equal(savedLike.sharingVersion, undefined, 'A like cannot grant a new detailed sharing agreement')
   assert.deepEqual(notificationClaims, [{ p_company: 1, p_key: `user:${student.id}` }])
   assert.equal((await likes([liveNational, livePartner])).status, 200)

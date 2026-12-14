@@ -58,14 +58,17 @@ export async function fetchPublicFormation(db, seoIndex, id) {
   return { requested, canonical: result.data }
 }
 
-export async function fetchCanonicalFormationRows(db, ids, columns = PUBLIC_FORMATION_COLUMNS) {
+export async function fetchCanonicalFormationRows(db, ids, columns = PUBLIC_FORMATION_COLUMNS, signal) {
   const batches = []
   for (let i = 0; i < ids.length; i += 500) batches.push(ids.slice(i, i + 500))
   const results = await Promise.all(batches.map(async (batch) => {
-    const { data, error } = await queryWithRetry(() => db.from('formation_france')
-      .select(canonicalFormationColumns(columns))
-      .in('id', batch)
-      .order('id', { ascending: true }))
+    const { data, error } = await queryWithRetry(() => {
+      const query = db.from('formation_france')
+        .select(canonicalFormationColumns(columns))
+        .in('id', batch)
+        .order('id', { ascending: true })
+      return signal ? query.abortSignal(signal) : query
+    })
     if (error) throw error
     return data
   }))

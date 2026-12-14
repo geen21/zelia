@@ -6,6 +6,9 @@ import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { parseNationalSearch, searchNationalFormations } from '../utils/nationalFormationSearch.js'
 import { attachFormationCanonicals, canonicalFormationColumns } from '../utils/formationCanonical.js'
+import { buildCanonicalIndexFromRows } from '../utils/formationSeoIndex.js'
+import { createOrientationFormationIndex } from '../utils/orientationFormationIndex.js'
+import { readFormationMatchingContext } from '../utils/partnerMatching.js'
 
 let fixtureNumber = 0
 
@@ -27,6 +30,18 @@ async function fixture(t) {
       const url = new URL(input)
       const call = { url, body: options.body ? JSON.parse(options.body) : null }
       state.calls.push(call)
+      const table = url.pathname.split('/').at(-1)
+      if (state.student && ['profiles', 'informations_complementaires', 'user_results'].includes(table)) {
+        assert.equal(url.searchParams.get(table === 'profiles' ? 'id' : 'user_id'), `eq.${state.student.id}`)
+        return Response.json(state.student[table])
+      }
+      if (state.student && table === 'formation_france') {
+        const filter = url.searchParams.get('id')
+        assert.match(filter, /^in\.\([\d,]+\)$/)
+        const ids = new Set(filter.slice(4, -1).split(',').map(Number))
+        assert.ok(ids.size <= 500)
+        return Response.json(state.rows.filter((row) => ids.has(row.id)))
+      }
       const rpc = url.pathname.endsWith('/rpc/search_formations')
       const titleRpc = url.pathname.endsWith('/rpc/search_formations_simple')
       assert.ok(rpc || titleRpc || url.pathname.endsWith('/formation_france'), 'No unrelated database requests')
@@ -42,11 +57,15 @@ async function fixture(t) {
   const source = await readFile(new URL('../routes/catalog.js', import.meta.url), 'utf8')
   const offset = source.indexOf('const router =')
   const imports = source.slice(0, offset).trim().split(/\r?\n/).filter(Boolean)
-  assert.equal(imports.length, 7)
+  assert.equal(imports.length, 8)
   assert.ok(imports.every((line) => line.startsWith('import ')))
   const key = `catalogSearchFixture${fixtureNumber++}`
   globalThis[key] = {
-    express, supabase: db, optionalAuth: (req, res, next) => next(),
+    express, supabase: db, supabaseAdmin: db, readFormationMatchingContext,
+    optionalAuth: (req, res, next) => {
+      if (state.student) req.user = { id: state.student.id }
+      next()
+    },
     parseNationalSearch, searchNationalFormations, attachFormationCanonicals,
     canonicalFormationColumns, getDepartmentCode: (value) => String(value || '').trim() === '75' ? '75' : '',
     resolveNationalDepartment: (value) => String(value || '').trim() === '75' ? 'Paris' : ''
@@ -54,13 +73,14 @@ async function fixture(t) {
   let router
   try {
     const module = await import(`data:text/javascript;base64,${Buffer.from(
-      `const { express, supabase, optionalAuth, parseNationalSearch, searchNationalFormations, attachFormationCanonicals, canonicalFormationColumns, getDepartmentCode, resolveNationalDepartment } = globalThis.${key};\n${source.slice(offset)}`
+      `const { ${Object.keys(globalThis[key]).join(', ')} } = globalThis.${key};\n${source.slice(offset)}`
     ).toString('base64')}`)
     router = module.default
   } finally {
     delete globalThis[key]
   }
   const app = express()
+  app.locals.orientationCatalog = createOrientationFormationIndex({ db, seoIndex: { getSnapshot: () => state.snapshot } })
   app.use('/catalog', router)
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -71,7 +91,7 @@ async function fixture(t) {
   const base = `http://127.0.0.1:${server.address().port}/catalog/formations/search`
   const call = async (params) => {
     const response = await fetch(`${base}?${new URLSearchParams(params)}`)
-    return { status: response.status, body: await response.json() }
+    return { status: response.status, cacheControl: response.headers.get('cache-control'), body: await response.json() }
   }
   return { state, warnings, call }
 }
@@ -117,6 +137,69 @@ test('formation fallback accepts long titles, punctuation and literal wildcard c
     assert.deepEqual(cached, response)
     assert.equal(state.calls.length, 3, 'Repeated fallback results use the server cache')
   }
+})
+
+test('the orientation reveal ranks the entire eligible catalogue before paging, not the first three subjects or first database batch', async (t) => {
+  const { state, call } = await fixture(t)
+  const params = { matching: 'orientation', page_size: 30 }
+  assert.equal((await call(params)).status, 401)
+  assert.equal(state.calls.length, 0)
+  const degree = 'Bachelor Information-Communication'
+  const title = 'Chargé de communication'
+  const evidence = { signalIds: ['r813', 'domaine1'], signalId: 'r813', signalLabel: 'Créer des contenus' }
+  const student = (id, departments) => ({
+    id,
+    profiles: [{ department: '26' }],
+    informations_complementaires: [
+      { question_id: 'orientation_study_location', answer_text: 'near_home' },
+      { question_id: 'orientation_study_department', answer_text: JSON.stringify(departments) },
+      { question_id: 'orientation_formation_preferences', answer_text: '["bachelor","bts"]' },
+      { question_id: 'orientation_career_domains', answer_text: '["creation_communication","service_public","terrain_sport"]' }
+    ],
+    user_results: [{
+      job_recommendations: [{ ...evidence, title, training: degree }],
+      study_recommendations: [{ ...evidence, jobTitle: title, degree }]
+    }]
+  })
+  state.student = student('first', ['75'])
+  const row = (id, name, code = '75') => ({
+    id, nmc: name, nm: [name], etab_uai: `school-${id}`, gta: id, annee: '2025', code_departement: code
+  })
+  state.rows = [
+    ...Array.from({ length: 501 }, (_, index) => row(index + 1, 'BTS Design graphique')),
+    row(502, degree, '06'), row(503, 'Licence communication'), row(504, 'BTS Tourisme'),
+    row(505, degree), { ...row(506, degree), etab_uai: 'school-505', gta: 505, annee: '2024' }
+  ]
+  state.snapshot = buildCanonicalIndexFromRows(state.rows)
+  const [first, second] = await Promise.all([call(params), call({ ...params, page: 2 })])
+  assert.equal(first.status, 200)
+  assert.equal(first.cacheControl, 'private, no-store')
+  assert.equal(first.body.total, 502)
+  assert.equal(first.body.has_more, true)
+  assert.equal(first.body.items[0].id, 505)
+  assert.equal(first.body.items[0].match_score, 92)
+  assert.equal(first.body.items[0].match_reason, evidence.signalLabel)
+  assert.equal(second.body.page, 2)
+  const offers = [...first.body.items, ...second.body.items]
+  assert.equal(new Set(offers.map(({ id }) => id)).size, 60)
+  assert.ok(offers.slice(1).every((item) => item.match_score === 78 && item.code_departement === '75'))
+  const queries = () => state.calls.filter(({ url }) => url.pathname.endsWith('/formation_france'))
+  assert.equal(queries().length, 4, 'One two-batch index load shared between searches, then two bounded pages')
+
+  state.student = student('second', ['26'])
+  assert.deepEqual((await call({ ...params, departement: '75' })).body.items, [], 'Neither another user nor a URL parameter widens the saved location')
+  state.student = student('second', ['26', '06'])
+  assert.deepEqual((await call(params)).body.items.map(({ id }) => id), [502])
+  assert.equal(queries().length, 5, 'Only public programme data is shared across users')
+  state.student = student('second', ['invalid'])
+  assert.equal((await call(params)).status, 400)
+
+  t.mock.method(console, 'error', () => {})
+  state.student = student('first', ['75'])
+  state.snapshot = { directoryIds: ['507'] }
+  assert.equal((await call(params)).status, 503, 'An incomplete refreshed catalogue is never used as a partial ranking')
+  state.rows.push(row(507, degree))
+  assert.deepEqual((await call(params)).body.items.map(({ id }) => id), [507], 'A failed load can be retried')
 })
 
 test('successful RPC pages stay bounded and cached', async (t) => {

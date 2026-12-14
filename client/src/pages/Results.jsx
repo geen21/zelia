@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { orientationAPI, usersAPI } from '../lib/api.js'
+import { isPartnerFormation } from '../lib/adminSelections.js'
 import { isSavedAnalysis, readAttempt } from '../lib/orientationAttempt.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
@@ -95,9 +96,10 @@ export default function Results() {
 		const type = firstText(candidate.type, raw.type).toLowerCase()
 		const isMetier = type === 'metier' || sourceTable.includes('metiers')
 		const isFormation = !isMetier
+		const partner = isFormation && isPartnerFormation({ ...candidate, sourceTable })
 		if (isFormation && candidate.requestMoreInformation === false) return null
 		const rawNm = Array.isArray(raw.nm) ? raw.nm.find(Boolean) : raw.nm
-		const compactFormationTitle = isFormation && !detail.title && !rawNm && candidate.subtitle
+		const compactFormationTitle = isFormation && !detail.title && !rawNm && (!candidate.schoolName || candidate.schoolName === candidate.title) && candidate.subtitle
 			? String(candidate.subtitle).split(' - ')[0]
 			: ''
 
@@ -140,7 +142,8 @@ export default function Results() {
 		return {
 			id: firstText(candidate.id, candidate.rawId, raw.id) || `selection-${index}`,
 			type: isMetier ? 'metier' : 'formation',
-			typeLabel: cleanCandidateText(detail.typeLabel || (isMetier ? 'Métier' : candidate.partner ? 'Formation partenaire' : 'Formation'), 60),
+			typeLabel: cleanCandidateText(detail.typeLabel || (isMetier ? 'Métier' : partner ? 'Formation partenaire' : 'Formation'), 60),
+			highlightPartner: partner && (raw.highlight_in_results ?? candidate.highlight_in_results) !== false,
 			title,
 			subtitle,
 			description: cleanCandidateText(detail.description || candidate.description || raw.description, 320),
@@ -492,7 +495,7 @@ export default function Results() {
 	const renderSelections = (selections) => (
 		<div className="results-selection-grid">
 			{selections.map((selection) => (
-				<div key={selection.id} className={`results-selection-card ${selection.type === 'metier' ? 'is-metier' : 'is-formation'}`}>
+				<div key={selection.id} className={`results-selection-card ${selection.type === 'metier' ? 'is-metier' : 'is-formation'}${selection.highlightPartner ? ' is-partner' : ''}`}>
 					<div className="results-selection-top">
 						<span className="results-selection-type">{selection.typeLabel}</span>
 						{selection.link && (

@@ -1,11 +1,13 @@
 // Sponsored offers use the catalogue scorer, but require evidence in the
 // programme title; a broad school domain cannot qualify an unrelated offer.
-import { buildFormationRelevanceProfile, normalizeRelevanceText, scoreFormationRelevance } from './formationRelevance.js'
+import {
+  buildFormationExplorationProfile, buildFormationRelevanceProfile, normalizeRelevanceText, scoreFormationRelevance
+} from './formationRelevance.js'
 import { FORMATION_PREFERENCE_LEVELS, candidateMatchesTargetStudyLevel, getTargetStudyLevel, inferFormationStudyLevel } from './formationLevel.js'
 import { getNationalAcademicGrade, getNationalDiplomaFormat, NATIONAL_FORMAT_PATTERNS } from './nationalFormationMatching.js'
 import { getDepartmentCode } from './departments.js'
 
-export const PARTNER_PRIORITY_MAX_BONUS = 5
+const MIN_PARTNER_EXPLORATION_COVERAGE = 0.6
 
 function parseAnswerList(raw) {
   if (!raw) return []
@@ -28,14 +30,12 @@ export function buildPartnerMatchingProfile(pickFirstValue) {
   }
 }
 
-export function getPartnerPriorityBonus(partner) {
-  const priority = Math.max(0, Math.min(100, Number(partner?.results_priority) || 0))
-  return (priority / 100) * PARTNER_PRIORITY_MAX_BONUS
+export function getPartnerPriority(partner) {
+  return Math.max(0, Math.min(100, Number(partner?.results_priority) || 0))
 }
 
-export function getPartnerRankScore(partner) {
-  const score = Number(partner?.match_score)
-  return (Number.isFinite(score) ? score : 0) + getPartnerPriorityBonus(partner)
+export function comparePartnerMatches(left, right) {
+  return right.match_score - left.match_score || getPartnerPriority(right) - getPartnerPriority(left)
 }
 
 export function groupPartnerSchools(partners = []) {
@@ -77,27 +77,31 @@ function matchesPreferredFormat(partner, preferences) {
 
 export function rankPartnerFormations(partners = [], { analysis, profile = {}, userCity = '' } = {}) {
   const relevanceProfile = buildFormationRelevanceProfile({ analysis, profile })
-  if (!relevanceProfile.groups.length) return []
+  const explorationProfile = buildFormationExplorationProfile(relevanceProfile, profile)
+  if (!relevanceProfile.groups.length && !explorationProfile.groups.length) return []
 
   const targetLevel = getTargetStudyLevel(profile)
   const preferences = Array.isArray(profile.formation_preferences) ? profile.formation_preferences : []
   const preferredLevels = new Set([...preferences.map((value) => FORMATION_PREFERENCE_LEVELS[value]), targetLevel].filter(Boolean))
 
-  return partners
-    .map((partner) => {
-      if (partner.is_active === false || partner.show_in_results === false || !matchesPreferredFormat(partner, preferences)) return null
-      const candidate = { type: 'formation', raw: partner }
-      if (!candidateMatchesTargetStudyLevel(candidate, targetLevel)) return null
-      const levelMatches = preferredLevels.has(inferFormationStudyLevel(candidate))
-      const relevance = scoreFormationRelevance({ raw: { formation_name: partner.formation_name, diploma_level: partner.diploma_level } }, relevanceProfile, { levelMatches })
-      if (!relevance.relevant) return null
-      const ranked = { ...partner, match_score: relevance.score, match_reason: relevance.reason }
-      return { partner: ranked, rank: getPartnerRankScore(ranked), local: isSameCity(userCity, partner.city) }
+  const direct = []
+  const related = []
+  for (const partner of partners) {
+    if (partner.is_active === false || partner.show_in_results === false || !matchesPreferredFormat(partner, preferences)) continue
+    const candidate = { type: 'formation', raw: partner }
+    if (!candidateMatchesTargetStudyLevel(candidate, targetLevel)) continue
+    const levelMatches = preferredLevels.has(inferFormationStudyLevel(candidate))
+    const { formation_name, diploma_level } = partner
+    const relevance = scoreFormationRelevance({ raw: { formation_name, diploma_level } }, relevanceProfile, {
+      levelMatches, explorationProfile
     })
-    .filter(Boolean)
-    // Same formation offered in several campuses: the user's city comes first.
-    .sort((left, right) => right.rank - left.rank
-      || Number(right.local) - Number(left.local)
-      || String(left.partner.id).localeCompare(String(right.partner.id)))
-    .map(({ partner }) => partner)
+    if (!relevance.relevant || (relevance.exploratory && relevance.coverage < MIN_PARTNER_EXPLORATION_COVERAGE)) continue
+    const pool = relevance.exploratory ? related : direct
+    pool.push({ ...partner, match_score: relevance.score, match_reason: relevance.reason })
+  }
+
+  // Only fall back to a strong thematic link when the eligible campuses have no verified diploma.
+  return (direct.length ? direct : related).sort((left, right) => comparePartnerMatches(left, right)
+    || Number(isSameCity(userCity, right.city)) - Number(isSameCity(userCity, left.city))
+    || String(left.id).localeCompare(String(right.id)))
 }

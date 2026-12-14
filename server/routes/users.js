@@ -52,6 +52,9 @@ function compactFinalSelectionCandidate(candidate) {
   }
 
   const cleaned = Object.fromEntries(Object.entries(compact).filter(([, value]) => value !== ''))
+  if (cleaned.sourceTable === 'ecoles_partenaires' && (raw.highlight_in_results ?? candidate.highlight_in_results) === false) {
+    cleaned.highlight_in_results = false
+  }
   if (typeof candidate?.attemptId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate.attemptId)) cleaned.attemptId = candidate.attemptId
   if (typeof candidate?.requestMoreInformation === 'boolean') cleaned.requestMoreInformation = candidate.requestMoreInformation
   if (candidate?.confirmationPending === true) cleaned.confirmationPending = true

@@ -94,8 +94,23 @@ deleting those historical rows.
 
 ## Profile-based national formation search
 
-The orientation reveal and `/app/formations` share national matching rules.
-`GET /api/catalog/formations/search?matching=profile` accepts `study_levels`
+The orientation reveal and `/app/formations` share national matching rules but
+use different pagination strategies.
+
+`GET /api/catalog/formations/search?matching=orientation` requires authentication.
+It reads the student's saved preferences and analysis, just like `/api/ecoles/matched`.
+Only the page and page size are needed from the client. The API scores all eligible
+programmes **before** slicing the requested page, returning `match_score` and
+`match_reason` on each item. At equal scores it favours different programmes
+before more campuses. Responses are private, `no-store`.
+
+The server prepares the public programme index once per hourly canonical catalogue
+snapshot, in batches of up to four reads of 500 IDs. Concurrent requests share
+this load, never a student's ranking. Matching runs once per distinct programme,
+then only the requested IDs are fetched for display. An incomplete load fails
+explicitly and can be retried; no partial ranking is published.
+
+For the general explorer, `GET /api/catalog/formations/search?matching=profile` accepts `study_levels`
 (comma-separated 1, 2, 3, 5, 8), `formation_formats`, `departement`, `q`, and
 pagination. Department codes are resolved to exact names: `06` covers the
 Alpes-Maritimes, not only its reference city. A local search never silently
@@ -114,10 +129,9 @@ pagination; the existing `search_formations_simple` RPC complements it with
 descriptive `nm` matches. Hydration includes `fl`, `tf`, `app`, `int` and `aut`.
 National inference recognizes sparse `nmc` values such as `L1-Chimie`,
 `FI-BAC5` and `DNM-Numérique` (DN MADE, not a master). Older annual copies of a
-programme cannot displace its newest returned version. Partner matching is
-unchanged.
+programme cannot displace its newest returned version.
 
-There are at most three national API searches per visit/click, each bounded
+The general explorer makes at most three national API searches per visit/click, each bounded
 to a page plus a continuation sentinel and at most 50 descriptive candidates.
 All profiles use the same constrained query and bounded title discovery;
 there is no additional master-only search.
@@ -414,7 +428,9 @@ Dans `/admin/partenaires`, chaque fiche permet de masquer une formation des reco
 
 Si la sauvegarde de ces reglages est refusee, verifier que la migration partenaires ci-dessus a bien ete appliquee, et pas uniquement celle du graphique eleves. Elle peut etre rejouee dans le SQL Editor Supabase, apres toute reexecution de la migration principale : celle-ci remet l'ancienne definition de `backoffice_change`, meme si les colonnes partenaires existent encore. Une fonction SQL ancienne qui refuse les nouveaux champs renvoie maintenant un diagnostic de migration explicite ; aucune validation ni ecriture d'audit n'est contournee.
 
-L'ecran d'orientation utilise une grille commune : une insertion partenaire apres trois formations nationales, avec au plus trois cartes ecole, affichees seulement apres le chargement des resultats nationaux. Les programmes et campus restent selectionnes par identifiant de formation. `GET /api/ecoles/matched` utilise le score partage avec le catalogue, mais exige un signal suffisant dans le titre de l'offre et, si seuls des diplômes precis sont demandes, un format correspondant. Le domaine general de l'ecole ne peut pas rendre une formation pertinente. La priorite ajoute au plus 5 points au classement, sans modifier le pourcentage affiche.
+Le bilan attend les deux sources et presente le meilleur score reel en premier (national a egalite). Les cartes nationales et partenaires alternent ensuite, avec au plus trois cartes ecole. Chaque ecole presente son offre la mieux notee et regroupe les autres programmes et campus, chacun selectionnable par son identifiant. `results_priority` departage uniquement les partenaires de meme score.
+
+`GET /api/ecoles/matched` filtre les offres actives et visibles selon les departements et les formats demandes. Pour les bilans controles, si aucun partenaire eligible ne correspond au diplome valide, le calcul partage accepte un lien thematique fort dans le titre du programme (couverture ponderee d'au moins 0,6) avec les etudes, les metiers valides ou les univers choisis. Ces correspondances restent sous 80 %. Ni le domaine general de l'ecole ni une option secondaire ni la priorite ne permettent de qualifier une offre.
 
 L'inscription, le client et l'API partagent les 101 départements de [departments.js](../client/src/lib/departments.js). Pour « Près de chez moi », `orientation_study_department` contient une liste JSON de codes ; le champ département est alors retiré de l'inscription. Pour « N'importe où », aucun département d'études n'est conservé et l'inscription garde son département obligatoire de profil. Les anciennes valeurs simples restent lues. Les partenaires sont filtrés sur les codes exacts avant classement, et la recherche nationale applique la même liste sans rechercher automatiquement hors de ces départements.
 
@@ -441,7 +457,7 @@ La page recalcule les correspondances a chaque visite avec le bilan et le profil
 - Pour `POST /api/analysis/generate-analysis`, la cible éditoriale est d’environ 300 mots d’analyse hors résumé, répartis en quatre rubriques, sans quota global de mots éliminatoire. Le serveur valide les rubriques et les références des pistes d’études aux réponses ou aux préférences, et ne redemande que les champs invalides. Le nom du persona vient des axes mesurés, pas des domaines recommandés. Le portrait enregistré dans `skills_data.portrait` est renvoyé à l’identique à la génération et à la relecture. Le département filtre les offres du catalogue sans limiter les idées de diplômes à l’offre locale.
 - Génération, contrôle et corrections partagent une échéance de 45 s : normalement deux appels, quatre au maximum (trois pour les anciens questionnaires sans repères structurés). Un contrôle incomplet est redemandé sans réécrire le brouillon. Tout portrait ou couple corrigé repasse par le contrôle. Si aucune paire fiable ne reste ou si le contrôle échoue, pas d’écriture partielle. Une réponse tronquée est retentée avec plus de place ; les erreurs 5xx peuvent être retentées, pas un quota 429. Les codes restent distincts (`ORIENTATION_PREFERENCES_UNAVAILABLE`, `ORIENTATION_ANALYSIS_INCOMPLETE`, `ORIENTATION_ANALYSIS_TIMEOUT`, `ORIENTATION_ANALYSIS_UNAVAILABLE`). Le journal n’inclut ni réponses de l’élève ni texte du bilan. Validation locale avec réponses Gemini simulées : `node --test scripts/verify_analysis_preferences.test.mjs`.
 
-La grille attend les deux sources pour son premier affichage. La decouverte nationale effectue au plus trois appels successifs par visite ou clic, puis conserve les pages et sujets restants pour une demande explicite. Chaque appel garde sa pagination et le cache serveur de cinq minutes. En repli PostgREST, les valeurs des filtres OR sont entre guillemets et echappees, y compris les parentheses, virgules, guillemets et caracteres de motif presents dans les intitules.
+Dans le bilan, « Proposer d’autres formations » reprend la liste classee et exclut les offres deja affichees. Seul le catalogue general conserve les recherches par sujet et leur cache serveur de cinq minutes. En repli PostgREST, les valeurs des filtres OR sont entre guillemets et echappees, y compris les parentheses, virgules, guillemets et caracteres de motif presents dans les intitules.
 
 Verification ciblee : depuis `server`, `node --test scripts/verify_partner_matching.test.mjs scripts/verify_catalog_search.test.mjs` couvre aussi la pagination de 2005 partenaires, les titres complexes, le cache et les pannes de recherche. Depuis `client`, `npm run verify:formations-ui` couvre la grille commune avec API simulees.
 

@@ -9,7 +9,7 @@ import { buildUserContextSummary } from '../src/lib/userContext.js'
 import { withZeliaUtm } from '../src/lib/outboundUrl.js'
 import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 
-const nationalFixtures = Array.from({ length: 7 }, (_, index) => ({ id: index + 1 }))
+const nationalFixtures = Array.from({ length: 7 }, (_, index) => ({ id: index + 1, matchScore: 92 - index }))
 const partnerFixtures = [
   { id: 1, results_priority: 0, match_score: 95 },
   { id: 2, results_priority: 20, match_score: 80 },
@@ -19,9 +19,10 @@ const partnerFixtures = [
 ]
 const mixed = mixFormationResults(nationalFixtures, partnerFixtures)
 assert.deepEqual(mixed.filter((entry) => entry.source === 'national').map((entry) => entry.formation), nationalFixtures)
-assert.deepEqual(mixed.filter((entry) => entry.source === 'partner').map((entry) => entry.formation.id), [1, 2], 'Relevance ranks partners; priority is only a small bonus')
-assert.equal(mixed[3].formation.id, 1)
-assert.equal(mixed[7].formation.id, 2)
+assert.deepEqual(mixed.filter((entry) => entry.source === 'partner').map((entry) => entry.formation.id), [1, 2])
+assert.deepEqual(mixed.slice(0, 4).map(({ source }) => source), ['partner', 'national', 'partner', 'national'])
+const nationalBest = mixFormationResults([{ id: 1, matchScore: 78 }, { id: 2, matchScore: 92 }], partnerFixtures.slice(1))
+assert.deepEqual(nationalBest.map(({ key }) => key), ['formation-2', 'partner-school-offer:2', 'formation-1'])
 assert.equal(new Set(mixed.map((entry) => entry.key)).size, mixed.length)
 assert.equal(mixFormationResults([], partnerFixtures).length, 2)
 assert.equal(mixFormationResults(nationalFixtures, []).length, 7)
@@ -41,17 +42,18 @@ for (const formations of [[], nationalFixtures, Array.from({ length: 12 }, (_, i
 assert.deepEqual(manyPartners, manyPartnersBefore)
 const partnerIds = (partners) => mixFormationResults([], partners).map((entry) => entry.formation.id)
 assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:90,results_priority:50 }]),['b','a'],'Priority breaks ties')
-assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:84,results_priority:1000 }]),['a','b'],'Priority bonus is capped at +5')
-assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:86,results_priority:100 }]),['b','a'])
+assert.deepEqual(partnerIds([{ id:'a',match_score:90 },{ id:'b',match_score:89,results_priority:100 }]),['a','b'],'Priority must not displace a stronger match')
+assert.deepEqual(partnerIds([{ id:'a',match_score:0 },{ id:'b' },{ id:'c',match_score:101 }]),[])
 const grouped = mixFormationResults([], [
   { id:'paris',school_name:'MDS',formation_name:'Bachelor Web',city:'Paris',match_score:90 },
   { id:'lyon',school_name:'mds',formation_name:'Bachelor  Web',city:'Lyon',match_score:90 },
-  { id:'sio',school_name:'MDS',formation_name:'BTS SIO',city:'Paris',match_score:85 },
+  { id:'sio',school_name:'MDS',formation_name:'BTS SIO',city:'Paris',match_score:87,results_priority:100 },
   { id:'other',school_name:'Autre',formation_name:'Bachelor Web',city:'Paris',match_score:80 }
 ])
 assert.deepEqual(grouped.map(({ offers }) => offers.map(({ id }) => id)), [['paris','lyon','sio'],['other']], 'One card per school keeps distinct offers and campuses')
 assert.equal(partnerFixtures[0].id, 1)
-assert.equal(getBestFormationResultKey(mixed),mixed[3].key)
+assert.equal(getBestFormationResultKey(mixed),mixed[0].key)
+assert.equal(getBestFormationResultKey(nationalBest),nationalBest[0].key)
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:99 },{ id:2,matchScore:80 }],partnerFixtures)),'formation-1')
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:60 },{ id:2,matchScore:98 }],[])),'formation-2')
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id:1,matchScore:95 }],partnerFixtures)),'formation-1')

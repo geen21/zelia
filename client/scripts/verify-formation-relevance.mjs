@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   BEST_MATCH_MIN_SCORE,
+  buildFormationExplorationProfile,
   buildFormationRelevanceProfile,
   buildRelevanceSearchQueries,
   scoreFormationRelevance
@@ -146,5 +147,13 @@ const orphan = buildNationalRelevanceProfile({
   profile: { career_domains: ['science_numerique'], strong_subjects: ['numerique'] }
 })
 assert.equal(scoreNationalFormation(nice, orphan).relevant, false)
+
+const withExploration = (row, relevance) => scoreNationalFormation(row, relevance, {}, buildFormationExplorationProfile(relevance))
+assert.equal(withExploration(nice, orphan).relevant, false, 'An orphaned study must not become an exploratory recommendation')
+assert.equal(withExploration(nice, reviewed('Licence Information et communication')).relevant, false)
+assert.equal(withExploration(ciel('B : Electronique et réseaux'), networkTrack).relevant, false)
+assert.equal(withExploration({ nm: ['D.E Educateur Technique Spécialisé'] }, reviewed('Diplôme d’État d’éducateur spécialisé')).relevant, false)
+assert.equal(withExploration({ nm: ['BTS - Services - Tourisme'] }, reviewed('BTS SIO')).relevant, false)
+assert.equal(withExploration({ nm: ['BTS - Production - Conception de produits (1ère année commune)'] }, reviewed('BTS Communication')).relevant, false)
 
 console.log('Formation relevance: off-topic catalog rows filtered, on-topic rows kept, honest scores and best-match threshold verified.')

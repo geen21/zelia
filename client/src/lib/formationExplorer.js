@@ -1,13 +1,12 @@
 import { getDiplomaFamily, getFormationSlug } from './formationDisplay.js'
-import { normalizeRelevanceText } from './formationRelevance.js'
+import { buildFormationExplorationProfile, normalizeRelevanceText } from './formationRelevance.js'
 import { getDepartmentCodes, getStudyDepartmentCodes, STUDY_DEPARTMENT_QUESTION_ID } from './departments.js'
-import { buildPartnerMatchingProfile, getPartnerPriorityBonus } from './partnerRelevance.js'
+import { buildPartnerMatchingProfile, getPartnerPriority } from './partnerRelevance.js'
 import {
-  buildNationalDiscoveryQueries, buildNationalExplorationProfile, buildNationalRelevanceProfile,
+  buildNationalDiscoveryQueries, buildNationalRelevanceProfile,
   getNationalAcademicGrade, getNationalFormationTitle, inferNationalStudyLevel,
   nationalFormationMatches, nationalSearchParameters, scoreNationalFormation
 } from './nationalFormationMatching.js'
-import { BEST_MATCH_MIN_SCORE } from './formationRelevance.js'
 
 export function buildExplorerProfile(entries = [], profile = {}) {
   const latest = [...entries].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
@@ -40,7 +39,7 @@ export async function loadExplorerCatalog(searchFormations, {
   context = {}, search = '', department = '', pageSize = 24, queries, signal, isCurrent = () => true
 } = {}) {
   const relevanceProfile = buildNationalRelevanceProfile(context)
-  const explorationProfile = buildNationalExplorationProfile(context)
+  const explorationProfile = buildFormationExplorationProfile(relevanceProfile, context.profile)
   const personalized = !search && (relevanceProfile.groups.length > 0 || explorationProfile.groups.length > 0)
   const pending = queries ? [...queries] : (search ? [search] : personalized ? buildNationalDiscoveryQueries(context) : [''])
     .map((q) => ({ q, page: 1 }))
@@ -91,7 +90,7 @@ export function externalFormationHref(value) {
 
 export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
   const relevanceProfile = buildNationalRelevanceProfile({ analysis, profile })
-  const explorationProfile = buildNationalExplorationProfile({ analysis, profile })
+  const explorationProfile = buildFormationExplorationProfile(relevanceProfile, profile)
   const departments = getStudyDepartmentCodes(profile)
   const seen = new Set()
   const seenSourceRecords = new Set()
@@ -115,24 +114,12 @@ export function nationalExplorerCards(rows, { analysis, profile = {} } = {}) {
     return true
   }).map((raw) => {
     const level = inferNationalStudyLevel(raw)
-    const relevance = scoreNationalFormation(raw, relevanceProfile, profile)
-    const geographicLevelMatch = nationalFormationMatches(raw, profile, departments)
-    const exploratory = !relevance.relevant && relevanceProfile.reviewed
-      ? scoreNationalFormation(raw, explorationProfile, profile)
-      : relevance
-    const recommended = (relevance.relevant || exploratory.relevant) && geographicLevelMatch
-    const score = relevance.relevant
-      ? relevance.score
-      : exploratory.relevant
-        ? Math.min(BEST_MATCH_MIN_SCORE - 1, exploratory.score)
-        : null
-    const matchReason = relevance.relevant ? relevance.reason : exploratory.reason
+    const relevance = scoreNationalFormation(raw, relevanceProfile, profile, explorationProfile)
     return {
       key: `national-${raw.id}`, id: raw.id, source: 'national',
       title: getNationalFormationTitle(raw), school: raw.etab_nom, city: raw.commune || raw.departement,
       level: getNationalAcademicGrade(raw) === 'master' ? 'Grade master' : getDiplomaFamily(raw) || (level ? `Bac +${level}` : ''),
-      score: recommended ? score : null, reason: recommended ? matchReason : '',
-      exploratory: recommended && !relevance.relevant,
+      score: relevance.score, reason: relevance.reason || '', exploratory: Boolean(relevance.exploratory),
       href: `/formations/${getFormationSlug(raw)}`, externalHref: externalFormationHref(raw.etab_url || raw.fiche),
       raw
     }
@@ -166,7 +153,7 @@ export function sortExplorerCards(cards) {
     } else {
       if (a.score !== b.score) return b.score - a.score
       if (a.source === 'partner' && b.source === 'partner') {
-        const priority = getPartnerPriorityBonus(b.raw) - getPartnerPriorityBonus(a.raw)
+        const priority = getPartnerPriority(b.raw) - getPartnerPriority(a.raw)
         if (priority) return priority
       }
     }

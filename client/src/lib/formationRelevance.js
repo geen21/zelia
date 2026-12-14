@@ -37,7 +37,7 @@ const STOPWORDS = new Set([
   'appliquee', 'appliquees', 'humaines', 'sociales', 'arts', 'art'
 ])
 
-// Legacy profiles without reviewed job/degree pairs use the older lexical search.
+// Lexical search for legacy profiles and related programmes.
 const RELATED_TERMS = {
   btp: ['batiment', 'travaux', 'genie civil', 'construction', 'chantier'],
   chantier: ['batiment', 'travaux', 'btp', 'construction'],
@@ -133,6 +133,8 @@ export function buildCareerDomainQueries(domains = []) {
 // Light stemming: a shared 6-letter prefix is enough to equate
 // environnement/environnemental, industriel/industrielle, produit/produits...
 function stem(token) {
+  // "Informatique" is not "information", nor is "année commune" communication.
+  if (/^(informati|communication)/.test(token)) return token.replace(/s$/, '')
   return token.length > 6 ? token.slice(0, 6) : token.replace(/s$/, '')
 }
 
@@ -168,14 +170,15 @@ function expandedTokens(label, excluded = STOPWORDS) {
   )))]
 }
 
-// Use whole words for reviewed diplomas: "information" and "informatique"
-// share a six-letter prefix but are not interchangeable disciplines.
-export function studyTerms(value) {
-  const title = formationSubject(value)
+function primarySubject(value) {
+  return formationSubject(value)
     .replace(/^BTS\s*-\s*(?:Services|Production)\s*-\s*/i, '')
     .replace(/^Formations? (?:des écoles?|d['’]ingénieur|aux métiers)[^-]*Bac\s*\+\s*\d\s*-?\s*/iu, '')
     .replace(/^(?:(?:diplôme|titre|formation) d['’])?ingénieure?\b/iu, '')
-  return [...new Set(expandedTokens(title, DIPLOMA_WORDS).map((word) => word.length > 3 ? word.replace(/s$/, '') : word))]
+}
+
+export function studyTerms(value) {
+  return [...new Set(expandedTokens(primarySubject(value), DIPLOMA_WORDS).map((word) => word.length > 3 ? word.replace(/s$/, '') : word))]
 }
 
 function reviewedFormat(title, raw = {}) {
@@ -234,7 +237,7 @@ function reviewedStudyGroup(study, jobs) {
   if (!terms.length) return null
   const corroborated = study.signalId === 'projet'
     || (new Set(study.signalIds).size > 1 && study.signalIds.some((id) => /^r\d+$/.test(id)))
-  return { kind: 'study', label, terms, format: reviewedFormat(label), option: studyOption(study.degree), reason: study.signalLabel, corroborated }
+  return { kind: 'study', label, jobTitle: study.jobTitle, terms, format: reviewedFormat(label), option: studyOption(study.degree), reason: study.signalLabel, corroborated }
 }
 
 function domainGroups(domain) {
@@ -267,6 +270,18 @@ export function buildFormationRelevanceProfile({ analysis, profile = {} } = {}) 
   return { groups, anchored }
 }
 
+export function buildFormationExplorationProfile(relevance, profile) {
+  if (!relevance.reviewed) return relevance
+  // A nearby programme must explain its own match, not inherit the verified pair's evidence.
+  return buildFormationRelevanceProfile({
+    analysis: {
+      studyRecommendations: relevance.groups.map(({ label }) => ({ degree: primarySubject(label) })),
+      jobRecommendations: relevance.groups.map(({ jobTitle }) => ({ title: jobTitle }))
+    },
+    profile
+  })
+}
+
 // Exact field words count fully; neighbouring terms only partially, so a
 // formation sharing just the broader family never looks like a perfect match.
 const RELATED_TERM_CREDIT = 0.6
@@ -287,7 +302,8 @@ function getFormationTitleText(formation) {
   return formation?.title || raw.formation_name || name || raw.nmc
 }
 
-function scoreReviewedFormation(formation, groups, levelMatches) {
+// The catalogue can prepare a programme once, independently of any student's choices.
+export function prepareFormationRelevance(formation) {
   const raw = formation?.raw || formation || {}
   const title = formationDegree(getFormationTitleText(formation))
   const format = reviewedFormat(title, raw)
@@ -298,20 +314,28 @@ function scoreReviewedFormation(formation, groups, levelMatches) {
   // or aut (admission routes). A generic or missing fl falls back to the programme title.
   const subjects = tracks.length ? tracks : [detailed]
   const broad = raw.fl?.length > 1 || /\bportail\b/i.test(title)
+  return { format, subjects, detailed, broad, grade: getNationalAcademicGrade(raw), stems: stemSet(primarySubject(title)) }
+}
+
+function scoreReviewedFormation({ format, subjects, detailed, broad, grade }, groups, levelMatches) {
   const matchedGroups = new Set()
   let best = { relevant: false, score: null, coverage: 0 }
+  let incompatibleOption = false
   for (const group of groups) {
-    if (group.format !== format && !(group.format === 'master' && getNationalAcademicGrade(raw) === 'master')) continue
+    if (group.format !== format && !(group.format === 'master' && grade === 'master')) continue
     for (const { terms: subject, option } of subjects) {
-      // An option can narrow an approved diploma (e.g. BTS CIEL A vs B), never qualify it on its own.
-      const actualOption = option || (broad ? '' : detailed.option)
-      if (group.option && !` ${actualOption} `.includes(` ${group.option} `)) continue
       const shared = group.terms.filter((term) => subject.has(term)).length
       if (!shared) continue
       const coverage = 2 * shared / (group.terms.length + subject.size)
       // A different state diploma can qualify for a different regulated profession.
       if (coverage < 2 / 3 || (format === 'de' && coverage !== 1)) continue
       if (!group.terms.every((term) => subject.has(term) || (!broad && detailed.terms.has(term)))) continue
+      // The general title must not let another option of this diploma back in on the second pass.
+      const actualOption = option || (broad ? '' : detailed.option)
+      if (group.option && !` ${actualOption} `.includes(` ${group.option} `)) {
+        incompatibleOption = true
+        continue
+      }
       matchedGroups.add(group.label)
       const focused = group.corroborated && !broad && coverage === 1 && (!actualOption || Boolean(group.option))
       const rawScore = Math.round(50 + 40 * coverage / Math.sqrt(subjects.length) + (levelMatches ? 2 : 0))
@@ -319,18 +343,28 @@ function scoreReviewedFormation(formation, groups, levelMatches) {
       if (score > best.score) best = { relevant: true, score, coverage, reason: group.reason }
     }
   }
-  return { ...best, matchedGroups: [...matchedGroups] }
+  return { ...best, matchedGroups: [...matchedGroups], incompatibleOption }
 }
 
 // Returns { relevant, score, coverage, matchedGroups }. Score is a 0-100 match
 // percentage that only rises above ~85 when a recommendation is fully covered.
-export function scoreFormationRelevance(formation, relevanceProfile, { levelMatches = false } = {}) {
-  const groups = relevanceProfile?.groups || []
-  if (!groups.length) return { relevant: false, score: null, coverage: 0, matchedGroups: [] }
-  if (relevanceProfile.reviewed) return scoreReviewedFormation(formation, groups, levelMatches)
+export function scoreFormationRelevance(formation, relevanceProfile, options) {
+  return scorePreparedFormation(prepareFormationRelevance(formation), relevanceProfile, options)
+}
 
-  const title = formationSubject(getFormationTitleText(formation))
-  const formationStems = stemSet(title)
+export function scorePreparedFormation(programme, relevanceProfile, { levelMatches = false, explorationProfile } = {}) {
+  const groups = relevanceProfile?.groups || []
+  if (relevanceProfile?.reviewed) {
+    const exact = scoreReviewedFormation(programme, groups, levelMatches)
+    if (exact.relevant || !explorationProfile || exact.incompatibleOption || programme.format === 'de') return exact
+    const close = scorePreparedFormation(programme, explorationProfile, { levelMatches })
+    return close.relevant
+      ? { ...close, score: Math.min(BEST_MATCH_MIN_SCORE - 1, close.score), exploratory: true }
+      : exact
+  }
+  if (!groups.length) return { relevant: false, score: null, coverage: 0, matchedGroups: [] }
+
+  const formationStems = programme.stems
   let best = 0
   let focused = false
   let reason = ''
@@ -343,7 +377,7 @@ export function scoreFormationRelevance(formation, relevanceProfile, { levelMatc
       best = coverage * group.weight
       reason = group.reason
       focused = coverage === 1 && group.weight === 1
-        && formationStems.size <= group.tokens.length + 3 && !/\bportail\b/i.test(title)
+        && formationStems.size <= group.tokens.length + 3 && !programme.broad
     }
   }
 

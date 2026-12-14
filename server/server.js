@@ -28,6 +28,7 @@ import { createParentKitRouter } from './routes/parentKit.js'
 import { createPartnerDashboardRouter, createSchoolSharingRouter } from './routes/partnerDashboard.js'
 import { createSitemapRouter } from './routes/sitemap.js'
 import { createFormationSeoIndex } from './utils/formationSeoIndex.js'
+import { createOrientationFormationIndex } from './utils/orientationFormationIndex.js'
 import { createFormationSsrRouter } from './utils/formationSsr.js'
 import { createAdminRouter } from './routes/admin.js'
 import { createOrientationCallbacksRouter } from './routes/orientationCallbacks.js'
@@ -165,6 +166,7 @@ app.use('/api/share', shareRoutes)
 app.use('/api/support', supportRoutes)
 const formationSeoIndex = createFormationSeoIndex({ db: supabase })
 setFormationsSeoIndex(formationSeoIndex)
+app.locals.orientationCatalog = createOrientationFormationIndex({ db: supabase, seoIndex: formationSeoIndex })
 
 app.use('/api/waitlist', waitlistRoutes)
 app.use('/api/parents/kit', createParentKitRouter({ db: supabaseAdmin }))
@@ -282,6 +284,8 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`🏥 Health check available at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/health`)
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`)
   formationSeoIndex.warmUp()
+    .then((snapshot) => snapshot && app.locals.orientationCatalog.warmUp())
+    .catch((error) => console.error('Orientation catalogue warm-up failed:', error.message))
   if (supabaseAdmin && process.env.CRM_CONNECTOR_ENCRYPTION_KEY) {
     crmWorker = startSchoolCrmWorker(supabaseAdmin)
   } else {

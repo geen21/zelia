@@ -221,6 +221,11 @@
   letter-spacing: .04em;
 }
 
+.results-selection-card.is-partner .results-selection-type {
+  background: var(--ui-ink);
+  color: var(--ui-lime);
+}
+
 .results-selection-link {
   color: var(--ui-ink);
   font-size: 12px;

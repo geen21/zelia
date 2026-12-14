@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildPartnerMatchingProfile, fetchActivePartnerFormations, matchPartnerFormations } from '../utils/partnerMatching.js'
-import { buildFormationRelevanceProfile, scoreFormationRelevance } from '../../client/src/lib/formationRelevance.js'
+import { BEST_MATCH_MIN_SCORE, buildFormationRelevanceProfile, scoreFormationRelevance } from '../../client/src/lib/formationRelevance.js'
+import { nationalExplorerCards } from '../../client/src/lib/formationExplorer.js'
 import { FORMATION_PREFERENCE_LEVELS, filterCandidatesByTargetStudyLevel, getTargetStudyLevel, inferFormationStudyLevel } from '../../client/src/lib/formationLevel.js'
 import { DEPARTMENTS, getDepartmentCode } from '../../client/src/lib/departments.js'
 
@@ -162,7 +163,44 @@ test('reviewed partners require the approved diploma, not the school domain or a
   assert.equal(matched[0].match_reason, evidence.signalLabel)
 })
 
-test('the back-office priority is only a small bonus between relevant partners', () => {
+test('when no partner has the exact reviewed degree, only strong title matches get a secondary score', () => {
+  const evidence = { signalId: 'r813', signalIds: ['r813', 'domaine1'], signalLabel: 'Créer des contenus' }
+  const title = 'Chargé de communication'
+  const degree = 'Bachelor marketing et communication digitale'
+  const analysis = {
+    jobRecommendations: [{ title, training: degree, ...evidence }],
+    studyRecommendations: [{ degree, jobTitle: title, ...evidence }]
+  }
+  const values = {
+    orientation_formation_preferences: '["bachelor"]',
+    orientation_career_domains: '["creation_communication"]'
+  }
+  const offers = [
+    { id: 'marketing', formation_name: 'Bachelor Marketing Digital' },
+    { id: 'design', formation_name: 'Bachelor UX/UI Design' },
+    { id: 'weak', formation_name: 'Bachelor Chef de projet digital', results_priority: 100 },
+    { id: 'off-topic', formation_name: 'Bachelor Tourisme', domain: 'Communication', results_priority: 100 },
+    { id: 'annex', formation_name: 'Bachelor Tourisme option marketing digital' },
+    { id: 'wrong-format', formation_name: 'Licence Marketing Digital' },
+    { id: 'hidden', formation_name: degree, show_in_results: false },
+    { id: 'inactive', formation_name: degree, is_active: false }
+  ]
+  const matched = match(offers, values, {
+    job_recommendations: analysis.jobRecommendations, study_recommendations: analysis.studyRecommendations
+  })
+  assert.deepEqual(ids(matched), ['marketing', 'design'])
+  const cards = nationalExplorerCards(offers.map(({ id, formation_name }) => ({ id, nm: [formation_name] })), {
+    analysis, profile: buildPartnerMatchingProfile(answers(values))
+  })
+  for (const offer of matched) {
+    const card = cards.find(({ id }) => id === offer.id)
+    assert.ok(offer.match_score < BEST_MATCH_MIN_SCORE && offer.match_score === card.score)
+    assert.equal(offer.match_reason, card.reason)
+  }
+  assert.equal(matched[1].match_reason, 'Créer et communiquer')
+})
+
+test('the back-office priority only breaks ties between relevant partners', () => {
   const formations = [
     { id: 'informatique', school_name: 'Ecole A', formation_name: 'Bachelor Informatique', diploma_level: 'Bac+3', city: 'Lyon', results_priority: 100 },
     { id: 'dev-web', school_name: 'Ecole B', formation_name: 'Bachelor Développeur Web', diploma_level: 'Bac+3', city: 'Lyon', results_priority: 0 },

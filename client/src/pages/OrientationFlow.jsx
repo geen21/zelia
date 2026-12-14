@@ -45,10 +45,9 @@ import OrientationPersonalityAnalysis from '../components/OrientationPersonality
 import OrientationCallback from '../components/OrientationCallback.jsx'
 import OrientationResultsFeedback from '../components/OrientationResultsFeedback.jsx'
 import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
-import { selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
+import { mixFormationResults, selectPartnerSchoolResults } from '../lib/orientationFormationResults.js'
 import { CAREER_DOMAIN_LABELS } from '../lib/orientationEvidence.js'
-import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
-import { getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartments } from '../lib/nationalFormationMatching.js'
+import { getNationalFormationTitle, getNationalStudyLevels } from '../lib/nationalFormationMatching.js'
 import { getDepartmentCode, getDepartmentCodes, getStudyDepartmentCodes, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
 import StudyDepartmentPicker from '../components/StudyDepartmentPicker.jsx'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
@@ -79,8 +78,7 @@ const AI_FORMATION_KEYWORD_COUNT = 6
 const CATALOG_RETRY_ATTEMPTS = 2
 const PRESELECTED_CANDIDATES_PER_KIND = 4
 const MAX_PARTNER_FINAL_RESULTS = 4
-// Partner cards wait for the national search; a stalled partner call must not hold it back.
-const PARTNER_MATCHING_TIMEOUT_MS = 20000
+const FORMATION_MATCHING_TIMEOUT_MS = 20000
 const CATALOG_SEARCH_CONCURRENCY = 4
 const MAX_FORMATION_QUERY_VARIANTS = 2
 const FINAL_FORMATION_SEARCH_PLAN_COUNT = 4
@@ -563,6 +561,7 @@ function restoreSelectedFormation(candidate) {
       ...raw, id: candidate.rawId || raw.id, formation_name: raw.formation_name || title,
       school_name: raw.school_name || candidate.schoolName, city: raw.city || candidate.city,
       department: raw.department || candidate.department,
+      highlight_in_results: raw.highlight_in_results ?? candidate.highlight_in_results,
       link: raw.link || candidate.link, match_score: candidate.matchScore, match_reason: candidate.matchReason
     })
   }
@@ -872,6 +871,22 @@ function normalizeFormation(item, index) {
   }
 }
 
+async function loadFormationSuggestions(page, signal) {
+  const { data } = await orientationAPI.searchFormations({
+    matching: 'orientation', page, page_size: 30
+  }, { signal: AbortSignal.any([signal, AbortSignal.timeout(FORMATION_MATCHING_TIMEOUT_MS)]) })
+  if (!Array.isArray(data?.items) || data.items.some((item) =>
+    item?.id == null || !Number.isFinite(item.match_score) || item.match_score <= 0 || item.match_score > 100
+  )) throw new Error('Invalid ranked formation response')
+  return {
+    candidates: data.items.map((item, index) => ({
+      ...normalizeFormation(item, index), title: getNationalFormationTitle(item), matchReason: item.match_reason
+    })),
+    nextPage: data.has_more ? page + 1 : null,
+    notice: data.notice || ''
+  }
+}
+
 function normalizeAnalysisFormationCandidate(item, index) {
   const title = cleanDetailText(pickStudyTitle(item), 120)
   if (!title) return null
@@ -1133,6 +1148,7 @@ function pickCandidateRawSummary(candidate) {
       school_name: raw.school_name || '',
       formation_name: raw.formation_name || '',
       diploma_level: raw.diploma_level || '',
+      highlight_in_results: raw.highlight_in_results,
       city: raw.city || '',
       department: raw.department || ''
     }
@@ -1534,7 +1550,7 @@ export default function OrientationFlow() {
   const submittedAnalysis = useRef(null)
   const orientationStepTrackingRef = useRef('')
   const formationsViewedRef = useRef(false)
-  const catalogInventory = useRef({ candidates: [], queries: [] })
+  const catalogInventory = useRef({ candidates: [], nextPage: 1 })
   const partnerInventory = useRef([])
   const seenFormationKeys = useRef(new Set())
   const refreshController = useRef(null)
@@ -1597,9 +1613,9 @@ export default function OrientationFlow() {
   const activeMicroSteps = useMemo(() => getMicroStepsForIntent(intent), [intent])
   const jobRecommendations = useMemo(() => getAnalysisJobCandidates(analysisData, 6), [analysisData])
   const formationRecommendations = useMemo(() => getAnalysisFormationCandidates(analysisData, 6), [analysisData])
-  const visiblePartnerCandidates = useMemo(() => selectPartnerSchoolResults(partnerFormations)
-    .flatMap(({ offers }) => offers).map(normalizePartnerFormation), [partnerFormations])
-  const currentFormations = useMemo(() => [...dbFormations, ...visiblePartnerCandidates], [dbFormations, visiblePartnerCandidates])
+  const suggestions = useMemo(() => mixFormationResults(dbFormations, partnerFormations), [dbFormations, partnerFormations])
+  const currentFormations = useMemo(() => suggestions.flatMap(({ formation, offers }) =>
+    offers ? offers.map(normalizePartnerFormation) : [formation]), [suggestions])
   const retainedFormations = useMemo(() => {
     const currentIds = new Set(currentFormations.map(({ id }) => id))
     return earlierFormations.filter(({ id }) => !currentIds.has(id))
@@ -1642,7 +1658,7 @@ export default function OrientationFlow() {
     setPartnerFormationsError('')
     ;(async () => {
       try {
-        const matchedRes = await ecolesAPI.matched({ timeout: PARTNER_MATCHING_TIMEOUT_MS })
+        const matchedRes = await ecolesAPI.matched({ timeout: FORMATION_MATCHING_TIMEOUT_MS })
         if (!Array.isArray(matchedRes?.data?.matched)) {
           throw new Error('Invalid partner matching response')
         }
@@ -1960,7 +1976,7 @@ export default function OrientationFlow() {
       setEarlierFormations([])
       setFormationRefreshStatus(null)
       seenFormationKeys.current = new Set()
-      catalogInventory.current = { candidates: [], queries: [] }
+      catalogInventory.current = { candidates: [], nextPage: 1 }
       partnerInventory.current = []
       trackOrientationEvent('orientation_analysis_completed', {
         orientation_step: 'analysis'
@@ -2304,36 +2320,12 @@ export default function OrientationFlow() {
     return (scopedPlans.length ? scopedPlans : directPlans).slice(0, count)
   }
 
-  const loadFormationSuggestions = useCallback(async (profile, department, { queries, signal } = {}) => {
-    const nearHome = profile.study_location === 'near_home'
-    const departmentCodes = getStudyDepartmentCodes(profile, department)
-    const departmentNames = resolveNationalDepartments(departmentCodes)
-    if (nearHome && !departmentCodes.length) throw new Error('Précise au moins un département pour rechercher près de chez toi.')
-    const context = {
-      analysis: analysisData,
-      profile: { ...profile, department: departmentNames.join(', '), code_departement: departmentCodes.join(',') }
-    }
-    const result = await loadExplorerCatalog(orientationAPI.searchFormations, {
-      context, department: departmentCodes, pageSize: 30, queries, signal
-    })
-    if (!result) return null
-    if (result.errors.length && !result.rows.length) throw result.errors[0]
-    const cards = nationalExplorerCards(result.rows, context)
-      .filter((card) => card.score != null)
-      .sort((a, b) => (b.score || 0) - (a.score || 0))
-    const candidates = cards.map((card, index) => ({
-      ...normalizeFormation(card.raw, index), title: card.title, matchScore: card.score, matchReason: card.reason
-    }))
-    return {
-      candidates: candidates.filter(isDatabaseCandidate),
-      queries: result.nextQueries,
-      notice: nationalSearchNotice(profile, result.rows),
-      error: result.errors.length ? 'Certaines formations nationales n’ont pas pu être chargées. Réessaie pour compléter les résultats.' : ''
-    }
-  }, [analysisData])
-
-  const getNewNationalSuggestions = (candidates, exclusions) =>
-    diversifyCandidates(withoutSeenFormations(candidates, exclusions), { maxPerFormation: 1, maxPerSchool: 2 }).slice(0, 8)
+  const getNewNationalSuggestions = (candidates, exclusions) => {
+    const remaining = withoutSeenFormations(candidates, exclusions)
+    // Vary the titles and schools on ties, never postpone a higher score to the next click.
+    const varied = new Set(diversifyCandidates(remaining))
+    return remaining.sort((a, b) => b.matchScore - a.matchScore || Number(varied.has(b)) - Number(varied.has(a))).slice(0, 8)
+  }
 
   const getFinalFormationSearchPlans = (profile, liked = [], count = AI_FORMATION_KEYWORD_COUNT) => {
     const plans = buildDirectFormationSearchPlans(profile, liked, count)
@@ -2341,39 +2333,34 @@ export default function OrientationFlow() {
     return plans
   }
 
-  // Real profile <-> formation_france matching: builds search plans from the AI
-  // analysis + the user's declared profile (target level, strong subjects,
-  // study location, department) and runs them through the search_formations
-  // RPC (trigram-scored) to surface concrete formations from the database.
+  // The server ranks all eligible programmes against the saved analysis before pagination.
   useEffect(() => {
     if (phase !== 'results' || !analysisData) return
-    let mounted = true
+    const controller = new AbortController()
     setDbFormationsLoading(true)
     setDbFormationsError('')
     setDbFormationsNotice('')
     ;(async () => {
       try {
-        const result = await loadFormationSuggestions(microProfile, userDepartment)
-        if (!mounted) return
+        const result = await loadFormationSuggestions(1, controller.signal)
+        if (controller.signal.aborted) return
         catalogInventory.current = result
         setDbFormations(getNewNationalSuggestions(result.candidates, seenFormationKeys.current))
         setDbFormationsNotice(result.notice)
-        setDbFormationsError(result.error)
         setFormationRefreshStatus(null)
       } catch (matchError) {
+        if (controller.signal.aborted) return
         console.warn('Formation matching failed', matchError)
-        if (mounted) {
-          setDbFormationsError('Impossible de rechercher les formations nationales. Vérifie ton département et réessaie.')
-        }
+        setDbFormationsError(matchError.response?.data?.error || 'Impossible de rechercher les formations nationales. Réessaie dans un instant.')
       } finally {
-        if (mounted) {
+        if (!controller.signal.aborted) {
           setDbFormationsLoading(false)
           setDbFormationsResolved(true)
         }
       }
     })()
-    return () => { mounted = false }
-  }, [phase, analysisData, loadFormationSuggestions, microProfile, userDepartment, nationalRetryCount])
+    return () => controller.abort()
+  }, [phase, analysisData, nationalRetryCount])
 
   const refreshFormationSuggestions = async () => {
     if (formationsBusy || refreshController.current || selectionInFlight.current || pendingLikes.current || formationRefreshStatus?.exhausted) return
@@ -2385,18 +2372,13 @@ export default function OrientationFlow() {
     try {
       let inventory = catalogInventory.current
       let nationals = getNewNationalSuggestions(inventory.candidates, excluded)
-      const retryIncomplete = dbFormationsError && !inventory.queries.length
-      let nationalError = dbFormationsError
-      if ((!nationals.length && inventory.queries.length) || retryIncomplete) {
-        const more = await loadFormationSuggestions(microProfile, userDepartment, {
-          queries: retryIncomplete ? undefined : inventory.queries, signal: controller.signal
-        })
-        if (!more || controller.signal.aborted) return
-        inventory = { candidates: mergeUniqueCandidates(inventory.candidates, more.candidates), queries: more.queries }
+      if (!nationals.length && inventory.nextPage) {
+        inventory = await loadFormationSuggestions(inventory.nextPage, controller.signal)
+        if (controller.signal.aborted) return
         catalogInventory.current = inventory
         nationals = getNewNationalSuggestions(inventory.candidates, excluded)
-        nationalError = more.error
-        setDbFormationsError(more.error)
+        setDbFormationsError('')
+        setDbFormationsNotice(inventory.notice)
       }
       const partners = partnerInventory.current.filter((offer) => !formationSuggestionKeys(normalizePartnerFormation(offer))
         .some((key) => excluded.has(key)))
@@ -2409,9 +2391,9 @@ export default function OrientationFlow() {
         setPartnerFormations(partners)
         setFormationRefreshStatus({ newBatch: true, message: 'Voici de nouvelles pistes.' })
       } else {
-        setFormationRefreshStatus(nationalError || partnerFormationsError
+        setFormationRefreshStatus(partnerFormationsError
           ? { error: true, message: 'La recherche est incomplète. Tu peux réessayer ci-dessus.' }
-          : inventory.queries.length
+          : inventory.nextPage
           ? { message: 'Pas de nouvelle piste dans ce lot. Tu peux poursuivre la recherche.' }
           : { message: 'Aucune autre formation trouvée avec tes critères.', exhausted: true })
       }
@@ -2784,8 +2766,7 @@ export default function OrientationFlow() {
           {seenFormationKeys.current.size > 0 && <h3 className="bilan-subheading" ref={newFormationsHeadingRef} tabIndex={-1}>Autres formations à explorer</h3>}
           <div className="formation-current-offers">
             <OrientationFormationResults
-              formations={dbFormations}
-              partners={partnerFormations}
+              suggestions={suggestions}
               likedIds={likedFormationIds}
               onToggleLike={toggleFormationLike}
               disabled={savingSelection || formationsBusy || refreshingFormations}

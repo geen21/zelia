@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { PiCheckCircleFill, PiHandPointingFill, PiHeart } from 'react-icons/pi'
+import { PiCheckCircleFill, PiHandPointingFill, PiHandshake, PiHeart } from 'react-icons/pi'
 import { getDiplomaFamily, getFormationTitle } from '../lib/formationDisplay.js'
-import { getBestFormationResultKey, mixFormationResults } from '../lib/orientationFormationResults.js'
+import { getBestFormationResultKey } from '../lib/orientationFormationResults.js'
 import { getNationalAcademicGrade } from '../lib/nationalFormationMatching.js'
 
 export function FormationInterestHint() {
@@ -53,7 +53,7 @@ function FormationInterestButton({ id, name, liked, disabled, onToggleLike }) {
   )
 }
 
-export default function OrientationFormationResults({ formations, partners, retained, likedIds, onToggleLike, disabled, getTitle = (formation) => formation.title || getFormationTitle(formation.raw) }) {
+export default function OrientationFormationResults({ suggestions, retained, likedIds, onToggleLike, disabled, getTitle = (formation) => formation.title || getFormationTitle(formation.raw) }) {
   const results = retained
     ? retained.map((candidate) => {
       const partner = candidate.sourceTable === 'ecoles_partenaires'
@@ -64,7 +64,7 @@ export default function OrientationFormationResults({ formations, partners, reta
         school: partner ? candidate.raw.school_name : undefined
       }
     })
-    : mixFormationResults(formations, partners)
+    : suggestions
   const bestResultKey = retained ? null : getBestFormationResultKey(results)
   return <div className="formation-lead-grid">
     {results.map(({ key, source, formation, school, offers }) => {
@@ -82,6 +82,7 @@ export default function OrientationFormationResults({ formations, partners, reta
         const name = [title, partner ? school : raw.etab_nom, city].filter(Boolean).join(', ')
         return <>
           <div className="formation-lead-head"><strong>{title}</strong>{score != null && <span className="formation-lead-score">{score}%</span>}</div>
+          {partner && school && <p className="formation-lead-subtitle"><strong>{school}</strong></p>}
           {!partner && raw.etab_nom && <p className="formation-lead-subtitle">{raw.etab_nom}</p>}
           {reason && <p className="formation-lead-subtitle">En lien avec : {reason}</p>}
           <div className="formation-lead-meta">{level && <span className="formation-lead-chip">{level}</span>}{city && <span className="formation-lead-chip"><i className="ph ph-map-pin" aria-hidden="true" />{city}</span>}</div>
@@ -89,9 +90,10 @@ export default function OrientationFormationResults({ formations, partners, reta
         </>
       }
       return <div key={key} className={`formation-lead-card${partner && formation.highlight_in_results !== false ? ' formation-lead-card-partner' : ''}`} data-source={source}>
-        {partner && <span className="formation-lead-partner-label"><i className="ph ph-handshake" aria-hidden="true" />Partenaire</span>}
-        {key === bestResultKey && <span className="formation-lead-best-match">Là où tu peux exceller</span>}
-        {partner && school && <p className="formation-lead-subtitle"><strong>{school}</strong></p>}
+        {(partner || key === bestResultKey) && <div className="formation-lead-badges">
+          {partner && <span className="formation-lead-partner-label"><PiHandshake aria-hidden="true" size={16} />Partenaire</span>}
+          {key === bestResultKey && <span className="formation-lead-best-match">Là où tu peux exceller</span>}
+        </div>}
         {renderOffer(formation)}
         {partner && offers?.length > 1 && <details className="formation-lead-other-offers">
           <summary>{offers.length - 1} autre{offers.length > 2 ? 's' : ''} offre{offers.length > 2 ? 's' : ''} de cette école</summary>

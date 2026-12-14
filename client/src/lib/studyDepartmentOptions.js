@@ -29,6 +29,17 @@ const REFERENCE_CITIES = {
   '974': 'Saint-Denis, Saint-Pierre', '976': 'Mamoudzou'
 }
 
-export const STUDY_DEPARTMENT_OPTIONS = DEPARTMENTS.map(([code, name]) => [
-  code, `Département ${code} (${REFERENCE_CITIES[code] || name})`
-])
+export const STUDY_DEPARTMENT_ITEMS = DEPARTMENTS.map(([code, name]) => {
+  const cities = REFERENCE_CITIES[code] || ''
+  const displayCities = cities && cities.toLowerCase() !== name.toLowerCase() ? cities : ''
+  return {
+    code,
+    name,
+    cities: displayCities,
+    referenceCities: cities || name,
+    label: `Département ${code} (${cities || name})`
+  }
+})
+
+export const STUDY_DEPARTMENT_OPTIONS = STUDY_DEPARTMENT_ITEMS.map(({ code, label }) => [code, label])
+

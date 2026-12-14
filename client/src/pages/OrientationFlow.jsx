@@ -50,7 +50,7 @@ import { CAREER_DOMAIN_LABELS } from '../lib/orientationEvidence.js'
 import { loadExplorerCatalog, nationalExplorerCards } from '../lib/formationExplorer.js'
 import { getNationalStudyLevels, nationalSearchNotice, resolveNationalDepartments } from '../lib/nationalFormationMatching.js'
 import { getDepartmentCode, getDepartmentCodes, getStudyDepartmentCodes, STUDY_DEPARTMENT_QUESTION_ID } from '../lib/departments.js'
-import { STUDY_DEPARTMENT_OPTIONS } from '../lib/studyDepartmentOptions.js'
+import StudyDepartmentPicker from '../components/StudyDepartmentPicker.jsx'
 import { filterCandidatesByTargetStudyLevel, getTargetStudyLevel } from '../lib/formationLevel.js'
 import { buildLoreleiUrl, buildPersonaAvatarConfig, computePersonaFromAnswers } from '../lib/personas.js'
 import { getAnswerChoiceIndex, getAnswerChoices, isAgreementQuestion, isDilemmaQuestion } from '../lib/questionScale.js'
@@ -2991,28 +2991,14 @@ export default function OrientationFlow() {
               })}
             </div>
             {isNearHomeLocation && (
-              <div className="orientation-department-field">
-                <label htmlFor="orientation-study-department">Départements d’études</label>
-                <select
-                  id="orientation-study-department"
-                  multiple
-                  required
-                  size={6}
-                  value={selectedStudyDepartments}
-                  onChange={(event) => {
-                    const next = {
-                      ...microProfile,
-                      study_department: Array.from(event.target.selectedOptions, ({ value }) => getDepartmentCode(value)).filter(Boolean)
-                    }
-                    setMicroProfile(next)
-                    localStorage.setItem('orientation_micro_profile', JSON.stringify(next))
-                  }}
-                  aria-describedby="orientation-study-department-hint"
-                >
-                  {STUDY_DEPARTMENT_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-                </select>
-                <small id="orientation-study-department-hint">Tu peux sélectionner plusieurs départements. Je cherche dans tous ces départements, pas seulement dans les villes indiquées.</small>
-              </div>
+              <StudyDepartmentPicker
+                selectedCodes={selectedStudyDepartments}
+                onChange={(codes) => {
+                  const next = { ...microProfile, study_department: codes }
+                  setMicroProfile(next)
+                  localStorage.setItem('orientation_micro_profile', JSON.stringify(next))
+                }}
+              />
             )}
           </div>
         </div>

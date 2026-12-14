@@ -260,36 +260,47 @@ async function verifyScopedFollowup() {
   try {
     releaseAnalysis()
     await openJourneyPage(page, '/orientation')
-    const picker = page.getByLabel('Départements d’études', { exact: true })
+    const search = page.getByLabel('Départements d’études', { exact: true })
     const card = page.locator('.choice-card')
     await card.waitFor()
-    while (!await picker.count()) {
+    while (!await search.count()) {
       const title = (await card.locator('h1').textContent()).trim()
       const next = page.getByRole('button', { name: 'Continuer', exact: true })
       const hasContinue = await next.count()
       await card.getByRole('button').first().click()
       if (title === 'Où aimerais-tu étudier ?') {
-        await expect(picker).toBeVisible()
+        await expect(search).toBeVisible()
         continue
       }
       if (hasContinue) await next.click()
       await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0)
     }
-    await picker.selectOption([
-      { label: 'Département 75 (Paris)' },
-      { label: 'Département 06 (Nice, Antibes)' }
-    ])
-    await expect(picker).toHaveValues(['06', '75'])
-    await picker.selectOption({ label: 'Département 06 (Nice, Antibes)' })
-    await expect(picker).toHaveValues(['06'])
-    await picker.selectOption([
-      { label: 'Département 06 (Nice, Antibes)' },
-      { label: 'Département 75 (Paris)' }
-    ])
+    await search.fill('paris')
+    const parisOption = page.getByRole('option', { name: /75.*Paris/i })
+    await parisOption.click()
+    await expect(parisOption).toHaveAttribute('aria-selected', 'true')
+    await search.fill('nice')
+    const niceOption = page.getByRole('option', { name: /06.*Alpes-Maritimes/i })
+    await niceOption.click()
+    await expect(niceOption).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Retirer 06 — Alpes-Maritimes', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Retirer 06 — Alpes-Maritimes', exact: true })).toBeVisible()
+    await search.fill('75')
+    await page.getByRole('option', { name: /75.*Paris/i }).click()
+    await page.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Retirer 06 — Alpes-Maritimes', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Quels univers t’attirent le plus ?' })).toBeVisible()
     await page.getByRole('button', { name: 'Revenir en arrière' }).click()
-    await expect(picker).toHaveValues(['06', '75'])
+    await expect(page.getByRole('button', { name: 'Retirer 06 — Alpes-Maritimes', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true })).toBeVisible()
+    await expect(page.getByRole('option', { name: /06.*Alpes-Maritimes/i })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('option', { name: /75.*Paris/i })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Quels univers t’attirent le plus ?' })).toBeVisible()
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
@@ -775,7 +786,8 @@ async function verifyQuestionnaire() {
         const hasContinue = await continueButton.count()
         await page.locator('.choice-card button').first().tap()
         if (previousTitle === 'Où aimerais-tu étudier ?') {
-          await page.getByLabel('Départements d’études', { exact: true }).selectOption('75')
+          await page.getByLabel('Départements d’études', { exact: true }).fill('75')
+          await page.getByRole('option', { name: /75.*Paris/i }).tap()
         }
         if (hasContinue) await continueButton.tap()
         await expect(page.getByRole('heading', { name: previousTitle, exact: true })).toHaveCount(0)
@@ -1093,9 +1105,12 @@ async function verifyQuestionnaire() {
         await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${infoStep} / 6`)
         if (infoStep === 5) {
           await page.locator('.choice-card .choice-chip').first().click()
-          const picker = page.getByLabel('Départements d’études', { exact: true })
-          await expect(picker).toBeVisible()
-          await picker.selectOption('75')
+          const search = page.getByLabel('Départements d’études', { exact: true })
+          await expect(search).toBeVisible()
+          await search.fill('75')
+          await page.getByRole('option', { name: /75.*Paris/i }).click()
+          await page.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
+          await expect(page.getByRole('button', { name: 'Retirer 75 — Paris', exact: true })).toBeVisible()
           await page.mouse.move(0, 0)
           await page.waitForTimeout(350)
         }
@@ -1106,11 +1121,17 @@ async function verifyQuestionnaire() {
         await expect(choices.locator('svg[aria-hidden="true"]')).toHaveCount(await choices.count())
         let needsScroll = false
         if (viewport.width <= 640) {
-          const controls = page.locator('.info-stage :is(button, select)')
+          const controls = page.locator('.info-stage :is(button:not(.orientation-department-option), .orientation-department-picker)')
           const targets = await controls.evaluateAll((elements) => elements.map((control) => {
             const { top, bottom, left, right } = control.getBoundingClientRect()
-            const name = control.matches('select') ? control.labels[0].textContent : control.innerText
-            return { name, top, bottom, left, right, height: control.offsetHeight, choice: control.classList.contains('choice-chip') }
+            const name = control.classList.contains('orientation-department-picker')
+              ? 'Départements d’études'
+              : (control.getAttribute('aria-label') || control.innerText)
+            return {
+              name, top, bottom, left, right, height: control.offsetHeight,
+              choice: control.classList.contains('choice-chip'),
+              picker: control.classList.contains('orientation-department-picker')
+            }
           }))
           for (const { name, top, bottom, left, right, height, choice } of targets) {
             assert.ok(height >= (choice ? 48 : 44), `${name}: touch target is only ${height}px high`)
@@ -1126,11 +1147,18 @@ async function verifyQuestionnaire() {
           assert.ok(spacing >= 10, 'Preference cards must have at least 10px of breathing room between them.')
           if (infoStep === 5) {
             const options = targets.filter(({ choice }) => choice)
-            const picker = targets[options.length]
-            assert.ok(options.every(({ left, right, top }, index) =>
+            const picker = targets.find((target) => target.picker)
+            assert.ok(picker && options.every(({ left, right, top }, index) =>
               Math.abs(left - picker.left) < 1 && Math.abs(right - picker.right) < 1 &&
               (index === 0 || top - options[index - 1].bottom >= 10)),
             `Mobility choices must stack in full-width rows above the department picker on mobile: ${JSON.stringify({ options, picker })}`)
+            const visibleOptionRows = await page.locator('.orientation-department-option').evaluateAll((rows) =>
+              rows.slice(0, 6).map((row) => ({ height: row.offsetHeight, left: row.getBoundingClientRect().left, right: row.getBoundingClientRect().right }))
+            )
+            for (const row of visibleOptionRows) {
+              assert.ok(row.height >= 44, `Department option row height ${row.height}px < 44px`)
+              assert.ok(row.left >= 0 && row.right <= viewport.width, 'Department option row overflows horizontally')
+            }
           }
           needsScroll = targets.some(({ bottom }) => bottom > viewport.height)
           if (needsScroll) {

@@ -1309,23 +1309,303 @@
 .choice-grid--wide-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .orientation-department-field {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   width: 100%;
-  margin-top: 16px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-rule);
   text-align: left;
 }
-.orientation-department-field label { font-weight: 700; }
-.zelia-ui--orientation .orientation-department-field select {
-  width: 100%;
-  min-height: 52px;
-  padding: 12px 16px !important;
-  border: 2px solid var(--ui-control-line) !important;
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
+.orientation-department-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.orientation-department-head label {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+.orientation-department-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--ui-rule);
+  border-radius: 999px;
+  background: var(--ui-soft);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.orientation-department-count.is-active {
+  border-color: var(--ui-success);
+  background: var(--ui-lime);
   color: var(--ui-ink);
 }
-.zelia-ui--orientation .orientation-department-field select[multiple] {
-  min-height: 160px;
+.orientation-department-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.orientation-department-chip-item {
+  min-width: 0;
+  max-width: 100%;
+}
+.orientation-department-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1.5px solid var(--ui-success);
+  border-radius: 999px;
+  background: var(--ui-lime-soft);
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast) ease, border-color var(--ui-motion-fast) ease, transform var(--ui-motion-fast) var(--ui-ease);
+}
+.orientation-department-chip:hover {
+  background: var(--ui-lime);
+  border-color: var(--ui-ink);
+  transform: translateY(-1px);
+}
+.orientation-department-chip-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--ui-success);
+  border-radius: 999px;
+  background: var(--ui-lime);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.orientation-department-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.orientation-department-chip svg {
+  flex: none;
+  color: var(--ui-muted);
+}
+.orientation-department-chip:hover svg {
+  color: var(--ui-ink);
+}
+.orientation-department-picker {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  border: 2px solid var(--ui-control-line);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  overflow: hidden;
+  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+}
+.orientation-department-picker:focus-within {
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 4px var(--ui-lilac);
+}
+.orientation-department-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 8px 2px 14px;
+  border-bottom: 1px solid var(--ui-rule);
+  background: var(--ui-cream);
+}
+.orientation-department-search-icon {
+  flex: none;
+  color: var(--ui-muted);
+}
+.orientation-department-picker:focus-within .orientation-department-search-icon {
+  color: var(--ui-focus);
+}
+.zelia-ui.zelia-ui--orientation .orientation-department-search input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  user-select: text;
+}
+.zelia-ui.zelia-ui--orientation .orientation-department-search input::placeholder {
+  color: var(--ui-muted);
+  font-weight: 500;
+}
+.zelia-ui.zelia-ui--orientation .orientation-department-search input:focus-visible {
+  outline: none !important;
+}
+.orientation-department-search-clear {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.orientation-department-search-clear:hover {
+  background: var(--ui-soft);
+  color: var(--ui-ink);
+}
+.orientation-department-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  max-height: 246px;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.orientation-department-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast) ease, border-color var(--ui-motion-fast) ease;
+}
+.orientation-department-option:hover,
+.orientation-department-option.is-highlighted {
+  background: var(--ui-cream);
+  border-color: var(--ui-rule);
+}
+.orientation-department-option.is-selected {
+  background: var(--ui-lime-soft);
+  border-color: var(--ui-success);
+}
+.orientation-department-option.is-selected:hover,
+.orientation-department-option.is-selected.is-highlighted {
+  background: color-mix(in srgb, var(--ui-lime) 42%, var(--ui-surface));
+  border-color: var(--ui-success);
+}
+.zelia-ui.zelia-ui--orientation .orientation-department-option:focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: -2px !important;
+}
+.orientation-department-option-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 4px 7px;
+  border: 1px solid var(--ui-rule);
+  border-radius: 8px;
+  background: var(--ui-soft);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.orientation-department-option.is-selected .orientation-department-option-code {
+  border-color: var(--ui-success);
+  background: var(--ui-lime);
+}
+.orientation-department-option-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.orientation-department-option-name {
+  color: var(--ui-ink);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.orientation-department-option-cities {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.orientation-department-option-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ui-control-line);
+  border-radius: 7px;
+  background: var(--ui-surface);
+  color: var(--ui-success);
+}
+.orientation-department-option.is-selected .orientation-department-option-check {
+  border-color: var(--ui-success);
+  background: var(--ui-lime);
+}
+.orientation-department-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px 12px;
+  text-align: center;
+  user-select: text;
+}
+.orientation-department-empty p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.orientation-department-empty-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.orientation-department-empty-reset:hover {
+  background: var(--ui-lime-soft);
+}
+.orientation-department-field small {
+  color: var(--ui-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 .intent-grid { grid-template-columns: 1fr; }
 .choice-chip {
@@ -1704,11 +1984,15 @@
     margin-top: 4px;
     padding-top: 12px;
     border-top: 1px solid var(--ui-rule);
-    gap: 6px;
+    gap: 8px;
     font-size: 14px;
   }
-  .zelia-ui--orientation .orientation-department-field select { min-height: 48px; padding: 8px 12px !important; }
-  .orientation-department-field small { color: var(--ui-muted); line-height: 1.4; }
+  .orientation-department-head label { font-size: 14px; }
+  .orientation-department-picker { border-width: 1.5px; }
+  .orientation-department-search { min-height: 46px; padding-left: 12px; }
+  .orientation-department-list { max-height: 174px; padding: 5px; }
+  .orientation-department-option { min-height: 46px; padding: 7px 9px; gap: 8px; }
+  .orientation-department-field small { color: var(--ui-muted); font-size: 12px; line-height: 1.35; }
   .orientation-flow .info-stage > .primary-action { min-height: 44px; padding-block: 8px; }
 }
 
@@ -1725,6 +2009,7 @@
 }
 
 @media (max-width: 360px) {
+  .orientation-department-count { padding: 3px 9px; font-size: 11px; }
   .orientation-topbar:has(.flow-progress) { gap: 6px; padding-block: 7px; }
   .orientation-card.question-card { min-block-size: 104px; padding: 12px 16px; }
   .question-stage:has(.question-milestone) { gap: 6px; padding-block: 10px 6px; }
@@ -1779,6 +2064,9 @@
   .flow-progress-fill::after,
   .flow-progress-mark,
   .choice-chip,
+  .orientation-department-chip,
+  .orientation-department-picker,
+  .orientation-department-option,
   .formation-lead-card,
   .formation-lead-check,
   .orientation-card,

@@ -169,7 +169,10 @@ try {
     for (let index = 0; index < 6; index += 1) {
       await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${index + 1} / 6`)
       await page.locator('.choice-card button').first().click()
-      if (index === 4) await page.getByLabel('Départements d’études', { exact: true }).selectOption('75')
+      if (index === 4) {
+        await page.getByLabel('Départements d’études', { exact: true }).fill('75')
+        await page.getByRole('option', { name: /75.*Paris/i }).click()
+      }
       if ([1, 3, 4, 5].includes(index)) {
         await page.getByRole('button', { name: 'Continuer', exact: true }).evaluate((button) => { button.click(); button.click() })
       }

@@ -14,48 +14,48 @@ BEGIN
   END IF;
 END $$;
 
-WITH statements (id, content, category, value, activity) AS (
+WITH statements (id, content, category, value, activity, opposite_activity) AS (
   VALUES
-  (800, 'Tu aimes apprendre en essayant toi-même plutôt que de lire ou écouter des explications ?',
-   'hands_mind', 'mains', 'Apprendre en pratiquant'),
-  (801, 'Tu aimerais aider des personnes en difficulté ?',
-   'interest', 'S', 'Aider des personnes en difficulté'),
-  (802, 'Tu aimes travailler de ton côté en solo plutôt qu’en équipe ?',
-   'solo_team', 'solo', 'Travailler en autonomie'),
-  (803, 'Tu aimerais faire des expériences scientifiques ?',
-   'interest', 'I', 'Faire des expériences scientifiques'),
-  (804, 'Tu aimes inventer ta propre façon de faire ?',
-   'creative_structured', 'creatif', 'Inventer une nouvelle méthode'),
-  (805, 'Tu aimerais réparer un moteur ?',
-   'interest', 'R', 'Réparer un moteur'),
-  (806, 'Tu te vois travailler sur le terrain ?',
-   'field_office', 'terrain', 'Travailler sur le terrain'),
-  (807, 'Tu aimerais programmer une application ?',
-   'interest', 'I', 'Programmer une application'),
-  (808, 'Tu aimes te lancer sans savoir si ça va marcher ?',
-   'risk_safety', 'audace', 'Se lancer malgré l’incertitude'),
-  (809, 'Tu aimerais vendre un produit à un client ?',
-   'interest', 'E', 'Vendre un produit à un client'),
-  (810, 'Tu aimes comprendre la théorie avant de pratiquer ?',
-   'hands_mind', 'tete', 'Comprendre la théorie avant de pratiquer'),
-  (811, 'Tu aimerais organiser des événements ?',
-   'interest', 'C', 'Organiser un événement'),
-  (812, 'Tu aimes mener un projet en équipe ?',
-   'solo_team', 'equipe', 'Travailler en équipe sur un projet'),
-  (813, 'Tu aimerais enseigner une matière à des élèves ?',
-   'interest', 'S', 'Enseigner une matière à des élèves'),
-  (814, 'Tu aimes suivre des consignes précises ?',
-   'creative_structured', 'structure', 'Suivre des consignes précises'),
-  (815, 'Tu aimerais créer le visuel d’une affiche ?',
-   'interest', 'A', 'Créer le visuel d’une affiche'),
-  (816, 'Tu te vois travailler à un poste fixe ?',
-   'field_office', 'bureau', 'Travailler à un poste fixe'),
-  (817, 'Tu aimerais protéger des espaces naturels ?',
-   'interest', 'R', 'Protéger des espaces naturels'),
-  (818, 'Tu aimes prévoir les étapes d’un projet ?',
-   'risk_safety', 'securite', 'Prévoir les étapes d’un projet'),
-  (819, 'Tu aimerais diriger une équipe ?',
-   'interest', 'E', 'Diriger une équipe')
+  (800, 'Tu préfères apprendre en pratiquant directement plutôt qu’en étudiant la théorie ?',
+   'hands_mind', 'mains', 'Apprendre par la pratique', 'Comprendre la théorie avant de pratiquer'),
+  (801, 'Tu te verrais travailler dans la santé ou le soin aux personnes ?',
+   'interest', 'S', 'Travailler dans la santé ou le soin', NULL),
+  (802, 'Tu aimerais créer des applications, coder ou travailler dans l’informatique ?',
+   'interest', 'I', 'Travailler dans l’informatique ou le numérique', NULL),
+  (803, 'Tu aimerais fabriquer, construire ou réparer des objets concrets ?',
+   'interest', 'R', 'Fabriquer, construire ou réparer du concret', NULL),
+  (804, 'Tu préfères travailler en équipe sur un projet plutôt que tout seul ?',
+   'solo_team', 'equipe', 'Travailler en équipe', 'Travailler en autonomie'),
+  (805, 'Tu te verrais bien artiste ou dans un métier créatif (design, dessin, musique, mode…) ?',
+   'interest', 'A', 'Exercer un métier artistique ou créatif', NULL),
+  (806, 'Tu aimerais négocier, convaincre des clients ou vendre un produit ?',
+   'interest', 'E', 'Vendre, négocier ou convaincre des clients', NULL),
+  (807, 'Tu aimerais travailler avec des chiffres, gérer un budget ou faire de la finance ?',
+   'interest', 'C', 'Manipuler des chiffres, un budget ou de la finance', NULL),
+  (808, 'Tu préfères inventer ta propre façon de faire plutôt que de suivre une méthode précise ?',
+   'creative_structured', 'creatif', 'Inventer sa propre méthode', 'Suivre un cadre et des consignes précises'),
+  (809, 'Tu aimerais travailler dehors, au contact de la nature ou des animaux ?',
+   'interest', 'R', 'Travailler au contact de la nature ou des animaux', NULL),
+  (810, 'Tu aimerais enseigner, former ou transmettre tes connaissances à d’autres ?',
+   'interest', 'S', 'Enseigner ou transmettre un savoir', NULL),
+  (811, 'Tu aimerais faire des expériences ou travailler dans les sciences (biologie, physique, recherche…) ?',
+   'interest', 'I', 'Travailler dans les sciences ou la recherche', NULL),
+  (812, 'Tu te vois plutôt travailler dans un bureau que bouger sur le terrain ?',
+   'field_office', 'bureau', 'Travailler dans un bureau', 'Bouger et travailler sur le terrain'),
+  (813, 'Tu aimerais écrire, réaliser des vidéos ou travailler dans les médias et la communication ?',
+   'interest', 'A', 'Créer du contenu écrit, vidéo ou travailler dans les médias', NULL),
+  (814, 'Tu aimerais organiser des événements ou coordonner la logistique d’un projet ?',
+   'interest', 'C', 'Organiser des événements ou la logistique d’un projet', NULL),
+  (815, 'Tu aimerais diriger une équipe ou monter ta propre entreprise ?',
+   'interest', 'E', 'Diriger une équipe ou entreprendre', NULL),
+  (816, 'Tu préfères un métier stable et bien cadré plutôt que de prendre des risques ?',
+   'risk_safety', 'securite', 'Évoluer dans un cadre stable et sécurisant', 'Prendre des risques et se lancer dans l’inconnu'),
+  (817, 'Tu te verrais dans un métier d’écoute et d’accompagnement (psychologie, social, conseil…) ?',
+   'interest', 'S', 'Écouter, conseiller ou accompagner des personnes', NULL),
+  (818, 'Tu te verrais travailler dans le droit, la justice ou la sécurité ?',
+   'interest', 'E', 'Travailler dans le droit, la justice ou la sécurité', NULL),
+  (819, 'Tu aimerais un métier physique ou lié au sport ?',
+   'interest', 'R', 'Exercer un métier physique ou lié au sport', NULL)
 ), levels (label, level) AS (
   VALUES ('Pas du tout', 0), ('Plutôt pas', 1), ('Plutôt oui', 2), ('Carrément', 3), ('Je ne sais pas', NULL)
 )
@@ -66,11 +66,13 @@ SELECT id, content, category, 'inscription_v7',
     'value', CASE WHEN level IS NOT NULL THEN value END,
     'activity', CASE WHEN level >= 2 THEN activity END
   ) ORDER BY level NULLS LAST) FROM levels),
-  (SELECT jsonb_object_agg(label, CASE level
-    WHEN 3 THEN 'Envie nette : ' || activity || '.'
-    WHEN 2 THEN 'Envie modérée : ' || activity || '.'
-    WHEN 1 THEN 'Peu d’envie pour cette activité : ' || activity || '.'
-    WHEN 0 THEN 'Pas d’envie pour cette activité : ' || activity || '.'
+  (SELECT jsonb_object_agg(label, CASE
+    WHEN level = 3 THEN 'Envie nette : ' || activity || '.'
+    WHEN level = 2 THEN 'Envie modérée : ' || activity || '.'
+    WHEN level = 1 AND opposite_activity IS NOT NULL THEN 'Envie modérée : ' || opposite_activity || '.'
+    WHEN level = 0 AND opposite_activity IS NOT NULL THEN 'Envie nette : ' || opposite_activity || '.'
+    WHEN level = 1 THEN 'Peu d’envie pour cette activité : ' || activity || '.'
+    WHEN level = 0 THEN 'Pas d’envie pour cette activité : ' || activity || '.'
     ELSE 'Sans avis. Ne déduire ni préférence ni rejet.'
   END) FROM levels)
 FROM statements

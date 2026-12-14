@@ -174,7 +174,7 @@ export default function Equipe() {
 
         <section className="equipe-cta-banner" aria-labelledby="equipe-cta-title">
           <h2 id="equipe-cta-title">Nous avons galéré pour que toi, tu n'aies pas à le faire.</h2>
-          <Link to="/orientation" className="primary-action zelia-button--lime equipe-cta-button">
+          <Link to="/orientation?nouveau=1" className="primary-action zelia-button--lime equipe-cta-button">
             Faire le test — 5 min <FiArrowUpRight aria-hidden="true" />
           </Link>
         </section>

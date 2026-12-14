@@ -30,7 +30,7 @@ export default function PublicHeader({ compact = false, skipTo = '#zelia-public-
         <Link to="/" className="public-header__logo" aria-label="Accueil zélia" onClick={closeMenu}>
           <img src={ZELIA_LOGO_SRC} alt="zélia" width="581" height="188" />
         </Link>
-        {compact && <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>Commencer</Link>}
+        {compact && <Link to="/orientation?nouveau=1" className="public-header__cta" onClick={closeMenu}>Commencer</Link>}
         <button
           ref={menuToggle}
           type="button"
@@ -50,7 +50,7 @@ export default function PublicHeader({ compact = false, skipTo = '#zelia-public-
           <Link to="/formations" className="public-header__link" onClick={closeMenu}>Formations</Link>
           <Link to="/equipe" className="public-header__link" onClick={closeMenu}>L'équipe</Link>
           <Link to="/login" className="public-header__link" onClick={closeMenu}>Me connecter</Link>
-          {!compact && <Link to="/orientation" className="public-header__cta" onClick={closeMenu}>
+          {!compact && <Link to="/orientation?nouveau=1" className="public-header__cta" onClick={closeMenu}>
             Me découvrir <FiArrowUpRight aria-hidden="true" />
           </Link>}
         </div>

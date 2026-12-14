@@ -93,7 +93,7 @@ export default function MetierPage({ initialDocument }) {
             <p className="metier-eyebrow">Ton futur, pas une case</p>
             <h1>Un métier d’avenir.<br /><span>Et pourquoi pas le tien ?</span></h1>
             <p>Découvre les métiers et comment l’intelligence artificielle les transforme. Ensuite, je regarde avec toi ce qui te ressemble.</p>
-            <Link to="/orientation" className="metier-button">Trouver ma voie <span aria-hidden="true">↗</span></Link>
+            <Link to="/orientation?nouveau=1" className="metier-button">Trouver ma voie <span aria-hidden="true">↗</span></Link>
           </header>
           <p className="metier-count">{data.total.toLocaleString('fr-FR')} métiers à explorer · page {data.number} sur {data.totalPages}</p>
           <div className="metier-grid">{data.entries.map((entry) => <Card key={entry.slug} entry={entry} />)}</div>
@@ -122,7 +122,7 @@ export default function MetierPage({ initialDocument }) {
               <span className="metier-sticker" aria-hidden="true">C’est toi qui choisis ✳</span>
               <h2>Un métier d’avenir,<br />c’est aussi un métier pour toi.</h2>
               <p>Tes envies, tes forces, ta façon d’avancer : découvre les pistes qui te ressemblent, sans pression.</p>
-              <Link to="/orientation" className="metier-button">Découvrir si ce métier me correspond <span aria-hidden="true">↗</span></Link>
+              <Link to="/orientation?nouveau=1" className="metier-button">Découvrir si ce métier me correspond <span aria-hidden="true">↗</span></Link>
               <small>Gratuit · à ton rythme</small>
             </aside>
           </div>
@@ -166,7 +166,7 @@ export default function MetierPage({ initialDocument }) {
             <div className="metier-grid">{data.related.map((entry) => <Card key={entry.slug} entry={entry} />)}</div>
           </section>}
         </>}
-        <footer className="metier-footer"><Link to="/metiers/">Tous les métiers</Link><Link to="/orientation">Explorer mon orientation</Link><Link to="/blog">Les conseils Zélia</Link></footer>
+        <footer className="metier-footer"><Link to="/metiers/">Tous les métiers</Link><Link to="/orientation?nouveau=1">Explorer mon orientation</Link><Link to="/blog">Les conseils Zélia</Link></footer>
       </>}
     </Container>
   </div>

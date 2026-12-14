@@ -10,7 +10,7 @@ import {
   normalizePhoneNumber
 } from '../utils/userRegistration.js'
 
-async function createPgFixture({ runTrigger = true, captchaResult = { ok: true } } = {}) {
+async function createPgFixture({ runTrigger = true } = {}) {
   const pg = new PGlite()
   const setup = await readFile(new URL('../database/setup.sql', import.meta.url), 'utf8')
   const permissions = await readFile(new URL('../database/security_payment_profile_columns.sql', import.meta.url), 'utf8')
@@ -165,7 +165,6 @@ async function createPgFixture({ runTrigger = true, captchaResult = { ok: true }
   }
 
   const createdUsers = []
-  const captchaRequests = []
   const supabaseAdmin = {
     from: tableApi,
     auth: {
@@ -196,13 +195,7 @@ async function createPgFixture({ runTrigger = true, captchaResult = { ok: true }
 
   const app = express()
   app.use(express.json())
-  app.post('/api/auth/register', createRegisterHandler({
-    supabaseAdmin,
-    verifyCaptcha: async (options) => {
-      captchaRequests.push(options)
-      return captchaResult
-    }
-  }))
+  app.post('/api/auth/register', createRegisterHandler({ supabaseAdmin }))
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -210,7 +203,6 @@ async function createPgFixture({ runTrigger = true, captchaResult = { ok: true }
   return {
     pg,
     createdUsers,
-    captchaRequests,
     baseUrl,
     async close() {
       await new Promise((resolve) => server.close(resolve))
@@ -225,7 +217,6 @@ function registrationBody(email, userData = {}, extras = {}) {
     password: 'password123',
     acceptTerms: true,
     acceptDataTransfer: true,
-    captchaToken: 'fixture-captcha-token',
     userData: {
       first_name: 'Camille',
       last_name: 'Martin',
@@ -271,8 +262,6 @@ test('user registration no longer requires a phone; existing clients can still s
     assert.equal(withPhoneBody.requiresEmailConfirmation, false)
     assert.equal(fixture.createdUsers[0].email_confirm, true)
     assert.deepEqual(fixture.createdUsers[0].app_metadata, { registration_channel: 'student_registration' })
-    assert.equal(fixture.captchaRequests[0].expectedAction, 'register')
-    assert.equal(fixture.captchaRequests[0].token, 'fixture-captcha-token')
     assert.equal(fixture.createdUsers[0].user_metadata.phone_number, '+33 6 12 34 56 78')
     assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'gender'), false)
     assert.equal(Object.hasOwn(fixture.createdUsers[0].user_metadata, 'newsletter_opt_in'), false)

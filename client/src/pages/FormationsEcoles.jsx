@@ -159,7 +159,7 @@ export default function FormationsEcoles() {
     </header>
 
     {Object.entries(resources).filter(([, value]) => value.error).map(([key, value]) => <div className="fe-error" role="alert" key={key}>{value.error} <button onClick={() => setRetry((prev) => prev + 1)}>Réessayer</button></div>)}
-    {!resources.context.loading && !resources.context.error && !hasSignals && <div className="fe-notice">Fais ton test pour découvrir tes pourcentages de correspondance. Tu peux déjà explorer les formations et les écoles partenaires. <Link to="/orientation">Faire mon test</Link></div>}
+    {!resources.context.loading && !resources.context.error && !hasSignals && <div className="fe-notice">Fais ton test pour découvrir tes pourcentages de correspondance. Tu peux déjà explorer les formations et les écoles partenaires. <Link to="/orientation?nouveau=1">Faire mon test</Link></div>}
 
     <section className="fe-filters" aria-label="Rechercher des formations et écoles">
       <label>Rechercher une formation ou une école<input type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Informatique, design, nom d’école…" /></label>

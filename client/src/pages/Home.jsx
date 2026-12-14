@@ -175,7 +175,7 @@ export default function Home() {
               <ul className="home-proof" aria-label="Les repères du parcours">
                 <li>Environ 5 minutes</li><li>20 questions + 6 préférences</li><li>100 % gratuit</li>
               </ul>
-              <Link to="/orientation" className="zelia-button zelia-button--lime home-hero-cta">Commencer ! <FiArrowRight aria-hidden="true" /></Link>
+              <Link to="/orientation?nouveau=1" className="zelia-button zelia-button--lime home-hero-cta">Commencer ! <FiArrowRight aria-hidden="true" /></Link>
             </div>
             <MascotScene />
           </Container>
@@ -245,7 +245,7 @@ export default function Home() {
             <div className="home-copy">
               <h2 id="home-persona-title">Et toi, c’est quoi ta carte zélia ?</h2>
               <p>Ton profil prend la forme d’une carte avec tes points forts et les domaines qui peuvent te plaire. Garde-la pour toi ou partage-la.</p>
-              <Link to="/orientation" className="zelia-button zelia-button--lime">Découvrir ma carte <FiArrowRight aria-hidden="true" /></Link>
+              <Link to="/orientation?nouveau=1" className="zelia-button zelia-button--lime">Découvrir ma carte <FiArrowRight aria-hidden="true" /></Link>
             </div>
             <div className="home-persona" ref={personaRef}>
               <p className="home-persona-label">Exemple de carte dans le bilan</p>
@@ -264,7 +264,7 @@ export default function Home() {
               <h2 id="home-reorientation-title">Changer de voie, c’est une info. Pas un échec.</h2>
               <p>Ta licence ou ton BTS ne te ressemble pas ? Tu peux refaire le point et explorer d’autres formations.</p>
             </div>
-            <Link to="/orientation" className="zelia-button">Je me réoriente <FiArrowRight aria-hidden="true" /></Link>
+            <Link to="/orientation?nouveau=1" className="zelia-button">Je me réoriente <FiArrowRight aria-hidden="true" /></Link>
           </Container>
         </section>
 
@@ -322,14 +322,14 @@ export default function Home() {
             <h2 id="home-final-title">Arrête de chercher. <span>Fais-toi trouver.</span></h2>
             <p>Un parcours gratuit pour y voir plus clair et des formations à explorer à ton rythme.</p>
             <div className="home-actions">
-              <Link to="/orientation" className="zelia-button zelia-button--lime">Je commence maintenant <FiArrowRight aria-hidden="true" /></Link>
+              <Link to="/orientation?nouveau=1" className="zelia-button zelia-button--lime">Je commence maintenant <FiArrowRight aria-hidden="true" /></Link>
               <button type="button" onClick={shareLanding} className="zelia-button zelia-button--secondary"><FiShare2 aria-hidden="true" />Partager à un proche</button>
             </div>
             <p className="home-share-status" role="status">{shareStatus}</p>
           </Container>
         </section>
       </main>
-      {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation" className="zelia-button zelia-button--lime">Commencer ! <FiArrowRight aria-hidden="true" /></Link></div>}
+      {showMobileCta && <div className="home-mobile-cta"><Link to="/orientation?nouveau=1" className="zelia-button zelia-button--lime">Commencer ! <FiArrowRight aria-hidden="true" /></Link></div>}
     </div>
   )
 }

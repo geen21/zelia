@@ -326,7 +326,7 @@ export default function FormationPublicPage() {
                 <i className="ph ph-file-text" aria-hidden="true"></i>Voir la fiche Parcoursup
               </a>
             )}
-            <Link to="/orientation" className="fp-btn fp-btn--ghost">
+            <Link to="/orientation?nouveau=1" className="fp-btn fp-btn--ghost">
               <i className="ph ph-magic-wand" aria-hidden="true"></i>Est-ce fait pour moi ?
             </Link>
           </div>
@@ -433,7 +433,7 @@ export default function FormationPublicPage() {
               <div className="fp-card fp-cta-card">
                 <h3>Pas sûr(e) que ce soit fait pour toi ?</h3>
                 <p>Fais le test d&apos;orientation gratuit de Zélia et découvre les formations qui te correspondent vraiment.</p>
-                <Link to="/orientation" className="fp-btn fp-btn--primary">
+                <Link to="/orientation?nouveau=1" className="fp-btn fp-btn--primary">
                   <i className="ph ph-sparkle" aria-hidden="true"></i>Lancer le test gratuit
                 </Link>
               </div>

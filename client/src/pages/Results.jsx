@@ -477,7 +477,7 @@ export default function Results() {
 					<i className="ph ph-info" aria-hidden="true" />
 					<h3>Aucun résultat disponible</h3>
 					<p>Tu n'as pas encore de résultats enregistrés. Une fois le questionnaire complété, tes résultats apparaîtront ici.</p>
-					<button type="button" className="results-cta" onClick={() => navigate('/orientation')}>Commencer le parcours</button>
+					<button type="button" className="results-cta" onClick={() => navigate('/orientation?nouveau=1')}>Commencer le parcours</button>
 				</div>
 			</div>
 		)

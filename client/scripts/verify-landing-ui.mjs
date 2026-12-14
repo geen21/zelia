@@ -206,8 +206,8 @@ try {
       assert.deepEqual(sourceOrder, originalOrder, 'The landing must not reorder the blog catalogue.')
       await expect(page.locator('.public-footer').getByRole('link', { name: 'Le blog', exact: true })).toHaveAttribute('href', '/blog')
       await expect(page.locator('.public-footer')).toHaveCSS('margin-top', '0px')
-      await expect(page.locator('.home-actions a')).toHaveAttribute('href', '/orientation')
-      await expect(page.locator('#carte a')).toHaveAttribute('href', '/orientation')
+      await expect(page.locator('.home-actions a')).toHaveAttribute('href', '/orientation?nouveau=1')
+      await expect(page.locator('#carte a')).toHaveAttribute('href', '/orientation?nouveau=1')
       await expect(page.getByRole('link', { name: 'Découvrir la formation parents', exact: true })).toHaveAttribute('href', '/parents')
       await expect(page.locator('.home-audiences').getByRole('link', { name: 'Devenir école partenaire' })).toHaveAttribute('href', '/espace-ecoles')
       await expect(page.getByRole('link', { name: 'Mentions légales', exact: true })).toHaveAttribute('href', '/legal/mentions-legales')
@@ -292,7 +292,7 @@ try {
       const mobileCta = page.locator('.home-mobile-cta a')
       if (width <= 600) {
         await expect(mobileCta).toBeInViewport({ ratio: 1 })
-        await expect(mobileCta).toHaveAttribute('href', '/orientation')
+        await expect(mobileCta).toHaveAttribute('href', '/orientation?nouveau=1')
         await page.locator('.public-footer').evaluate((footer) => footer.scrollIntoView())
         await expect(mobileCta).toBeHidden()
       } else {
@@ -319,7 +319,7 @@ try {
       if (width === 1440) {
         await verifySharing(page)
         for (const [selector, path] of [
-          ['.home-actions a', '/orientation'],
+          ['.home-actions a', '/orientation?nouveau=1'],
           ['.public-header__nav a[href="/login"]', '/login'],
           ['.home-audiences a[href="/parents"]', '/parents'],
           ['.home-audiences a[href="/espace-ecoles"]', '/espace-ecoles']

@@ -121,7 +121,7 @@ export default function BlogArticleLayout({ post, children, aside }) {
                   <span>À faire ensuite</span>
                 </h4>
                 <p>Prends le temps de découvrir tes envies et les pistes d’études qui te ressemblent, sans pression.</p>
-                <Link to="/orientation" className="blog-article__cta">Explorer mon orientation</Link>
+                <Link to="/orientation?nouveau=1" className="blog-article__cta">Explorer mon orientation</Link>
               </div>
             </aside>
           </div>

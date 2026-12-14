@@ -103,7 +103,7 @@ try {
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `Overflow at ${width}px`)
-    assert.equal(await page.getByRole('link', { name: /Découvrir si ce métier me correspond/ }).getAttribute('href'), '/orientation')
+    assert.equal(await page.getByRole('link', { name: /Découvrir si ce métier me correspond/ }).getAttribute('href'), '/orientation?nouveau=1')
   }
   await page.getByRole('link', { name: 'Tous les métiers', exact: true }).click()
   await page.getByRole('heading', { name: /Un métier d’avenir/ }).waitFor()

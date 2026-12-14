@@ -16,11 +16,9 @@ import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import { DEPARTMENTS, getDepartmentCodes } from '../lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
 import { queueAuthAnalyticsEvent, trackSiteEvent } from '../lib/analytics.js'
-import TurnstileWidget from '../components/TurnstileWidget.jsx'
 
 const ORIENTATION_PROFILE_IDENTITY_KEY = 'orientation_profile_identity'
 const ORIENTATION_PROFILE_IDENTITY_COMPLETE_KEY = 'orientation_profile_identity_complete'
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
 
 function getStoredOrientationIdentity() {
   try {
@@ -45,9 +43,6 @@ export default function Register() {
   const [acceptTerms, setAcceptTerms] = useState(false)
   const acceptDataTransfer = acceptTerms
   const [createdAccountEmail, setCreatedAccountEmail] = useState(() => localStorage.getItem('pending_registration_email') || '')
-  const [captchaToken, setCaptchaToken] = useState('')
-  const [captchaError, setCaptchaError] = useState('')
-  const [captchaResetKey, setCaptchaResetKey] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState('')
   const navigate = useNavigate()
@@ -124,14 +119,7 @@ export default function Register() {
       setError('Le mot de passe doit contenir au moins 6 caractères.')
       return
     }
-    const needsNewAccount = createdAccountEmail !== email.trim().toLowerCase()
-    if (needsNewAccount && !captchaToken) {
-      setError('Valide la vérification anti-bot pour continuer.')
-      return
-    }
-
     setError('')
-    setCaptchaError('')
     setLoading('email')
     const analyticsContext = { method: 'email', auth_context: after === 'orientation-analysis' || hasOrientationCache ? 'orientation' : 'standalone' }
     trackSiteEvent('registration_started', analyticsContext)
@@ -155,15 +143,14 @@ export default function Register() {
         termsAcceptedAt: new Date().toISOString()
       }
 
-      if (needsNewAccount) {
+      if (createdAccountEmail !== email.trim().toLowerCase()) {
         await axios.post('/api/auth/register', {
           email,
           password,
           userData,
           avatarData: onboardingCache.avatarData,
           acceptTerms,
-          acceptDataTransfer,
-          captchaToken
+          acceptDataTransfer
         })
         const registeredEmail = email.trim().toLowerCase()
         localStorage.setItem('pending_registration_email', registeredEmail)
@@ -202,10 +189,6 @@ export default function Register() {
       const message = registerError?.response?.data?.error || registerError?.message || "Échec de l'inscription"
       const accountCreated = localStorage.getItem('pending_registration_email') === email.trim().toLowerCase()
       setError(accountCreated ? `Ton compte est créé, mais l'enregistrement n'est pas terminé : ${message} Tu peux réessayer sans recréer ton compte.` : message)
-      if (needsNewAccount && !accountCreated) {
-        setCaptchaToken('')
-        setCaptchaResetKey((value) => value + 1)
-      }
     } finally {
       setLoading('')
     }
@@ -316,23 +299,9 @@ export default function Register() {
             </label>
           </div>
 
-          <TurnstileWidget
-            siteKey={TURNSTILE_SITE_KEY}
-            resetKey={captchaResetKey}
-            onVerify={(token) => {
-              setCaptchaToken(token)
-              if (token) setCaptchaError('')
-            }}
-            onError={setCaptchaError}
-          />
-          {captchaError && <div className="auth-feedback auth-feedback--error" role="alert"><p>{captchaError}</p></div>}
           {error && <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>}
 
-          <button
-            className="primary-action register-submit"
-            type="submit"
-            disabled={Boolean(loading) || (createdAccountEmail !== email.trim().toLowerCase() && !captchaToken)}
-          >
+          <button className="primary-action register-submit" type="submit" disabled={Boolean(loading)}>
             {loading === 'email' ? 'Enregistrement…' : createdAccountEmail && createdAccountEmail === email.trim().toLowerCase() ? 'Réessayer et continuer' : hasOrientationCache ? 'Voir mon profil complet' : 'Créer avec email'}
           </button>
         </form>

@@ -438,6 +438,23 @@ function selectPartnerCandidatesForFinal(rawPartners = [], profile = {}, departm
 }
 
 function getStoredAnswersProgress() {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('nouveau') === '1') {
+    url.searchParams.delete('nouveau')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    for (const key of [
+      ANSWERS_PROGRESS_KEY,
+      'answers_cache',
+      'orientation_micro_profile',
+      'orientation_resume_after_auth',
+      'orientation_persona',
+      'avatar_url'
+    ]) localStorage.removeItem(key)
+    sessionStorage.removeItem(RESULTS_SESSION_KEY)
+    forgetOrientationAttempt()
+    return {}
+  }
+
   const stored = getStoredJson(ANSWERS_PROGRESS_KEY, null)
   const answers = currentProgressAnswers(stored)
   if (Object.keys(answers).length) return answers
@@ -1994,7 +2011,11 @@ export default function OrientationFlow() {
             orientation_source: localStorage.getItem('orientation_resume_after_auth') === 'analysis' ? 'after_auth' : 'saved_progress'
           })
         }
-        if (firstMissing === -1 && (localStorage.getItem('orientation_resume_after_auth') === 'analysis' || readOrientationAttempt()?.version === ANSWERS_PROGRESS_VERSION)) {
+        const storedAttempt = readOrientationAttempt()
+        const resumeExplicitly = localStorage.getItem('orientation_resume_after_auth') === 'analysis'
+        const reopenServerOwnedAttempt = storedAttempt?.version === ANSWERS_PROGRESS_VERSION
+          && storedAttempt.status !== 'draft'
+        if (firstMissing === -1 && (resumeExplicitly || reopenServerOwnedAttempt)) {
           runInitialAnalysis(compactQuestions)
           return
         }

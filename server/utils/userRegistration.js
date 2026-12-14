@@ -1,6 +1,5 @@
 import { DEPARTMENTS, getDepartmentCode, parseDepartmentSelection } from '../../client/src/lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../../client/src/lib/phoneNumber.js'
-import { verifyTurnstileToken } from './turnstile.js'
 
 export { isValidPhoneNumber, normalizePhoneNumber }
 
@@ -91,10 +90,6 @@ export function validateRegistrationRequest(body = {}) {
   if (body.acceptTerms !== true || body.acceptDataTransfer !== true) {
     throw registrationError('Tu dois accepter les conditions et le partage demandé.', 'CONSENT_REQUIRED')
   }
-  if (typeof body.captchaToken !== 'string' || !body.captchaToken.trim()) {
-    throw registrationError('Valide la vérification anti-bot.', 'CAPTCHA_REQUIRED')
-  }
-
   const userData = isPlainObject(body.userData) ? body.userData : {}
   const requestedProfileType = String(userData.profile_type || 'student').trim().toLowerCase()
   if (requestedProfileType !== 'student') {
@@ -142,7 +137,6 @@ export function validateRegistrationRequest(body = {}) {
   return {
     email,
     password,
-    captchaToken: body.captchaToken.trim(),
     firstName,
     lastName,
     age,
@@ -169,25 +163,12 @@ async function deleteIncompleteRegistration(supabaseAdmin, userId) {
 
 export function createRegisterHandler({
   supabaseAdmin,
-  verifyCaptcha = verifyTurnstileToken,
   now = () => new Date()
 }) {
   return async (req, res) => {
     let createdUserId = ''
     try {
       const registration = validateRegistrationRequest(req.body)
-      const captcha = await verifyCaptcha({
-        token: registration.captchaToken,
-        remoteIp: req.ip,
-        expectedAction: 'register'
-      })
-      if (!captcha?.ok) {
-        return res.status(captcha?.status || 400).json({
-          error: 'La vérification anti-bot a échoué. Recharge le contrôle puis réessaie.',
-          code: captcha?.code || 'CAPTCHA_REJECTED'
-        })
-      }
-
       if (!supabaseAdmin?.auth?.admin) {
         return res.status(503).json({
           error: 'Le service d’inscription est indisponible.',

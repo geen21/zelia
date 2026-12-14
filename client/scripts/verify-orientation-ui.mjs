@@ -931,6 +931,46 @@ async function verifyQuestionnaire() {
     }
   }
 
+  {
+    const completedAnswers = Object.fromEntries(questions.map((question) => [question.id, 'Carrément']))
+    const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 })
+    try {
+      await context.addInitScript(({ completedAnswers }) => {
+        localStorage.setItem('answers_progress', JSON.stringify({
+          version: 'orientation-flow-v7-20',
+          answers: completedAnswers
+        }))
+        localStorage.setItem('answers_cache', JSON.stringify({
+          answers: Object.entries(completedAnswers).map(([question_id, answer]) => ({ question_id: Number(question_id), answer }))
+        }))
+        localStorage.setItem('orientation_attempt', JSON.stringify({
+          id: '11111111-1111-4111-8111-111111111111',
+          version: 'orientation-flow-v7-20',
+          status: 'draft'
+        }))
+        localStorage.setItem('orientation_resume_after_auth', 'analysis')
+      }, { completedAnswers })
+      await openJourneyPage(page, '/orientation?nouveau=1')
+      await expect(page.getByRole('button', { name: "C'est parti !", exact: true })).toBeVisible()
+      await expect(page).toHaveURL(`${base}/orientation`)
+      await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(
+        localStorage.getItem('answers_progress') || '{"answers":{}}'
+      ).answers || {}).length)).toBe(0)
+      assert.equal(await page.evaluate(() => localStorage.getItem('orientation_resume_after_auth')), null)
+      assert.equal(await page.evaluate(() => localStorage.getItem('orientation_attempt')), null)
+      await page.getByRole('button', { name: "C'est parti !", exact: true }).click()
+      await expect(page.getByText('Question 1 / 20', { exact: true })).toBeVisible()
+      await expect(page).not.toHaveURL(/\/register/)
+      assert.equal(state.analyses, 0)
+      assert.equal(state.registrations.length, 0)
+      assert.deepEqual(state.errors, [])
+      console.log('fresh-orientation-link: stale complete draft is cleared and the questionnaire starts at question 1.')
+    } finally {
+      releaseAnalysis()
+      await context.close()
+    }
+  }
+
   for (const viewport of [{ width: 1440, height: 900 }, { width: 713, height: 357 }, { width: 693, height: 695 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     const reducedMotion = viewport.width === 320 ? 'reduce' : 'no-preference'
     const { context, page, state, releaseAnalysis } = await prepareJourney(viewport, { reducedMotion })

@@ -13,7 +13,7 @@ export default function PublicFooter() {
           </div>
           <div className="public-footer__column">
             <h2>Produit</h2>
-            <Link to="/orientation">Commencer le parcours</Link>
+            <Link to="/orientation?nouveau=1">Commencer le parcours</Link>
             {import.meta.env.VITE_METIER_PAGES_ENABLED === 'true' && <Link to="/metiers/">Métiers</Link>}
             <Link to="/formations">Formations</Link>
             <Link to="/blog">Le blog</Link>

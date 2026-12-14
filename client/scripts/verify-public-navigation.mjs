@@ -106,7 +106,7 @@ try {
         if (process.env.VITE_METIER_PAGES_ENABLED !== undefined) assert.equal(hasMetiers, process.env.VITE_METIER_PAGES_ENABLED === 'true')
         if (hasMetiers) expectedLinks.push(['Métiers', '/metiers/'])
         expectedLinks.push(['Formations', '/formations'], ["L'équipe", '/equipe'], ['Me connecter', '/login'])
-        if (!compact) expectedLinks.push(['Me découvrir', '/orientation'])
+        if (!compact) expectedLinks.push(['Me découvrir', '/orientation?nouveau=1'])
         const links = nav.locator('.public-header__links > a')
         assert.deepEqual(await links.evaluateAll((elements) => elements.map((link) => [link.textContent.trim(), link.getAttribute('href')])), expectedLinks)
         await expect(nav.getByRole('link', { name: 'Accueil zélia', exact: true })).toHaveAttribute('href', '/')
@@ -114,7 +114,7 @@ try {
         if (compact) {
           const cta = nav.getByRole('link', { name: 'Commencer', exact: true })
           await expect(cta).toBeVisible()
-          await expect(cta).toHaveAttribute('href', '/orientation')
+          await expect(cta).toHaveAttribute('href', '/orientation?nouveau=1')
         } else if (!reference) {
           reference = current
         } else {

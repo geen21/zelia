@@ -19,6 +19,7 @@ export function parseOrientationFeedback(answerText) {
     if (!answer) return null
     return {
       answer,
+      reason: typeof answerText.reason === 'string' ? answerText.reason.trim().slice(0, 500) : '',
       attemptId: typeof answerText.attemptId === 'string' && answerText.attemptId.trim()
         ? answerText.attemptId.trim()
         : null
@@ -28,7 +29,7 @@ export function parseOrientationFeedback(answerText) {
   const text = String(answerText).trim()
   if (!text) return null
   const direct = normalizeAnswer(text)
-  if (direct) return { answer: direct, attemptId: null }
+  if (direct) return { answer: direct, reason: '', attemptId: null }
 
   try {
     return parseOrientationFeedback(JSON.parse(text))
@@ -37,22 +38,29 @@ export function parseOrientationFeedback(answerText) {
   }
 }
 
-export function readOrientationFeedback(entries, attemptId = null) {
+export function findOrientationFeedback(entries, attemptId = null) {
   for (const entry of Array.isArray(entries) ? entries : []) {
     if (String(entry?.question_id || '').toLowerCase() !== ORIENTATION_FEEDBACK_QUESTION_ID) continue
     const parsed = parseOrientationFeedback(entry?.answer_text ?? entry?.response)
     if (!parsed) continue
     if (attemptId && parsed.attemptId !== attemptId) continue
-    return parsed.answer
+    return parsed
   }
-  return ''
+  return null
 }
 
-export function serializeOrientationFeedback(answer, attemptId = null) {
+export function readOrientationFeedback(entries, attemptId = null) {
+  return findOrientationFeedback(entries, attemptId)?.answer || ''
+}
+
+export function serializeOrientationFeedback(answer, attemptId = null, reason = '') {
   const normalized = normalizeAnswer(answer)
   if (!normalized) throw new Error('Invalid orientation feedback')
+  const normalizedReason = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 500)
+  if (normalized === 'no' && !normalizedReason) throw new Error('Missing orientation feedback reason')
   return JSON.stringify({
     answer: normalized,
+    reason: normalizedReason,
     attemptId: typeof attemptId === 'string' && attemptId.trim() ? attemptId.trim() : null
   })
 }

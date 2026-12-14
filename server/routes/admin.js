@@ -239,7 +239,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     if (!users.items.length) return res.status(404).json({ message: 'Compte introuvable.' })
     const [profile, extraInfo, schools, memberships, orientationResponses, orientationAnalysis, recommendations, partnerRecontactPhone] = await Promise.all([
       query(db.from('profiles').select('id,first_name,last_name,age,department,school,phone_number,contact_preference,created_at').eq('id', id).maybeSingle()),
-      query(db.from('informations_complementaires').select('question_id,answer_text').eq('user_id', id).like('question_id', 'orientation_%').neq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false })),
+      query(db.from('informations_complementaires').select('question_id,answer_text,created_at').eq('user_id', id).like('question_id', 'orientation_%').neq('question_id','orientation_recommendations').order('created_at',{ ascending:false }).order('id',{ ascending:false })),
       query(db.from('companies').select('id,name,approved_at').eq('owner_id', id)),
       query(db.from('school_portal_members').select('id,company_id,role').eq('user_id', id)),
       query(db.from('user_responses').select('id,question_id,response,created_at,questions(content)').eq('user_id', id).eq('questionnaire_type', 'inscription').order('question_id').order('id')),

@@ -1493,9 +1493,18 @@ try {
       await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toBeEnabled()
       if (scenario.refresh) {
         await feedback.getByRole('button', { name: 'Non', exact: true }).click()
+        await expect(feedback.getByLabel('Pourquoi ?', { exact: true })).toBeVisible()
+        await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        await expect(feedback.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled()
+        await feedback.getByLabel('Pourquoi ?', { exact: true }).fill('Les formations ne correspondent pas à mes réponses.')
+        await feedback.getByRole('button', { name: 'Envoyer', exact: true }).click()
         await expect(feedback.getByRole('status')).toHaveText('Merci, ton retour est enregistré.')
         await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toHaveAttribute('aria-pressed', 'true')
-        assert.deepEqual(latestFeedback, { answer: 'no', attemptId: savedAttempt.id })
+        assert.deepEqual(latestFeedback, {
+          answer: 'no',
+          reason: 'Les formations ne correspondent pas à mes réponses.',
+          attemptId: savedAttempt.id
+        })
       }
       if (scenario.viewport.width >= 1024) {
         await expect(scrollHint).toBeHidden()

@@ -3,24 +3,12 @@
   text-align: center;
 }
 
-.orientation-results-feedback-kicker {
-  margin: 0 0 5px;
-  color: var(--ui-violet);
-  font-size: 12px;
-  font-weight: 850;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.orientation-results-feedback-help {
-  max-width: 50ch;
-  margin: 0 auto;
-  color: var(--ui-muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
 .orientation-results-feedback-actions {
+  display: grid;
+  gap: 16px;
+}
+
+.orientation-results-feedback-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 150px));
   justify-content: center;
@@ -59,6 +47,41 @@
   cursor: default;
 }
 
+.orientation-results-feedback-reason {
+  display: grid;
+  gap: 9px;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  text-align: left;
+}
+
+.orientation-results-feedback-reason label {
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.orientation-results-feedback-reason textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  border: 2px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.orientation-results-feedback-reason textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ui-focus) 32%, transparent);
+  outline-offset: 2px;
+}
+
+.orientation-results-feedback-reason .zelia-button {
+  justify-self: end;
+}
+
 .orientation-results-feedback-success,
 .orientation-results-feedback-error {
   margin: -2px 0 0;
@@ -75,7 +98,11 @@
 }
 
 @media (max-width: 420px) {
-  .orientation-results-feedback-actions {
+  .orientation-results-feedback-choices {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .orientation-results-feedback-reason .zelia-button {
+    justify-self: stretch;
   }
 }

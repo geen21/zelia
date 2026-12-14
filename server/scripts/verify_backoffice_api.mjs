@@ -128,6 +128,10 @@ try {
   assert.deepEqual(details.orientationResponses,orientationResponses)
   assert.deepEqual(details.orientationAnalysis,orientationAnalysis)
   assert.equal(details.partnerRecontactPhone, '06 11 22 33 44')
+  const orientationInfoRead = reads.find((read) =>
+    read.table === 'informations_complementaires' &&
+    read.exclusions.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations'))
+  assert.equal(orientationInfoRead.fields, 'question_id,answer_text,created_at')
   assert.deepEqual(calls.find((call) => call.name === 'school_orientation_recontact_phone').args, { p_user: student.id })
   const recommendationRead = reads.find((read) => read.table === 'informations_complementaires' && read.filters.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations'))
   assert.equal(recommendationRead.limit,1)

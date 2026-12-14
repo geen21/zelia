@@ -265,11 +265,12 @@ export function AdminUsers() {
       <div className="bo-actions"><Link className="bo-button" to={`/admin/resultats?user_id=${data.user.id}`}>Formations sélectionnées</Link><ConfirmAction label={data.user.is_suspended ? 'Réactiver le compte' : 'Suspendre le compte'} danger={!data.user.is_suspended} disabled={data.protectedAdmin} description={data.protectedAdmin ? 'Compte administrateur protégé.' : data.user.email} action={(reason) => adminApi.post(`/users/${data.user.id}/${data.user.is_suspended ? 'reactivate' : 'suspend'}`,{ reason })} onDone={() => { selected.reload(); refresh() }} /></div>
       {data.user.sync_pending && <p className="bo-error">Synchronisation Auth en attente. Le compte reste bloqué.</p>}
       <OrientationReview responses={data.orientationResponses} analysis={data.orientationAnalysis} />
+      <OrientationFeedbackReview entries={data.extraInfo} />
       <RecommendedPartners items={(data.extraInfo.find((entry) => entry.question_id === 'orientation_recommendations') || data.extraInfo.find((entry) => entry.question_id === 'orientation_final_selection'))?.answer_text} />
       <SelectedFormations items={data.extraInfo.find((entry) => entry.question_id === 'orientation_final_selection')?.answer_text} recorded={data.extraInfo.some((entry) => entry.question_id === 'orientation_final_selection')} />
       <h2>Profil</h2><EditForm key={`profile-${data.profile?.id}`} fields={fields} values={data.profile || {}} submit={(payload) => adminApi.patch(`/users/${data.user.id}`,payload)} onSaved={selected.reload} />
       {data.schools.length > 0 && <><h2>Établissements associés</h2><ul className="bo-record-list">{data.schools.map((school) => <li key={school.id}>{school.name} <Badge active={Boolean(school.approved_at)} /></li>)}</ul></>}
-      <h2>Informations d’orientation</h2>{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).length ? <dl className="bo-facts">{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).map((entry,index) => <React.Fragment key={`${entry.question_id}-${index}`}><dt>{orientationLabel(entry.question_id)}</dt><dd>{readableOrientationEntry(entry)}</dd></React.Fragment>)}</dl> : <p className="bo-muted">Non enregistré</p>}
+      <h2>Informations d’orientation</h2>{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations','orientation_results_feedback'].includes(entry.question_id)).length ? <dl className="bo-facts">{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations','orientation_results_feedback'].includes(entry.question_id)).map((entry,index) => <React.Fragment key={`${entry.question_id}-${index}`}><dt>{orientationLabel(entry.question_id)}</dt><dd>{readable(entry.answer_text)}</dd></React.Fragment>)}</dl> : <p className="bo-muted">Non enregistré</p>}
     </>}</RecordPanel>}
   </>
 }
@@ -452,15 +453,34 @@ function readable(value) {
   if (typeof value === 'object') return Array.isArray(value) ? value.map(readable).join(', ') : JSON.stringify(value)
   try { const parsed = JSON.parse(value); return typeof parsed === 'object' ? readable(parsed) : String(value) } catch { return String(value) }
 }
-function readableOrientationEntry(entry) {
-  if (entry?.question_id === ORIENTATION_FEEDBACK_QUESTION_ID) {
-    const label = orientationFeedbackLabel(parseOrientationFeedback(entry.answer_text)?.answer)
-    if (label) return label
-  }
-  return readable(entry?.answer_text)
+function OrientationFeedbackReview({ entries = [] }) {
+  const feedbackEntries = entries
+    .filter((entry) => entry?.question_id === ORIENTATION_FEEDBACK_QUESTION_ID)
+    .map((entry) => ({ entry, feedback: parseOrientationFeedback(entry?.answer_text) }))
+    .filter(({ feedback }) => feedback)
+
+  return (
+    <section aria-label="Avis sur le bilan">
+      <h2>Avis sur le bilan</h2>
+      {feedbackEntries.length ? (
+        <ul className="bo-record-list">
+          {feedbackEntries.map(({ entry, feedback }, index) => (
+            <li key={`${entry.created_at || feedback.attemptId || 'feedback'}-${index}`}>
+              <span>
+                <strong>{orientationFeedbackLabel(feedback.answer)}</strong>
+                {feedback.reason && <small>Pourquoi ? {feedback.reason}</small>}
+                {!feedback.reason && feedback.answer === 'no' && <small>Pourquoi ? Aucun motif renseigné.</small>}
+              </span>
+              {entry.created_at && <small>{dateLabel(entry.created_at)}</small>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="bo-muted">Aucun avis enregistré.</p>}
+    </section>
+  )
 }
 function orientationLabel(key) {
-  const labels = { orientation_school_level:'Classe actuelle',orientation_target_level:'Niveau visé',orientation_budget:'Budget',orientation_department:'Département',orientation_department_name:'Département',orientation_study_location:'Localisation des études',orientation_strong_subjects:'Matières fortes',orientation_career_aspiration:'Projet métier',orientation_results_feedback:'Avis sur le bilan' }
+  const labels = { orientation_school_level:'Classe actuelle',orientation_target_level:'Niveau visé',orientation_budget:'Budget',orientation_department:'Département',orientation_department_name:'Département',orientation_study_location:'Localisation des études',orientation_strong_subjects:'Matières fortes',orientation_career_aspiration:'Projet métier' }
   return labels[key] || key.replace(/^orientation_/,'').replace(/_/g,' ')
 }
 function recommendationTitle(item) {

@@ -54,7 +54,7 @@ message text, activity family or copy-selection signal is sent.
 | `orientation_analysis_completed` | A new analysis has been generated and its response is ready | `orientation_step` |
 | `orientation_analysis_failed` | Authentication, answer submission, generation, or results fail | `orientation_error_stage`: `auth`, `submit_answers`, `generate`, `results` |
 | `orientation_formation_selection_changed` | « Ça m’intéresse » / « Validé » is toggled; no request is sent | `orientation_action`: `select` or `deselect` |
-| `orientation_results_feedback_submitted` | L’avis Oui/Non est enregistré à la fin du bilan | `orientation_step`: `results`, `orientation_action`: `answer`; le choix n’est pas envoyé à GTM |
+| `orientation_results_feedback_submitted` | L’avis Oui/Non est enregistré à la fin du bilan ; « Non » demande un motif | `orientation_step`: `results`, `orientation_action`: `answer`; ni le choix ni le motif ne sont envoyés à GTM |
 | `orientation_step_completed` | The last questionnaire answer is accepted, or a formation decision is saved | `orientation_step`, `orientation_action`: `answer`, `confirm_formations` or `skip_formations`; formation decisions include `orientation_item_count` and `orientation_selected_count` |
 | `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
 

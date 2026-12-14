@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { startViteTestServer } from './vite-test-server.mjs'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
-import { questions } from './fixtures/orientation-bank-v6.mjs'
+import { questions } from './fixtures/orientation-bank-v7.mjs'
 
 const testUrl = process.env.ANALYTICS_TEST_URL
 const server = testUrl ? null : await startViteTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
@@ -162,7 +162,7 @@ try {
     await page.clock.install()
     for (let index = 0; index < questions.length; index += 1) {
       await expect(page.locator('.flow-step-label')).toHaveText(`Question ${index + 1} / 20`)
-      await page.locator('.scale-choice').first().evaluate((button) => { button.click(); button.click() })
+      await page.locator('.scale-choice').nth(index === 19 ? 4 : 0).evaluate((button) => { button.click(); button.click() })
       await page.clock.runFor(160)
     }
     await expect(page.locator('.choice-card')).toBeVisible()
@@ -180,8 +180,9 @@ try {
     assert.deepEqual(state.events.filter((event) => event.event === 'orientation_micro_step_completed')
       .map((event) => event.orientation_micro_step),
     ['school_level', 'strong_subjects', 'grade_confidence', 'formation_preferences', 'study_location', 'career_domains'])
-    assert.equal(last(state, 'orientation_question_answered').orientation_answer_position, 1)
-    assert.equal(last(state, 'orientation_question_answered').orientation_questionnaire, 'inscription_v6')
+    assert.equal(last(state, 'orientation_question_answered').orientation_answer_position, 5)
+    assert.equal(last(state, 'orientation_question_answered').orientation_answer_count, 5)
+    assert.equal(last(state, 'orientation_question_answered').orientation_questionnaire, 'inscription_v7')
     await page.getByLabel('Prénom', { exact: true }).fill('Camille')
     await page.getByLabel('Nom', { exact: true }).fill('Martin')
     await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)

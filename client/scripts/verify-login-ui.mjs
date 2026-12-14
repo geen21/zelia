@@ -12,7 +12,7 @@ const output = join(tmpdir(), 'zelia-login-tests')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ headless: true })
 const user = { id: 'login-fixture', email: 'camille@example.com', aud: 'authenticated', user_metadata: { first_name: 'Camille' } }
-const answers = [{ question_id: 700, answer: 'Carrément' }]
+const answers = [{ question_id: 800, answer: 'Je ne sais pas' }]
 
 async function prepare(viewport, { cached = false, consent = false, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion })
@@ -28,7 +28,7 @@ async function prepare(viewport, { cached = false, consent = false, reducedMotio
     window.tailwind = { config: {} }
     if (cached) {
       localStorage.setItem('answers_cache', JSON.stringify({ answers }))
-      localStorage.setItem('answers_progress', JSON.stringify({ version: 'orientation-flow-v6-20', answers: { 700: 'Carrément' } }))
+      localStorage.setItem('answers_progress', JSON.stringify({ version: 'orientation-flow-v7-20', answers: { 800: 'Je ne sais pas' } }))
     }
     if (consent) localStorage.setItem('registration_consent', JSON.stringify({ accept_terms: true, accept_data_transfer: false }))
   }, { cached, consent, answers, origin: new URL(base).origin })

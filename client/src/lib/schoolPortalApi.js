@@ -5,6 +5,7 @@
 import axios from 'axios'
 import { API_BASE_URL } from './api'
 import { schoolPortalSupabase } from './schoolPortalSupabase'
+import { createSelectionActivity } from './selectionActivity'
 
 const schoolPortalApiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -29,6 +30,7 @@ schoolPortalApiClient.interceptors.request.use(
 )
 
 export const schoolPortalAPI = {
+  selectionActivity: createSelectionActivity(schoolPortalApiClient, '/school-portal/leads/activity'),
   searchSchools: (q) => schoolPortalApiClient.get('/school-portal/schools/search', { params: { q } }),
   register: (payload) => schoolPortalApiClient.post('/school-portal/register', payload),
   requestDemo: (payload) => schoolPortalApiClient.post('/school-portal/demo', payload),
@@ -65,6 +67,7 @@ export const schoolPortalAPI = {
 
 export function createDashboardAPI(client, base) {
   return {
+    selectionActivity: createSelectionActivity(client, `${base}/leads/activity`),
     getMe: () => client.get(`${base}/company`),
     getLeads: (params = {}) => client.get(`${base}/leads`, { params }),
     getStats: (params = {}) => client.get(`${base}/stats`, { params }),

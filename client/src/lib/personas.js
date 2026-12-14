@@ -1,9 +1,9 @@
 // Persona system for the orientation flow.
-// 5 axes measured by concrete dilemmas (legacy agreement answers remain supported),
-// RIASEC interests (questions.category = 'interest', see questionScale.js) passed to the LLM only,
+// 5 work-style axes measured separately from interests (legacy comparisons remain supported),
+// RIASEC interests (questions.category = 'interest', see questionScale.js) scored independently,
 // + 12 curated personas with portrait-chinois attributes.
 
-import { MAX_LEVEL, isInterestQuestion, parseAnswer } from './questionScale.js'
+import { MAX_LEVEL, isIndependentQuestion, isInterestQuestion, parseAnswer } from './questionScale.js'
 
 export const AXES = [
   { id: 'hands_mind', poles: ['mains', 'tete'] },
@@ -216,7 +216,23 @@ export const PORTRAIT_LABELS = {
   personnage: 'Personnage de fiction'
 }
 
+const balancedPersona = {
+  slug: 'polyvalent', name: 'Profil polyvalent', signature: {},
+  avatar: { bg: '#EEF2FF', hair: '#4a3728' }
+}
+
+// A nearby signature must not contradict the traits that give the persona its name.
+const definingPoles = {
+  'explorateur-creatif': ['creatif', 'terrain'], batisseur: ['mains', 'structure'],
+  stratege: ['tete', 'structure'], connecteur: ['equipe', 'creatif'],
+  protecteur: ['equipe', 'securite'], observateur: ['tete', 'solo'],
+  createur: ['mains', 'creatif'], competiteur: ['equipe', 'audace'],
+  mediateur: ['equipe', 'structure'], eclaireur: ['tete', 'terrain'],
+  'artisan-visionnaire': ['mains', 'creatif'], coordinateur: ['equipe', 'structure']
+}
+
 export function getPersonaBySlug(slug) {
+  if (slug === balancedPersona.slug) return balancedPersona
   return PERSONAS.find((persona) => persona.slug === slug) || null
 }
 
@@ -227,20 +243,6 @@ function hashString(value) {
     hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0
   }
   return Math.abs(hash)
-}
-
-function stableIndex(value, length) {
-  if (!length) return 0
-  let hash = 2166136261
-  const text = String(value || '')
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  hash ^= hash >>> 16
-  hash = Math.imul(hash, 0x85ebca6b)
-  hash ^= hash >>> 13
-  return (hash >>> 0) % length
 }
 
 const AXIS_LEVEL_THRESHOLDS = [
@@ -256,17 +258,19 @@ function getAxisLevel(score) {
 
 // Scores answers on the 5 axes (-2..+2, first pole positive) and returns the closest persona
 // (same answers always give the same persona). Relative RIASEC interests (0..1) are computed separately
-// for the LLM prompt and never change the persona.
+// for recommendations and never change the persona.
 // `questions`: [{ id, category, options }], `answers`: { [questionId]: stored answer }
 export function computePersonaFromAnswers(questions, answers) {
   const questionList = Array.isArray(questions) ? questions : []
+  const independent = questionList.some(isIndependentQuestion)
   const axisTotals = {}
   const interestTotals = {}
   let hasInterestDilemmas = false
 
   for (const question of questionList) {
     const parsed = parseAnswer(question, answers?.[question.id])
-    if (!parsed) continue
+    // Disliking one activity is not a vote for the other pole of an independent pair.
+    if (!parsed || (independent && parsed.signed < 0)) continue
     if (isInterestQuestion(question)) {
       if (parsed.alternative) {
         hasInterestDilemmas = true
@@ -303,46 +307,34 @@ export function computePersonaFromAnswers(questions, answers) {
     interests[code] = entry.count ? entry.sum / entry.count : 0
   }
   // Only legacy questionnaires infer C from the structured pole.
-  if (!interestTotals.C && axisTotals.creative_structured?.count) {
+  if (!independent && !interestTotals.C && axisTotals.creative_structured?.count) {
     interests.C = Math.max(0, -axisScores.creative_structured) / 2
   }
 
-  // The persona depends on the 5 axes only; interests are passed to the LLM, not used here.
-  const scorePersona = (persona) => {
+  const axisStrength = Object.fromEntries(AXES.map(({ id }) => [id, getAxisLevel(axisScores[id])]))
+  const marked = AXES.filter(({ id }) => ['nette', 'moderee'].includes(axisStrength[id]))
+  const ranked = PERSONAS.flatMap((persona) => {
     let total = 0
+    let defining = 0
     for (const axis of AXES) {
-      const score = axisScores[axis.id]
-      if (!score) continue
-      const pole = score > 0 ? axis.poles[0] : axis.poles[1]
-      total += persona.signature[axis.id] === pole ? Math.abs(score) : -Math.abs(score)
+      const pole = persona.signature[axis.id]
+      const fit = pole === axis.poles[0] ? axisScores[axis.id] : -axisScores[axis.id]
+      total += fit
+      if (definingPoles[persona.slug].includes(pole)) {
+        if (fit < 0) return []
+        if (marked.includes(axis)) defining += fit
+      }
     }
-    return total
-  }
-
-  const ranked = PERSONAS
-    .map((persona, order) => ({ persona, order, total: scorePersona(persona) }))
-    .sort((a, b) => (b.total - a.total) || (a.order - b.order))
-  const bestScore = ranked[0].total
-  const tied = ranked.filter((entry) => Math.abs(entry.total - bestScore) < 1e-9)
-  // Personas that are exactly as close to the profile: break the tie from the axis profile
-  // itself (not the raw answers), so identical profiles always share the same persona.
-  const profileKey = AXES.map((axis) => `${axis.id}:${axisScores[axis.id].toFixed(3)}`).join('|')
-  let best = tied.length > 1
-    ? tied[stableIndex(profileKey, tied.length)].persona
-    : ranked[0].persona
-
-  const hasAxisData = Object.keys(axisTotals).length > 0
-  if (!hasAxisData) {
-    const seed = hashString(JSON.stringify(answers || {}))
-    best = PERSONAS[seed % PERSONAS.length]
-  }
+    return defining && total > 0 ? [{ persona, total, defining }] : []
+  }).sort((a, b) => b.total - a.total || b.defining - a.defining)
+  const [first, second] = ranked
+  const tied = second && first.total === second.total && first.defining === second.defining
+  const best = marked.length >= 2 && first && !tied ? first.persona : balancedPersona
 
   const profile = {}
-  const axisStrength = {}
   for (const axis of AXES) {
     const score = axisScores[axis.id]
-    profile[axis.id] = score > 0 ? axis.poles[0] : score < 0 ? axis.poles[1] : best.signature[axis.id]
-    axisStrength[axis.id] = getAxisLevel(score)
+    profile[axis.id] = score > 0 ? axis.poles[0] : score < 0 ? axis.poles[1] : null
   }
 
   const topInterests = Object.entries(interests)

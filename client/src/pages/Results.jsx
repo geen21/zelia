@@ -4,6 +4,7 @@ import { orientationAPI, usersAPI } from '../lib/api.js'
 import { isSavedAnalysis, readAttempt } from '../lib/orientationAttempt.js'
 import PersonaRevealCard from '../components/PersonaRevealCard.jsx'
 import OrientationPersonalityAnalysis from '../components/OrientationPersonalityAnalysis.jsx'
+import OrientationResultsFeedback from '../components/OrientationResultsFeedback.jsx'
 import { readPersonalitySections } from '../lib/orientationPersonality.js'
 import { withZeliaUtm } from '../lib/outboundUrl.js'
 import './Results.css'
@@ -17,6 +18,7 @@ export default function Results() {
 	const [awaitingPreparation, setAwaitingPreparation] = useState(false)
 	const [error, setError] = useState('')
 	const [readIndex, setReadIndex] = useState(0)
+	const [resultAttemptId, setResultAttemptId] = useState(null)
 
 	useEffect(() => {
 		let cancelled = false
@@ -128,7 +130,7 @@ export default function Results() {
 			candidate.source,
 			candidate.region,
 			raw.region,
-			candidate.matchScore ? `${candidate.matchScore}% match` : ''
+			isFormation && candidate.matchScore ? `${candidate.matchScore}% match` : ''
 		]
 			.map((tag) => cleanCandidateText(tag, 48))
 			.filter(Boolean)
@@ -182,9 +184,11 @@ export default function Results() {
 		setSelectionReadError(false)
 		setAnalysisData(null)
 		setOrientationSelections([])
+		setResultAttemptId(null)
 
 		try {
 			let { data } = await orientationAPI.getResults({ currentOrientation: true, optional: true })
+			if (!cancelled()) setResultAttemptId(data?.attempt?.id || null)
 			if (cancelled()) return
 			if (data.attempt?.id) data = await readAttempt(orientationAPI, data.attempt.id, data)
 			if (cancelled()) return
@@ -227,8 +231,8 @@ export default function Results() {
 			const type = (study?.type || study?.study_type || study?.label || '').trim()
 
 			if (!degree) continue
-			if (study.signalId && type) {
-				normalized.push({ degree, type, signalId: study.signalId })
+			if (study.signalId || study.matchReason) {
+				normalized.push({ degree, type, matchReason: cleanCandidateText(study.signalIds ? study.signalLabel : study.matchReason, 160) })
 				continue
 			}
 
@@ -274,6 +278,8 @@ export default function Results() {
 
 		return {
 			title,
+			matchReason: cleanCandidateText(job.signalLabel, 160),
+			training: cleanCandidateText(job.training, 160),
 			skills: typeof job === 'object'
 				? normalizeSkillValues(job.skills, job.competences, job.tags, job.focus)
 				: []
@@ -539,6 +545,7 @@ export default function Results() {
 						{fallbackStudies.map((study, index) => (
 							<div key={index} className="results-basic-card is-teal">
 								<h3>{study.degree}</h3>
+								{study.matchReason && <p>En lien avec : {study.matchReason}</p>}
 								{study.type && <p>{study.type}</p>}
 							</div>
 						))}
@@ -555,6 +562,8 @@ export default function Results() {
 						{fallbackJobs.map((job, index) => (
 							<div key={index} className="results-basic-card is-orange">
 								<h3>{job.title}</h3>
+								{job.matchReason && <p>En lien avec : {job.matchReason}</p>}
+								{job.matchReason && job.training && <p>Piste d’études : {job.training}</p>}
 								{(job.skills || []).length > 0 && (
 									<ul>{job.skills.map((s, i) => <li key={i}>{s}</li>)}</ul>
 								)}
@@ -563,6 +572,8 @@ export default function Results() {
 					</div>}
 				</section>
 			)}
+
+			<OrientationResultsFeedback attemptId={resultAttemptId} />
 		</div>
 	)
 }

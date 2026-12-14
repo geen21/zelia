@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { test } from 'node:test'
 import express from 'express'
 import { createPartnerDashboardRouter, inviteSchoolAccount, redeemSchoolInvitation } from '../routes/partnerDashboard.js'
+import { publishSelectionActivity } from '../utils/selectionActivity.js'
 
 const owner = '11111111-1111-4111-8111-111111111111'
 const member = '22222222-2222-4222-8222-222222222222'
@@ -147,11 +148,30 @@ test('portal HTTP: isolation, consent, read-only preview, public routes and MFA'
   })
   try {
     assert.equal((await call('/school-portal/leads', null)).status, 401)
+    assert.equal((await call('/school-portal/leads/activity', null)).status, 401)
+    const initial = await (await call('/school-portal/leads/activity')).json()
+    const unrelated = await (await call('/school-portal/leads/activity', 'other')).json()
+    const received = once(server, 'request')
+    const waiting = fetch(`${base}/school-portal/leads/activity?after=${initial.revision}`, {
+      headers: { Authorization: 'Bearer owner' }, signal: AbortSignal.timeout(3000)
+    })
+    const [, pending] = await received
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(pending.writableEnded, false)
+    publishSelectionActivity([1])
+    const responseWithChange = await waiting
+    assert.equal(responseWithChange.headers.get('cache-control'), 'no-store')
+    const change = await responseWithChange.json()
+    assert.deepEqual(Object.keys(change), ['revision'])
+    assert.notEqual(change.revision, initial.revision)
+    assert.deepEqual(await (await call('/school-portal/leads/activity?company_id=1', 'other')).json(), unrelated)
+    assert.deepEqual(await (await call('/admin/schools/1/dashboard/leads/activity', 'admin')).json(), change)
     assert.equal((await call('/school-portal/schools/search', null)).status, 200)
     assert.equal((await call('/school-portal/invitations/redeem', null, 'POST', { token: 'bad' })).status, 410, 'redeem is public and rejects unknown tokens')
     let response = await call('/school-portal/leads?company_id=2')
     assert.equal(response.headers.get('cache-control'), 'no-store')
     const initialLeadRow = (await response.json()).leads[0]
+    assert.equal(initialLeadRow.isActiveStudent, true)
     assert.equal(initialLeadRow.email, '***@***')
     assert.equal(initialLeadRow.classe_actuelle, undefined, 'unconsented non-questionnaire leads do not hydrate extra orientation fields')
     assert.equal((await (await call('/school-portal/leads', 'other')).json()).total, 0)

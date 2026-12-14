@@ -1,6 +1,7 @@
 import React, { useDeferredValue, useEffect, useId, useRef, useState } from 'react'
 import { PiX, PiCheck } from 'react-icons/pi'
-import { adminApi, adminError } from '../../lib/adminApi'
+import { adminApi, adminError, adminSelectionActivity } from '../../lib/adminApi'
+import { useSelectionActivity } from '../../lib/selectionActivity'
 import { DEPARTMENTS } from '../../lib/departments.js'
 
 function DepartmentSelect({ value, onChange, label, required = true }) {
@@ -23,21 +24,26 @@ function PartnerCampusesInput({ value, onChange }) {
 
 export function RecordPanel({ title, path, initial = {}, onClose, children }) {
   const dialog = useRef(null)
-  const [state,setState] = useState({ data: initial, loading: Boolean(path) })
+  const [state,setState] = useState({ loading: Boolean(path) })
   const [revision,setRevision] = useState(0)
+  const activity = useSelectionActivity(/^\/(users|results)\//.test(path) && adminSelectionActivity)
   useEffect(() => { dialog.current.showModal() }, [])
+  useEffect(() => {
+    if (path) setState((previous) => ({ ...previous, loading: true, error: '' }))
+  }, [path,revision])
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    setState((previous) => ({ ...previous, loading: true, error: '' }))
-    adminApi.get(path,{ signal: controller.signal }).then(({ data }) => setState({ data })).catch((error) => {
+    adminApi.get(path,{ signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setState({ data })
+    }).catch((error) => {
       if (!controller.signal.aborted) setState({ error: adminError(error) })
     })
     return () => controller.abort()
-  }, [path,revision])
+  }, [path,revision,activity])
   return <dialog ref={dialog} className="bo-drawer" aria-label={title} onCancel={(event) => { event.preventDefault(); onClose() }}>
     <header className="bo-drawer-heading"><h2>{title}</h2><button className="bo-icon" title="Fermer la fiche" aria-label="Fermer la fiche" onClick={onClose}><PiX /></button></header>
-    <div className="bo-drawer-body">{state.loading ? <p role="status">Chargement…</p> : state.error ? <p role="alert" className="bo-error">{state.error}</p> : children(state.data, () => setRevision((previous) => previous+1))}</div>
+    <div className="bo-drawer-body">{state.loading ? <p role="status">Chargement…</p> : state.error ? <p role="alert" className="bo-error">{state.error}</p> : children(path ? state.data : initial, () => setRevision((previous) => previous+1))}</div>
   </dialog>
 }
 

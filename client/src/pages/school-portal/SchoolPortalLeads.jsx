@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { PiArrowDown, PiArrowRight, PiCaretLeft, PiCaretRight, PiLockKey, PiPhone, PiUsersThree } from 'react-icons/pi'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
+import { useSelectionActivity } from '../../lib/selectionActivity'
 import SchoolPortalFilters, { CHANNEL_LABELS, ORIGIN_LABELS, STATUS_LABELS, formatSchoolLevel } from './SchoolPortalFilters'
 import SchoolLeadDetail from './SchoolLeadDetail'
 import SchoolPortalDialog from './SchoolPortalDialog'
@@ -19,17 +20,28 @@ export default function SchoolPortalLeads() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState(null)
+  const activity = useSelectionActivity(api.selectionActivity)
+  const closeUnavailableLead = useCallback(() => {
+    setSelected(null)
+    setRevision((value) => value + 1)
+  }, [])
 
+  useEffect(() => { setLoading(true) }, [api, filters, offset, revision])
   useEffect(() => {
     let active = true
-    setLoading(true)
     api.getLeads({ ...filters, limit: PAGE_SIZE, offset }).then((response) => {
-      if (active) { setData(response.data); setError('') }
+      if (!active) return
+      if (offset && offset >= response.data.total) {
+        setOffset(Math.max(0, Math.floor((response.data.total - 1) / PAGE_SIZE) * PAGE_SIZE))
+        return
+      }
+      setData(response.data)
+      setError('')
     }, (failure) => {
       if (active) { setData(null); setError(failure.response?.data?.message || 'Impossible de charger les leads.') }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [api, filters, offset, revision])
+  }, [api, filters, offset, revision, activity])
 
   async function mutate(action, success) {
     setSaving(true); setError(''); setMessage('')
@@ -72,6 +84,7 @@ export default function SchoolPortalLeads() {
         <tbody>{data.leads.map((lead) => <tr key={lead.leadKey} className={lead.wantsPartnerRecontact ? 'sp-lead-recontact' : undefined}>
           <td><div className="sp-person"><span className="sp-avatar" aria-hidden="true">{lead.prenom?.slice(0, 1)}{lead.nom?.slice(0, 1)}</span><div>
             <strong>{lead.prenom} {lead.nom}</strong><span className="sp-cell-secondary">{lead.email}</span>
+            {lead.isActiveStudent && <span className="sp-badge sp-badge-status-converti">Actif</span>}
             {lead.wantsPartnerRecontact && <span className="sp-badge sp-badge-recontact"><PiPhone aria-hidden="true" /> Souhaite être recontacté</span>}
             {!lead.revealed && !readOnly && <div className="sp-cell-actions"><button className="sp-btn sp-btn-sm" disabled={saving || loading} onClick={() => mutate(() => api.reveal(lead.leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler</button></div>}
           </div></div></td>
@@ -92,7 +105,7 @@ export default function SchoolPortalLeads() {
     </div></div>
     <p className="sp-notice" style={{ marginTop: 24 }}><PiLockKey aria-hidden="true" />Les coordonnées non révélées restent masquées. Le dossier détaillé dépend de l’autorisation de partage de l’élève.</p>
     {selected && <SchoolPortalDialog title={`Dossier de ${selected.prenom}`} onClose={() => setSelected(null)}>
-      <SchoolLeadDetail key={selected.leadKey} leadKey={selected.leadKey} initialLead={selected} api={api} readOnly={readOnly} onUpdated={() => setRevision((value) => value + 1)} />
+      <SchoolLeadDetail key={selected.leadKey} leadKey={selected.leadKey} initialLead={selected} api={api} readOnly={readOnly} onUpdated={() => setRevision((value) => value + 1)} onUnavailable={closeUnavailableLead} />
     </SchoolPortalDialog>}
   </>
 }

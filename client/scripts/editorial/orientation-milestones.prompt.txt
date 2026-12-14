@@ -1,10 +1,11 @@
 Brief de préparation de textes hors application – Gemini 3.1 Flash-Lite
 
-Rédige en français une courte phrase d’encouragement pour un questionnaire fictif de 20 dilemmes. Tutoiement, vocabulaire concret, pas de diagnostic, de compliments sur une aptitude, de métier ni d’injonction à répondre franchement. Ne réclame pas d’informations complémentaires. Une phrase par cas, 90 caractères maximum hors mention de progression.
+Rédige en français une courte phrase d’encouragement pour un questionnaire fictif de 20 questions indépendantes. Tutoiement, vocabulaire concret, pas de diagnostic, de compliments sur une aptitude, de métier ni d’injonction à répondre franchement. Ne réclame pas d’informations complémentaires. Une phrase par cas, 90 caractères maximum hors mention de progression.
 
 Cas inventés :
-- À 5/20, croiser le style de travail le plus marqué (pratique/compréhension, autonomie/collectif, liberté/plan) et le premier goût choisi (social, mécanique, sciences, commerce), avec une variante si toutes les réponses sont nuancées (« plutôt »).
-- À 10/20, mettre en avant une ou deux familles d’activités qui reviennent déjà (concret/mécanique/nature ; sciences/numérique ; création ; social/transmission ; commerce/direction ; gestion/organisation), ou le nouveau duo style + intérêt de la série 6–10.
-- À 15/20, résumer le duo axe confirmé + famille en tête (ou un profil polyvalent + cap d’intérêt en tête), en décrivant seulement les choix déjà faits, sans jugement ni métier imposé.
+- À 5/20, croiser un style de travail et une activité approuvés, avec une variante si les réponses sont nuancées (« plutôt oui »).
+- À 10/20, reprendre une ou deux envies réellement exprimées dans la série 6–10, sans les opposer.
+- À 15/20, associer un style de travail confirmé et l’activité qui attire le plus l’élève.
+- À chaque palier, sans envie déclarée, encourager sans attribuer de préférence. « Je ne sais pas » ne livre aucun indice. Une réponse négative ne signifie pas que l’élève préfère une autre activité.
 
 Retourne uniquement un tableau : cas fictif | proposition. Ne transforme aucun exemple en conseil d’études. Ne suppose ni prénom, ni âge, ni école, ni histoire personnelle.

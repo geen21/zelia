@@ -6,11 +6,12 @@ import { getFormationSlug, getFormationTitle } from '../src/lib/formationDisplay
 
 const { values } = parseArgs({ options: {
   origin: { type: 'string', default: 'https://zelia.io' },
-  manifest: { type: 'string', default: '..\\server\\.generated\\formation-historical-canonicals-20261104.json' }
+  manifest: { type: 'string' }
 } })
 const origin = new URL(values.origin).origin
 const canonicalOrigin = 'https://zelia.io'
-const manifest = JSON.parse(await readFile(values.manifest, 'utf8'))
+const manifestPath = values.manifest ?? new URL('../../server/.generated/formation-historical-canonicals-20261104.json', import.meta.url)
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
 assert.equal(manifest.format, 'zelia-historical-formation-canonicals-v1')
 const ids = [1, 3, 1540, 3767, 5604]
 const expected = new Map(manifest.rows.map((row) => [String(row.id), row.slug]))
@@ -41,10 +42,15 @@ try {
   })
   for (const formation of records) {
     const canonical = `${canonicalOrigin}/formations/${formation.canonical_slug}`
-    await page.goto(`${origin}/formations/${formation.canonical_slug}`)
+    const response = await page.goto(`${origin}/formations/${formation.canonical_slug}`)
+    assert.equal(response?.status(), 200, `Canonical page ${canonical}`)
+    assert.equal(response.request().redirectedFrom(), null, `Unexpected redirect for ${canonical}`)
     await expect(page.getByRole('heading', { name: getFormationTitle(formation), exact: true, level: 1 })).toBeVisible()
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical)
+    const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())['@graph']
+    const trail = graph.find((item) => item['@type'] === 'BreadcrumbList')
+    assert.equal(trail?.itemListElement.at(-1).item, canonical, `Breadcrumb destination for ${canonical}`)
   }
   await context.unrouteAll({ behavior: 'wait' })
   await context.close()

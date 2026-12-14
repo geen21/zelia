@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { chromium, devices, expect } from '@playwright/test'
 import { getAnswerChoices } from '../src/lib/questionScale.js'
 import { getOrientationMilestone } from '../src/lib/orientationMilestones.js'
-import { questions } from './fixtures/orientation-bank-v6.mjs'
+import { questions } from './fixtures/orientation-bank-v7.mjs'
 import { PERSONALITY_SECTION_TITLES } from '../src/lib/orientationPersonality.js'
 import { getPersonaBySlug } from '../src/lib/personas.js'
 
@@ -15,7 +15,9 @@ const output = join(tmpdir(), 'zelia-orientation-tests')
 await mkdir(output, { recursive: true })
 const firstStatement = questions[0].contenu
 const longStatement = questions[1].contenu
+const answerLabels = ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout', 'Je ne sais pas']
 const savedAnswers = Object.fromEntries(questions.map((q) => [q.id, getAnswerChoices(q)[0].answer]))
+const unknownAnswers = Object.fromEntries(questions.map((q) => [q.id, 'Je ne sais pas']))
 const journeyAnalysis = { personalityAnalysis: 'Profil concret.', skillsAssessment: 'Précision.', jobRecommendations: [], studyRecommendations: [] }
 const user = { id: 'orientation-fixture', first_name: 'Camille', department: '75' }
 const avatarFixture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -90,7 +92,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
     }
     if (authenticated || answered) {
       localStorage.setItem('answers_progress', JSON.stringify({
-        version: 'orientation-flow-v6-20',
+        version: 'orientation-flow-v7-20',
         answers: savedAnswers
       }))
     }
@@ -111,7 +113,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
       const path = url.pathname.replace(/^.*\/api/, '')
       let data = {}
       if (path === '/questionnaire/questions') {
-        assert.equal(url.searchParams.get('type'), 'inscription_v6')
+        assert.equal(url.searchParams.get('type'), 'inscription_v7')
         data = questionnaire
       }
       else if (path === '/auth/register') {
@@ -205,6 +207,7 @@ async function verifyScopedFollowup() {
   const primary = { ...partner, id: 'nice-partner', city: 'Nice', department: '06', portal_company_id: 12 }
   const secondary = { ...primary, id: 'cannes-partner', city: 'Cannes', formation_name: 'BTS Réseaux' }
   const selected = []
+  const likes = []
   const preferences = []
   const bookings = []
   let failAvailability = false
@@ -218,6 +221,11 @@ async function verifyScopedFollowup() {
   })
   await context.route('**/api/users/orientation-selection', async (route) => {
     const body = route.request().postDataJSON()
+    if (route.request().method() === 'PUT') {
+      assert.equal(body.partnerPhone, undefined)
+      likes.push(body.candidates)
+      return route.fulfill({ json: { message: 'Saved' } })
+    }
     partnerPhone = body.partnerPhone
     selected.push(body.candidates)
     await route.fulfill({ json: { message: 'Saved' } })
@@ -287,6 +295,8 @@ async function verifyScopedFollowup() {
     await page.keyboard.press('Space')
     await expect(cannes).toHaveAttribute('aria-pressed', 'true')
     await expect(cannes).toHaveText('Validé')
+    await expect.poll(() => likes.length).toBe(1)
+    assert.deepEqual(likes[0].filter((item) => item.requestMoreInformation).map((item) => item.rawId), [secondary.id])
     assert.equal(selected.length, 0)
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     const contact = page.getByRole('region', { name: 'Je fais le lien avec les écoles' })
@@ -514,18 +524,21 @@ if (process.argv.includes('--loading-only')) {
 async function verifyMilestones() {
   // Unit-check distinct personalized profiles across milestones 5, 10 and 15.
   {
-    const scienceSolo = Object.fromEntries(questions.map((q) => {
-      const pick = { 700: 'Pas du tout', 701: 'Carrément', 702: 'Carrément', 703: 'Carrément', 704: 'Pas du tout',
-        705: 'Pas du tout', 706: 'Pas du tout', 707: 'Pas du tout', 708: 'Pas du tout', 709: 'Pas du tout',
-        710: 'Carrément', 711: 'Carrément', 712: 'Pas du tout', 713: 'Carrément', 714: 'Carrément' }[q.id] || 'Plutôt oui'
-      return [q.id, pick]
-    }))
+    const scienceSolo = {
+      ...unknownAnswers, 801: 'Pas du tout', 802: 'Carrément', 803: 'Carrément',
+      805: 'Pas du tout', 807: 'Plutôt oui', 809: 'Plutôt oui', 812: 'Plutôt pas'
+    }
     const m5 = getOrientationMilestone(questions, scienceSolo, 5)
     const m10 = getOrientationMilestone(questions, scienceSolo, 10)
     const m15 = getOrientationMilestone(questions, scienceSolo, 15)
-    assert.match(m5.text, /comprendre avant d’agir.*social/i)
-    assert.match(m10.text, /Deux envies ressortent fort/i)
-    assert.match(m15.text, /Ton duo se confirme.*comprendre avant d’agir.*sciences/i)
+    assert.match(m5.text, /travailler en autonomie.*expériences scientifiques/i)
+    assert.match(m10.text, /vendre un produit.*programmer une application/i)
+    assert.match(m15.text, /travailler en autonomie.*expériences scientifiques/i)
+    const digital = { ...scienceSolo, 803: 'Plutôt pas', 809: 'Je ne sais pas' }
+    const digitalText = getOrientationMilestone(questions, digital, 15).text
+    assert.match(digitalText, /programmer une application/i)
+    assert.doesNotMatch(digitalText, /scientifiques|vendre|réparer/i)
+    assert.equal(getOrientationMilestone(questions, { ...unknownAnswers, 805: undefined }, 10), null)
     assert.equal(getOrientationMilestone(questions, scienceSolo, 4), null)
     assert.equal(getOrientationMilestone(questions, scienceSolo, 20), null)
   }
@@ -552,9 +565,9 @@ async function verifyMilestones() {
       await page.clock.install()
       for (let n = 1; n <= 20; n++) {
         await expect(step).toHaveText(`Question ${n} / 20`)
-        await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
+        await expect(page.locator('.scale-choice')).toHaveText(answerLabels)
         await page.clock.runFor(160) // Ordinary repeat-tap guard; independent of the milestone animation.
-        await page.keyboard.press(neutral ? '2' : n === 2 ? '4' : '1')
+        await page.keyboard.press(neutral ? '5' : n === 2 ? '4' : '1')
         if (n === 20) break
         await expect(step).toHaveText(`Question ${n + 1} / 20`)
         const nextHeading = page.getByRole('heading', { level: 1, name: questions[n].contenu, exact: true })
@@ -565,8 +578,8 @@ async function verifyMilestones() {
         }
         await expect(status).toContainText(`${n} / 20`)
         await expect(status).toContainText(neutral
-          ? { 5: 'apprendre sur le vif et le social', 10: 'bouger sur le terrain et la création', 15: 'les sciences et l’analyse' }[n]
-          : { 5: 'tu apprends en pratiquant, avec un faible pour la mécanique', 10: 'Le concret, la mécanique et la nature', 15: 'le concret et la mécanique' }[n])
+          ? { 5: 'cinq premières réponses', 10: 'Il reste dix questions', 15: 'explorer différents univers' }[n]
+          : { 5: 'faire des expériences scientifiques', 10: 'vendre un produit à un client et programmer une application', 15: 'enseigner une matière à des élèves' }[n])
         const avatar = status.locator('img.milestone-zelia-avatar')
         await expect(avatar).toBeVisible()
         await expect(avatar).toHaveAttribute('alt', '')
@@ -609,7 +622,7 @@ async function verifyMilestones() {
       await context.close()
     }
   }
-  console.log('v6 milestones: 3D Zelia avatar, personalized copy at 5/10/15, offline, mobile, focus, reduced motion, back and reload verified.')
+  console.log('v7 milestones: explicit interests and no opinion at 5/10/15, offline, mobile, focus, reduced motion, back and reload verified.')
 }
 
 if (process.argv.includes('--milestones-only')) {
@@ -621,6 +634,41 @@ if (process.argv.includes('--milestones-only')) {
 async function verifyQuestionnaire() {
   await verifyMilestones()
   await verifyScopedFollowup()
+  for (const afterAuth of [false, true]) {
+    const progressAnswers = afterAuth ? unknownAnswers : { ...unknownAnswers, 800: 'Carrément', 801: 'Pas du tout', 809: 'Plutôt pas' }
+    const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 320, height: 568 }, {
+      authenticated: true, progressAnswers, stayInPreferences: !afterAuth
+    })
+    try {
+      await openJourneyPage(page, '/orientation')
+      const next = page.getByRole('button', { name: 'Continuer', exact: true })
+      if (!afterAuth) {
+        for (let step = 1; step <= 5; step++) {
+          await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${step} / 6`)
+          if ([1, 3].includes(step)) await page.locator('.choice-chip').first().click()
+          else await next.click()
+        }
+      }
+      await expect(page.locator('.flow-step-label')).toHaveText('Préférences 6 / 6')
+      await expect(page.locator('.choice-selection-hint')).toContainText('au moins un univers')
+      await expect(next).toBeDisabled()
+      const domain = page.getByRole('button', { name: 'Comprendre et innover' })
+      await domain.click()
+      await expect(next).toBeEnabled()
+      await domain.click()
+      await expect(next).toBeDisabled()
+      assert.equal(state.analyses, 0)
+      await domain.click()
+      await next.click()
+      await expect.poll(() => state.analyses).toBe(1)
+      assert.deepEqual(state.analysisRequests[0].orientationProfile.searchProfile.careerDomains, ['Comprendre et innover'])
+      assert.deepEqual(state.submissions[0].answers.map(({ answer }) => answer), Object.values(progressAnswers))
+      assert.deepEqual(state.errors, [])
+    } finally {
+      releaseAnalysis()
+      await context.close()
+    }
+  }
   for (const draft of [['doctorat', 'voie_pro', 'master'], ['doctorat', 'voie_pro']]) {
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, { answered: true })
     try {
@@ -773,7 +821,7 @@ async function verifyQuestionnaire() {
       }
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 2 / 20')
-      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), { 700: 'Pas du tout' })
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), { 800: 'Pas du tout' })
 
       await page.keyboard.down('1')
       await page.keyboard.down('1')
@@ -809,7 +857,7 @@ async function verifyQuestionnaire() {
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 4 / 20')
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers), {
-        700: 'Pas du tout', 701: 'Carrément', 702: 'Pas du tout'
+        800: 'Pas du tout', 801: 'Carrément', 802: 'Je ne sais pas'
       })
       assert.deepEqual(state.errors, [])
       console.log('android-input-transitions: cancelled gestures, rapid swipes, held keys, back during animation and answer changes verified.')
@@ -820,8 +868,8 @@ async function verifyQuestionnaire() {
   }
 
   for (const complete of [true, false]) {
-    const progressAnswers = { ...savedAnswers }
-    if (!complete) progressAnswers[702] = 'Ancien choix incompatible'
+    const progressAnswers = { ...unknownAnswers, 803: 'Plutôt oui' }
+    if (!complete) progressAnswers[802] = 'Ancien choix incompatible'
     const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, {
       answered: true, progressAnswers
     })
@@ -845,7 +893,7 @@ async function verifyQuestionnaire() {
         assert.deepEqual(state.submissions, [])
       }
       assert.deepEqual(state.errors, [])
-      console.log(`registration-v6-${complete ? 'complete' : 'incompatible'}: saved answers validated against displayed choices.`)
+      console.log(`registration-v7-${complete ? 'complete' : 'incompatible'}: saved answers validated against displayed choices.`)
     } finally {
       releaseAnalysis()
       await context.close()
@@ -859,7 +907,7 @@ async function verifyQuestionnaire() {
         localStorage.setItem('orientation_resume_after_auth', 'analysis')
         localStorage.setItem('answers_progress', JSON.stringify({
           version,
-          answers: { 600: 'Carrément' }
+          answers: { 600: 'Carrément', 700: 'Carrément', 800: 'Carrément' }
         }))
       }, { version })
       await openJourneyPage(page, '/orientation')
@@ -895,19 +943,20 @@ async function verifyQuestionnaire() {
         await expect(page.locator('.scale-choice-label').first()).toHaveCSS('animation-name', 'none')
       }
       await assertStageLayout(page, questionLayout)
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[700]), 'Pas du tout')
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[800]), 'Pas du tout')
       assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 4)
       await page.getByRole('button', { name: 'Revenir en arrière' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
       await expect(page.locator('.question-prompt')).toHaveCount(0)
       await expect(page.locator('.dilemma-options, .dilemma-scale')).toHaveCount(0)
-      await expect(page.locator('.scale-choice')).toHaveCount(4)
-      await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
-      await expect(page.locator('.scale-choice').last()).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.scale-choice')).toHaveText(answerLabels)
+      await expect(page.getByRole('button', { name: 'Pas du tout', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.scale-hint')).toContainText('« Je ne sais pas » ne change pas ton profil')
+      await expect(page.locator('.scale-hint')).toBeVisible()
       await expect(page.locator('.scale-choice').first()).toHaveAccessibleName('Carrément')
       await page.keyboard.press('ArrowLeft')
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[700]), 'Carrément')
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[800]), 'Carrément')
       assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 1)
       await page.getByRole('button', { name: 'Revenir en arrière' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
@@ -924,16 +973,20 @@ async function verifyQuestionnaire() {
         assert.ok(buttons.every((button) => Math.abs(button.y - buttons[0].y) < 1), 'Desktop answers must stay on one row.')
         assert.ok(buttons.slice(1).every((button, index) => button.x >= buttons[index].x + buttons[index].width), 'Desktop answers must go from left to right.')
       }
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Dilemma overflow.')
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Answer scale overflow.')
       await expect(page.locator('.scale-choice').last()).toBeInViewport({ ratio: 1 })
-      await page.screenshot({ path: join(output, `questions-comparison-${viewport.width}.png`) })
-      await page.locator('.scale-choice').nth(1).click()
+      await page.screenshot({ path: join(output, `questions-independent-${viewport.width}.png`) })
+      await page.getByRole('button', { name: 'Je ne sais pas' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
       await openJourneyPage(page)
       await expect(progress).toHaveAttribute('aria-valuenow', '5')
       await expect(page.getByRole('heading', { name: longStatement, exact: true })).toBeVisible()
       await expect(page.locator('.scale-choice').last()).toBeInViewport({ ratio: 1 })
-      await page.screenshot({ path: join(output, `questions-comparison-long-${viewport.width}.png`) })
+      await page.screenshot({ path: join(output, `questions-independent-long-${viewport.width}.png`) })
+      await page.getByRole('button', { name: 'Revenir en arrière' }).click()
+      await expect(page.getByRole('button', { name: 'Je ne sais pas' })).toHaveAttribute('aria-pressed', 'true')
+      await page.locator('.scale-choice').nth(1).click()
+      await page.clock.runFor(160)
       if (viewport.width === 390) {
         const card = page.locator('.question-card')
         const box = await card.boundingBox()
@@ -942,7 +995,7 @@ async function verifyQuestionnaire() {
         await page.mouse.move(box.x + box.width / 2 + 130, box.y + box.height / 2, { steps: 8 })
         await page.mouse.up()
         await expect(progress).toHaveAttribute('aria-valuenow', '10')
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[701]), 'Pas du tout')
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[801]), 'Pas du tout')
         await expect(card).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
         await page.clock.runFor(160)
         const nextBox = await card.boundingBox()
@@ -951,21 +1004,21 @@ async function verifyQuestionnaire() {
         await page.mouse.move(nextBox.x + nextBox.width / 2 - 130, nextBox.y + nextBox.height / 2, { steps: 8 })
         await page.mouse.up()
         await expect(progress).toHaveAttribute('aria-valuenow', '15')
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[702]), 'Carrément')
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[802]), 'Carrément')
       }
       while (await page.locator('.question-card').count()) {
         await page.clock.runFor(160)
         const previousQuestion = await page.locator('.flow-step-label').textContent()
         const questionNumber = Number(previousQuestion.match(/^Question (\d+)/)?.[1])
-        if (questionNumber >= 4 && questionNumber <= 7) {
-          await expect(page.locator('.scale-choice')).toHaveCount(4)
+        if (questionNumber >= 4 && questionNumber <= 8) {
+          await expect(page.locator('.scale-choice')).toHaveCount(5)
           const position = questionNumber - 3
           await page.keyboard.press(String(position))
-          assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('answers_progress')).answers[id], questions[questionNumber - 1].id), ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'][position - 1])
+          assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('answers_progress')).answers[id], questions[questionNumber - 1].id), answerLabels[position - 1])
           assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), position)
         } else if (previousQuestion.startsWith('Question 20 ')) {
           await expect(page.locator('.question-prompt')).toHaveCount(0)
-          await expect(page.locator('.scale-choice')).toHaveText(['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout'])
+          await expect(page.locator('.scale-choice')).toHaveText(answerLabels)
           await page.locator('.scale-choice').last().click()
         } else {
           await page.locator('.scale-choice').first().click()
@@ -989,6 +1042,7 @@ async function verifyQuestionnaire() {
       await page.clock.runFor(160)
       for (let infoStep = 1; infoStep <= 6; infoStep++) {
         await expect(page.locator('.flow-step-label')).toHaveText(`Préférences ${infoStep} / 6`)
+        if (infoStep === 6) await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
         await assertStageLayout(page, questionLayout)
         const previousTitle = await page.locator('.choice-card h1').textContent()
         const choices = page.locator('.choice-card .choice-chip')
@@ -1052,9 +1106,10 @@ async function verifyQuestionnaire() {
         assert.equal(state.submissions[0].answers.length, 20)
         const storedAnswers = JSON.stringify(state.submissions[0].answers)
         assert.ok(storedAnswers.includes('Plutôt oui'), `Nuanced agreement answer not stored: ${storedAnswers}`)
-        assert.ok(!storedAnswers.includes('Clairement : ') && !storedAnswers.includes('Plutôt : '), 'Comparisons must store agreement labels, not activity labels.')
+        assert.ok(!storedAnswers.includes('Clairement : ') && !storedAnswers.includes('Plutôt : '), 'Store agreement labels, not activity labels.')
         assert.ok(storedAnswers.includes('Carrément'), `Agreement answer not stored: ${storedAnswers}`)
-        assert.ok(storedAnswers.includes('Pas du tout'), `Alternative preference not stored: ${storedAnswers}`)
+        assert.ok(storedAnswers.includes('Pas du tout'), `Negative answer not stored: ${storedAnswers}`)
+        assert.ok(storedAnswers.includes('Je ne sais pas'), `Unknown answer not stored: ${storedAnswers}`)
         assert.equal(Object.hasOwn(state.registrations[0], 'newsletterOptIn'), false)
         assert.equal(Object.hasOwn(state.registrations[0].userData, 'gender'), false)
         assert.equal(Object.hasOwn(state.registrations[0].userData, 'newsletter_opt_in'), false)
@@ -1146,7 +1201,10 @@ if (process.argv.includes('--questionnaire-only')) {
 try {
   const resultNames = process.argv.filter((arg) => arg.startsWith('--result=')).map((arg) => arg.slice('--result='.length))
   if (!resultNames.length) await verifyQuestionnaire()
+  const evidence = { signalId: 'r807', signalIds: ['r807', 'domaine1'], signalLabel: 'Programmer une application' }
+  const reviewedJob = { ...evidence, title: 'Développeur web', training: 'Licence informatique', skills: ['Programmation', 'Tests', 'Algorithmique'] }
   const scenarios = [
+    { name: 'reviewed', viewport: { width: 320, height: 568 }, populated: true, noPartners: true, formationPreferences: ['licence'], jobRecommendations: [reviewedJob] },
     { name: 'desktop', viewport: { width: 1440, height: 900 }, populated: true },
     { name: 'wide', viewport: { width: 1920, height: 1080 }, populated: true },
     { name: 'mobile', viewport: { width: 390, height: 844 }, populated: true, selectionFailure: true },
@@ -1187,6 +1245,7 @@ try {
   ].filter((scenario) => !resultNames.length || resultNames.includes(scenario.name))
   assert.ok(resultNames.every((name) => scenarios.some((scenario) => scenario.name === name)), `Unknown orientation result scenario: ${resultNames.join(', ')}`)
   for (const scenario of scenarios) {
+    const reviewed = scenario.name === 'reviewed'
     const jobFixtures = scenario.jobRecommendations || jobs.map((title) => ({ title, skills: ['Rigueur'] }))
     const expectedJobCards = scenario.expectedJobCards || jobFixtures
     const hasPartners = !scenario.noPartners && (scenario.populated || scenario.partnersOnly)
@@ -1195,7 +1254,7 @@ try {
       formation_name: `BTS Partenaire ${index + 1}`, results_priority: 0, match_score: 40
     })) : []
     const partnerCount = hasPartners ? 3 : 0
-    const nationalCount = scenario.populated ? (scenario.masterCoverage ? 2 : 8) : 0
+    const nationalCount = reviewed ? 1 : scenario.populated ? (scenario.masterCoverage ? 2 : 8) : 0
     // Relevance (match_score) ranks partners; the back-office priority only adds up to +5.
     const expectedPartnerIds = scenario.partnerMatchScore === undefined
       ? ['partner-fourth', 'partner-second', 'partner-third']
@@ -1206,7 +1265,14 @@ try {
     page.setDefaultTimeout(15000)
     const errors = []
     const savedSelections = []
+    const savedLikes = []
+    let latestSelection
+    let likeRequests = 0
+    let failNextLike = scenario.name === 'mobile'
+    let releaseFirstLike
+    const firstLikePending = new Promise((resolve) => { releaseFirstLike = resolve })
     const savedRecommendations = []
+    let latestFeedback
     const advisorBookings = []
     const advisorSlot = { id: 'b5efc9cc-ae7f-4e7d-9d9b-8eec00000001', starts_at: '2099-06-10T08:30:00Z' }
     let analysisRequests = 0
@@ -1223,21 +1289,22 @@ try {
     let releasePartners
     const partnersReady = new Promise((resolve) => { releasePartners = resolve })
     page.on('pageerror', (error) => errors.push(error.message))
-    await context.addInitScript(({ savedAnswers, formationPreferences }) => {
+    await context.addInitScript(({ savedAnswers, formationPreferences, reviewed }) => {
       localStorage.setItem('token', 'orientation-fixture-token')
       if (!sessionStorage.getItem('orientation_result_session')) {
         localStorage.setItem('orientation_resume_after_auth', 'analysis')
       }
       localStorage.setItem('answers_progress', JSON.stringify({
-        version: 'orientation-flow-v6-20',
+        version: 'orientation-flow-v7-20',
         answers: savedAnswers
       }))
       localStorage.setItem('orientation_micro_profile', JSON.stringify({
-        formation_preferences: formationPreferences, strong_subjects: ['sciences'], study_location: 'near_home'
+        formation_preferences: formationPreferences, strong_subjects: ['sciences'], study_location: 'near_home',
+        ...(reviewed && { career_domains: ['science_numerique'] })
       }))
       // Prevent the optional CDN Tailwind script from being needed by this test.
       window.tailwind = { config: {} }
-    }, { savedAnswers, formationPreferences: scenario.formationPreferences || ['bts'] })
+    }, { savedAnswers: reviewed ? { ...unknownAnswers, 807: 'Carrément' } : savedAnswers, formationPreferences: scenario.formationPreferences || ['bts'], reviewed })
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
       if (url.hostname === 'api.dicebear.com') return route.fulfill({ contentType: 'image/svg+xml', body: avatarFixture })
@@ -1253,7 +1320,11 @@ try {
         ? [{ degree: 'Master sciences politiques' }, { degree: 'Master informatique' }]
         : scenario.populated ? [{ degree: 'BTS Maintenance', type: 'Formation pratique.' }] : []
     }
-    if (scenario.name === 'desktop' || scenario.refresh) {
+    if (reviewed) {
+      analysis.personalitySummary = ['Une envie à explorer : programmer une application.', 'Tu explores plusieurs manières de travailler.', 'Compare deux ateliers.']
+      analysis.portrait = { personaSlug: 'polyvalent', strengths: [], explorations: [reviewedJob.training] }
+      analysis.studyRecommendations = [{ ...evidence, jobTitle: reviewedJob.title, degree: reviewedJob.training, type: 'Tu pourras exercer ta logique en programmant.' }]
+    } else if (scenario.name === 'desktop' || scenario.refresh) {
       analysis.personalitySummary = ['Tu aimes partir d’un cas concret.', 'Tu avances en essayant.', 'Compare deux projets qui utilisent la même technique.']
       analysis.portrait = {
         personaSlug: 'createur', avatarUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=fixture',
@@ -1288,7 +1359,23 @@ try {
           canReusePhone: Boolean(savedPartnerPhone)
         }
       }
+      else if (path === '/users/orientation-selection' && request.method() === 'PUT') {
+        const { candidates, partnerPhone } = request.postDataJSON()
+        likeRequests += 1
+        assert.equal(partnerPhone, undefined)
+        assert.ok(candidates.every((item) => item.attemptId === savedAttempt.id && item.confirmationPending && !item.sharingVersion))
+        if (failNextLike) {
+          failNextLike = false
+          return route.fulfill({ status: 503, json: { error: 'Choix non enregistré.' } })
+        }
+        if (reviewed && likeRequests === 1) await firstLikePending
+        latestSelection = candidates
+        savedLikes.push(candidates.filter((item) => item.requestMoreInformation))
+        if (scenario.name === 'unselected-partners' && likeRequests === 1) return route.abort()
+        data = { message: 'Saved' }
+      }
       else if (path === '/users/orientation-selection') {
+        assert.equal(request.method(), 'POST')
         selectionRequests += 1
         if (scenario.selectionFailure && selectionRequests === 1) {
           return route.fulfill({ status: 503, json: {} })
@@ -1297,14 +1384,18 @@ try {
         const hasSelectedPartner = candidates.some((item) => item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)
         assert.equal(partnerPhone, hasSelectedPartner ? '06 12 34 56 78' : undefined)
         savedPartnerPhone = partnerPhone
+        latestSelection = candidates
         savedSelections.push(candidates)
         data = { message: 'Saved' }
       }
       else if (path === '/users/profile/extra-info') {
-        if (request.method() === 'GET') return route.fulfill({
-          json: { entries: savedSelections.length ? [{ question_id: 'orientation_final_selection', answer_text: JSON.stringify(savedSelections.at(-1)) }] : [] }
-        })
+        if (request.method() === 'GET') return route.fulfill({ json: { entries: [
+          ...(latestFeedback ? [{ question_id: 'orientation_results_feedback', answer_text: JSON.stringify(latestFeedback) }] : []),
+          ...(latestSelection ? [{ question_id: 'orientation_final_selection', answer_text: JSON.stringify(latestSelection) }] : [])
+        ] } })
         const entries = request.postDataJSON()?.entries || []
+        const feedback = entries.find((entry) => entry.question_id === 'orientation_results_feedback')
+        if (feedback) latestFeedback = JSON.parse(feedback.answer_text)
         const recommendations = entries.find((entry) => entry.question_id === 'orientation_recommendations')
         if (recommendations) {
           recommendationRequests += 1
@@ -1339,6 +1430,12 @@ try {
               formations[12]
             ], has_more: false
           } : { items: formations.slice(0, 8), has_more: true }
+        } else if (reviewed) {
+          const local = { etab_nom: 'Université exemple', commune: 'Paris', departement: 'Paris' }
+          data = { items: [
+            { ...local, id: 1, nmc: 'L1-Info', fl: ['L1 - Informatique'], nm: ['Licence - Informatique - Accès Santé (LAS)'] },
+            { ...local, id: 2, nmc: 'L1-Droit', fl: ['L1 - Droit'], nm: ['Licence - Droit - Mineure informatique'] }
+          ] }
         } else data = scenario.masterCoverage ? {
           items: [
             { id: 5604, nmc: 'ScPo', nm: ['Sciences Po - Instituts d’études politiques - Grade Master'], fl: ['Grade Master'], etab_nom: 'Établissement exemple', commune: 'Paris', departement: 'Paris' },
@@ -1383,6 +1480,15 @@ try {
       await expect(continueCta).toBeInViewport({ ratio: 1 })
       await expect(continueCta).toBeDisabled()
       await expect(appCta).toHaveCount(0)
+      const feedback = page.getByRole('region', { name: 'Est-ce que ça te correspond, ça t’a plu ?' })
+      await expect(feedback.getByRole('button', { name: 'Oui', exact: true })).toBeEnabled()
+      await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toBeEnabled()
+      if (scenario.refresh) {
+        await feedback.getByRole('button', { name: 'Non', exact: true }).click()
+        await expect(feedback.getByRole('status')).toHaveText('Merci, ton retour est enregistré.')
+        await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        assert.deepEqual(latestFeedback, { answer: 'no', attemptId: savedAttempt.id })
+      }
       if (scenario.viewport.width >= 1024) {
         await expect(scrollHint).toBeHidden()
         const bounds = await body.evaluate((content) => ({
@@ -1538,6 +1644,7 @@ try {
       await expect.poll(() => savedRecommendations.at(-1)?.length).toBe(recommendationCount)
       assert.ok(savedRecommendations.at(-1).every((item) => !Object.hasOwn(item,'requestMoreInformation')),'A displayed recommendation does not represent a choice or a request for information.')
       assert.equal(savedSelections.length,0,'Displayed recommendations must be recorded before continuation, separately from choices.')
+      assert.equal(likeRequests, 0, 'A displayed recommendation or the tutorial must not create a lead.')
       const bestBadge = page.getByText('Là où tu peux exceller', { exact: true })
       await expect(bestBadge).toHaveCount(scenario.populated || hasPartners ? 1 : 0)
       if (scenario.populated || hasPartners) {
@@ -1549,9 +1656,33 @@ try {
       }
       const currentNational = formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="national"]')
       const nationalLikes = currentNational.locator('.formation-like')
+      if (reviewed) {
+        await expect(portrait.locator('.persona-profile-name')).toHaveText('Profil polyvalent')
+        await expect(portrait.locator('.persona-traits, .persona-domain-list')).toHaveCount(0)
+        await expect(currentNational).toContainText('Licence - Informatique')
+        await expect(currentNational).toContainText(`En lien avec : ${evidence.signalLabel}`)
+        await expect(jobsSection).toContainText(`En lien avec : ${evidence.signalLabel}`)
+        await expect(jobsSection).toContainText(`Piste d’études : ${reviewedJob.training}`)
+        await expect(jobsSection).not.toContainText('%')
+        await nationalLikes.last().click()
+        await expect.poll(() => likeRequests).toBe(1)
+        await nationalLikes.last().click()
+        await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
+        await expect(barLocator.getByRole('button')).toBeDisabled()
+        assert.equal(likeRequests, 1, 'The unlike must wait for the first write to finish.')
+        releaseFirstLike()
+        await expect(continueCta).toBeEnabled()
+        assert.deepEqual(savedLikes.map((items) => items.length), [1, 0])
+      }
       if (scenario.populated) {
         await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
         await nationalLikes.last().click()
+        if (scenario.name === 'mobile') {
+          await expect(barLocator.getByRole('alert')).toContainText('Choix non enregistré.')
+          await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
+          await barLocator.getByRole('button', { name: 'Réessayer', exact: true }).click()
+          await expect(barLocator.getByRole('alert')).toHaveCount(0)
+        }
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
         await expect(nationalLikes.last()).toHaveText('Validé')
         if (scenario.name === 'small-mobile') {
@@ -1561,8 +1692,28 @@ try {
       if (selectPartners) {
         for (const button of await partnerCards.locator('.formation-like').all()) await button.click()
       }
-      assert.equal(selectionRequests, 0, 'Hearts alone must not send or persist any requests.')
       const draftCount = Number(scenario.populated) + (selectPartners ? partnerCount : 0)
+      await expect(continueCta).toBeEnabled()
+      assert.equal(selectionRequests, 0, 'Likes must not confirm the phone step or the final selection.')
+      assert.equal(savedLikes.at(-1)?.length || 0, draftCount, 'All hearts are saved before continuing.')
+      if (selectPartners) assert.deepEqual(savedLikes.at(-1).filter((item) => item.sourceTable === 'ecoles_partenaires').map((item) => item.rawId), expectedPartnerIds)
+      if (scenario.name === 'unselected-partners') {
+        await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
+        assert.equal(likeRequests, 1, 'A lost acknowledgement should be recovered without a second write.')
+      }
+      if (scenario.name === 'partners-only') {
+        await page.evaluate(() => {
+          const attempt = JSON.parse(localStorage.getItem('orientation_attempt'))
+          localStorage.setItem('orientation_attempt', JSON.stringify({ ...attempt, hasSelection: false }))
+          localStorage.removeItem('orientation_final_selection')
+          sessionStorage.removeItem('orientation_result_session')
+        })
+        await openJourneyPage(page)
+        await expect(formationsSection.locator('.formation-like[aria-pressed="true"]')).toHaveCount(draftCount)
+        await expect(continueCta).toBeEnabled()
+        assert.equal(analysisRequests, 1)
+        assert.equal(likeRequests, draftCount, 'Restoring a like must not notify the school again.')
+      }
       await expect(barLocator.locator('.orientation-results-actions-inner')).toHaveText('Continuer')
       await expect(barLocator.getByRole('button')).toHaveCount(1)
       await expect(barLocator.getByRole('link')).toHaveCount(0)
@@ -1604,7 +1755,7 @@ try {
         await expect((selectPartners ? contact : barLocator).getByRole('alert')).toContainText('Tes choix n’ont pas pu être enregistrés')
         assert.equal(selectionRequests, 1, 'Double-clicking must not duplicate the save.')
         assert.equal(savedSelections.length, 0)
-        assert.equal(await page.evaluate(() => localStorage.getItem('orientation_final_selection')), null)
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_final_selection'))), latestSelection)
         await expect(appCta).toHaveCount(0)
         await expect(advisor).toHaveCount(0)
         if (selectPartners) {
@@ -1743,6 +1894,7 @@ try {
       assert.equal(finalSelection.filter((entry) => entry.requestMoreInformation).length, draftCount)
       assert.ok(finalSelection.every((entry) => entry.requestMoreInformation ? entry.sharingVersion === 'orientation-dossier-v1' : entry.sharingVersion == null))
       const savedJobs = finalSelection.filter((entry) => entry.type === 'metier')
+      assert.ok(savedJobs.every((entry) => entry.matchScore == null), 'Jobs have no catalogue score.')
       assert.deepEqual(savedJobs.map((entry) => entry.title), expectedJobCards.map((job) => job.title))
       assert.deepEqual(savedJobs.map((entry) => entry.raw.skills), expectedJobCards.map((job) => job.skills))
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('orientation_final_selection'))), finalSelection)
@@ -1752,12 +1904,19 @@ try {
         await expect(skipAdvisor).toBeEnabled()
         assert.equal(selectionRequests, 1)
         await returnFromAdvisor()
+        failNextLike = true
         await nationalLikes.last().click()
+        await expect(barLocator.getByRole('alert')).toContainText('Choix non enregistré.')
+        await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
+        assert.equal(latestSelection.filter((item) => item.requestMoreInformation).length, draftCount)
+        await barLocator.getByRole('button', { name: 'Réessayer', exact: true }).click()
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
         await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
         await expect(advisor).toHaveCount(0)
-        assert.equal(selectionRequests, 1, 'Changing a saved heart does not send another request.')
         await expect(continueCta).toBeEnabled()
+        assert.equal(selectionRequests, 1, 'Changing a saved heart does not confirm partner contact again.')
+        assert.equal(savedLikes.at(-1).length, draftCount - 1, 'Unliking takes effect without continuing.')
+        assert.ok(savedLikes.at(-1).every((item) => item.sourceTable === 'ecoles_partenaires'))
         await (await prepareSelection()).click()
         await expect(skipAdvisor).toBeEnabled()
         assert.equal(selectionRequests, 2)
@@ -1808,11 +1967,22 @@ try {
         await returnFromAdvisor()
         await expect(retained.getByRole('button', { name: /Validé : BTS Maintenance 9/ })).toBeVisible()
         await openJourneyPage(page, '/app/results')
+        const savedFeedback = page.getByRole('region', { name: 'Est-ce que ça te correspond, ça t’a plu ?' })
+        await expect(savedFeedback.getByRole('button', { name: 'Non', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        await expect(savedFeedback.getByRole('status')).toHaveText('Merci, ton retour est enregistré.')
         await expect(page.locator('.persona-profile-lines li')).toHaveText(analysis.personalitySummary.slice(1))
         await expect(page.getByRole('heading', { name: 'À explorer', exact: true })).toHaveCount(0)
         await expect(page.getByRole('region', { name: 'Tes formations validées' }).getByText('BTS Maintenance 9', { exact: true })).toBeVisible()
         await expect(page.getByText('BTS Maintenance 10', { exact: true })).toHaveCount(0)
         await expect(page.locator('.orientation-personality-section h3')).toHaveText(PERSONALITY_SECTION_TITLES)
+      }
+      if (reviewed) {
+        assert.ok(finalSelection.every((entry) => entry.matchReason === evidence.signalLabel))
+        await openJourneyPage(page, '/app/results')
+        await expect(page.locator('.results-selection-card.is-formation')).toContainText(evidence.signalLabel)
+        await expect(page.locator('.results-selection-card.is-metier')).toContainText(evidence.signalLabel)
+        await expect(page.locator('.results-selection-card.is-metier')).toContainText(reviewedJob.training)
+        assert.equal(analysisRequests, 1)
       }
       if (scenario.name === 'jobs-legacy') {
         await context.route('**/api/analysis/my-results?*', (route) => route.fulfill({ json: {
@@ -1842,6 +2012,7 @@ try {
       await page.screenshot({ path: join(output, `${scenario.name}-failure.png`) })
       throw error
     } finally {
+      releaseFirstLike()
       releaseCatalog()
       releasePartners()
       await context.close()

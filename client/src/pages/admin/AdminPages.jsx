@@ -1,7 +1,8 @@
-import React, { useDeferredValue, useEffect, useState } from 'react'
+import React, { useCallback, useDeferredValue, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PiArrowClockwise, PiArrowSquareOut, PiMagnifyingGlass, PiCaretLeft, PiCaretRight, PiEye, PiPlus, PiVideoCamera } from 'react-icons/pi'
-import { adminApi, adminError } from '../../lib/adminApi'
+import { adminApi, adminError, adminSelectionActivity } from '../../lib/adminApi'
+import { useSelectionActivity } from '../../lib/selectionActivity'
 import { RecordPanel, EditForm, ConfirmAction } from './AdminControls'
 import { formationHref, isPartnerFormation, recommendedFormations, selectedFormations } from '../../lib/adminSelections'
 import { googleMeetInvitationHref } from '../../lib/adminCallbacks'
@@ -10,6 +11,7 @@ import Chart from 'react-apexcharts'
 import chartLocale from 'apexcharts/dist/locales/fr.json'
 import AdminSchoolAccess, { PartnerDashboardLink, SchoolDashboardActions } from './AdminSchoolAccess'
 import { DEPARTMENTS, getDepartmentCode } from '../../lib/departments.js'
+import { ORIENTATION_FEEDBACK_QUESTION_ID, orientationFeedbackLabel, parseOrientationFeedback } from '../../lib/orientationFeedback.js'
 
 export const dateLabel = (value) => value ? new Date(value).toLocaleDateString('fr-FR') : '—'
 export const nameLabel = (row) => [row.first_name,row.last_name].filter(Boolean).join(' ') || row.email || 'Sans nom'
@@ -27,15 +29,18 @@ function uiToken(name) {
 export function useAdminList(resource, params = {}) {
   const [state, setState] = useState({ items: [], total: 0, loading: true })
   const [revision, setRevision] = useState(0)
+  const activity = useSelectionActivity(['/users', '/student-growth', '/selections'].includes(resource) && adminSelectionActivity)
   const paramsKey = JSON.stringify(params)
   useEffect(() => {
-    const controller = new AbortController()
     setState((previous) => ({ ...previous, loading: true, error: '' }))
+  }, [resource, paramsKey, revision])
+  useEffect(() => {
+    const controller = new AbortController()
     adminApi.get(resource, { params: JSON.parse(paramsKey), signal: controller.signal }).then(({ data }) => {
-      setState({ ...data, loading: false })
+      if (!controller.signal.aborted) setState({ ...data, loading: false })
     }).catch((error) => { if (!controller.signal.aborted) setState({ items: [], total: 0, loading: false, error: adminError(error) }) })
     return () => controller.abort()
-  }, [resource, paramsKey, revision])
+  }, [resource, paramsKey, revision, activity])
   return { ...state, reload: () => setRevision((previous) => previous + 1) }
 }
 
@@ -47,13 +52,18 @@ export function PageTitle({ title, children }) {
   return <div className="bo-page-heading"><h1>{title}</h1><div className="bo-actions">{children}</div></div>
 }
 
-export function DataTable({ title, resource, columns, params = {}, filters, actions, onView, tableClassName = '', initialSearch = '', emptyText = 'Aucun résultat' }) {
+export function DataTable({ title, resource, columns, params = {}, filters, actions, onView, onRowsChange, tableClassName = '', initialSearch = '', emptyText = 'Aucun résultat' }) {
   const [search, setSearch] = useState(initialSearch)
   const [offset, setOffset] = useState(0)
   const deferredSearch = useDeferredValue(search)
   const data = useAdminList(resource, { ...params, q: deferredSearch, limit: 50, offset })
   const paramsKey = JSON.stringify(params)
   useEffect(() => { setOffset(0) }, [deferredSearch, paramsKey])
+  useEffect(() => {
+    if (data.loading || data.error) return
+    if (offset && offset >= data.total) setOffset(Math.max(0, Math.floor((data.total - 1) / 50) * 50))
+    onRowsChange?.(data.items)
+  }, [data.items, data.total, data.loading, data.error, offset, onRowsChange])
   return <>
     <PageTitle title={title}>{actions}</PageTitle>
     <div className="bo-toolbar"><label className="bo-search"><PiMagnifyingGlass aria-hidden="true" /><input aria-label={`Rechercher dans ${title.toLowerCase()}`} type="search" placeholder="Rechercher…" value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0) }} /></label>{filters}<button className="bo-icon" title="Actualiser" aria-label="Actualiser" disabled={data.loading} onClick={data.reload}><PiArrowClockwise /></button></div>
@@ -259,7 +269,7 @@ export function AdminUsers() {
       <SelectedFormations items={data.extraInfo.find((entry) => entry.question_id === 'orientation_final_selection')?.answer_text} recorded={data.extraInfo.some((entry) => entry.question_id === 'orientation_final_selection')} />
       <h2>Profil</h2><EditForm key={`profile-${data.profile?.id}`} fields={fields} values={data.profile || {}} submit={(payload) => adminApi.patch(`/users/${data.user.id}`,payload)} onSaved={selected.reload} />
       {data.schools.length > 0 && <><h2>Établissements associés</h2><ul className="bo-record-list">{data.schools.map((school) => <li key={school.id}>{school.name} <Badge active={Boolean(school.approved_at)} /></li>)}</ul></>}
-      <h2>Informations d’orientation</h2>{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).length ? <dl className="bo-facts">{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).map((entry,index) => <React.Fragment key={`${entry.question_id}-${index}`}><dt>{orientationLabel(entry.question_id)}</dt><dd>{readable(entry.answer_text)}</dd></React.Fragment>)}</dl> : <p className="bo-muted">Non enregistré</p>}
+      <h2>Informations d’orientation</h2>{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).length ? <dl className="bo-facts">{data.extraInfo.filter((entry) => !['orientation_final_selection','orientation_recommendations'].includes(entry.question_id)).map((entry,index) => <React.Fragment key={`${entry.question_id}-${index}`}><dt>{orientationLabel(entry.question_id)}</dt><dd>{readableOrientationEntry(entry)}</dd></React.Fragment>)}</dl> : <p className="bo-muted">Non enregistré</p>}
     </>}</RecordPanel>}
   </>
 }
@@ -382,6 +392,13 @@ export function AdminPartners() {
 export function AdminResults() {
   const [query,setQuery] = useSearchParams()
   const [selected,setSelected] = useState(null)
+  const refreshSelected = useCallback((rows) => {
+    setSelected((current) => {
+      if (!current) return null
+      const row = rows.find((item) => item.id === current.row.id)
+      return row ? { row } : null
+    })
+  }, [])
   const [type,setType] = useState('')
   const [source,setSource] = useState(query.get('source') || 'all')
   const userId = query.get('user_id')
@@ -403,7 +420,11 @@ export function AdminResults() {
     </>}</RecordPanel>}
   </>
   return <>{tabs}
-    {analyses ? <DataTable key={`analyses-${userId || 'all'}`} title="Analyses" resource="/results" params={{ type,...userParams }} filters={<><select aria-label="Type de questionnaire" value={type} onChange={(event) => setType(event.target.value)}><option value="">Tous les questionnaires</option><option value="inscription">Orientation</option><option value="mbti">Personnalité</option></select>{clearUser}</>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Utilisateur',render:nameLabel },{ key:'email',label:'Email' },{ key:'questionnaire_type',label:'Questionnaire' },{ key:'updated_at',label:'Mise à jour',render:(row) => dateLabel(row.updated_at) }]} /> : <DataTable key={`selections-${userId || 'all'}`} title="Formations sélectionnées" resource="/selections" tableClassName="bo-selection-table" params={{ source,...userParams }} filters={<><select aria-label="Origine des sélections" value={source} onChange={(event) => setSource(event.target.value)}><option value="all">Toutes les sélections</option><option value="orientation">Orientation</option><option value="partner">Partenaires</option></select>{clearUser}</>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'formation_name',label:'Formation',render:(row) => <FormationLink formation={row}>{row.formation_name}</FormationLink> },{ key:'school_name',label:'Établissement' },{ key:'city',label:'Ville' },{ key:'name',label:'Utilisateur',render:(row) => <span>{nameLabel(row)}<small className="bo-cell-detail">{row.email}</small></span> },{ key:'source',label:'Choix',render:(row) => <Badge active>{row.source === 'partner' ? 'Demande envoyée' : 'Retenue'}</Badge> },{ key:'created_at',label:'Enregistrée le',render:(row) => dateLabel(row.created_at) }]} />}
+    {analyses ? <DataTable key={`analyses-${userId || 'all'}`} title="Analyses" resource="/results" params={{ type,...userParams }} filters={<><select aria-label="Type de questionnaire" value={type} onChange={(event) => setType(event.target.value)}><option value="">Tous les questionnaires</option><option value="inscription">Orientation</option><option value="mbti">Personnalité</option></select>{clearUser}</>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Utilisateur',render:nameLabel },{ key:'email',label:'Email' },{ key:'questionnaire_type',label:'Questionnaire' },{ key:'updated_at',label:'Mise à jour',render:(row) => dateLabel(row.updated_at) }]} /> :
+      <DataTable key={`selections-${userId || 'all'}`} title="Formations sélectionnées" resource="/selections" tableClassName="bo-selection-table" params={{ source,...userParams }}
+        filters={<><select aria-label="Origine des sélections" value={source} onChange={(event) => setSource(event.target.value)}><option value="all">Toutes les sélections</option><option value="orientation">Orientation</option><option value="partner">Partenaires</option></select>{clearUser}</>}
+        onView={(row) => setSelected({ row })} onRowsChange={refreshSelected}
+        columns={[{ key:'formation_name',label:'Formation',render:(row) => <FormationLink formation={row}>{row.formation_name}</FormationLink> },{ key:'school_name',label:'Établissement' },{ key:'city',label:'Ville' },{ key:'name',label:'Utilisateur',render:(row) => <span>{nameLabel(row)}<small className="bo-cell-detail">{row.email}</small></span> },{ key:'source',label:'Choix',render:(row) => <Badge active>{row.source === 'partner' ? 'Demande envoyée' : 'Retenue'}</Badge> },{ key:'created_at',label:'Enregistrée le',render:(row) => dateLabel(row.created_at) }]} />}
     {selected && (analyses ? <RecordPanel title={nameLabel(selected.row)} path={`/results/${selected.row.id}`} onClose={() => setSelected(null)}>{(data) => <><Badge>Lecture seule</Badge><dl className="bo-facts"><dt>Utilisateur</dt><dd>{data.user?.email}</dd><dt>Questionnaire</dt><dd>{data.item.questionnaire_type}</dd><dt>Mise à jour</dt><dd>{dateLabel(data.item.updated_at)}</dd></dl><RecommendedPartners items={data.recommendations || data.selections} /><SelectedFormations items={data.selections} recorded={data.selectionRecorded} /><details className="bo-result-analysis"><summary>Analyse et recommandations proposées</summary><h2>Analyse de personnalité</h2><p className="bo-analysis">{data.item.personality_analysis || 'Non enregistré'}</p><h2>Compétences</h2><p className="bo-analysis">{data.item.skills_assessment || 'Non enregistré'}</p><Recommendations title="Métiers proposés" items={data.item.job_recommendations} /><Recommendations title="Études proposées" items={data.item.study_recommendations} /><Recommendations title="Formations proposées" items={data.item.formation_recommendations} /></details></>}</RecordPanel> : <RecordPanel title={selected.row.formation_name} initial={{ item:selected.row }} onClose={() => setSelected(null)}>{({ item }) => <><Badge>Lecture seule</Badge><dl className="bo-facts"><dt>Utilisateur</dt><dd>{nameLabel(item)}<small className="bo-cell-detail">{item.email}</small></dd><dt>Établissement</dt><dd>{item.school_name || '—'}</dd><dt>Ville</dt><dd>{item.city || '—'}</dd><dt>Choix</dt><dd>{item.source === 'partner' ? 'Demande partenaire envoyée' : 'Retenue pour informations'}</dd><dt>Enregistrée le</dt><dd>{dateLabel(item.created_at)}</dd></dl>{item.detail?.description && <p className="bo-analysis">{item.detail.description}</p>}<div className="bo-actions"><ExternalLink href={formationHref(item)}>Fiche de la formation</ExternalLink><Link className="bo-button" to={`/admin/resultats?view=analyses&user_id=${item.user_id}`} onClick={() => setSelected(null)}>Analyses de cet utilisateur</Link></div></>}</RecordPanel>)}
   </>
 }
@@ -431,8 +452,15 @@ function readable(value) {
   if (typeof value === 'object') return Array.isArray(value) ? value.map(readable).join(', ') : JSON.stringify(value)
   try { const parsed = JSON.parse(value); return typeof parsed === 'object' ? readable(parsed) : String(value) } catch { return String(value) }
 }
+function readableOrientationEntry(entry) {
+  if (entry?.question_id === ORIENTATION_FEEDBACK_QUESTION_ID) {
+    const label = orientationFeedbackLabel(parseOrientationFeedback(entry.answer_text)?.answer)
+    if (label) return label
+  }
+  return readable(entry?.answer_text)
+}
 function orientationLabel(key) {
-  const labels = { orientation_school_level:'Classe actuelle',orientation_target_level:'Niveau visé',orientation_budget:'Budget',orientation_department:'Département',orientation_department_name:'Département',orientation_study_location:'Localisation des études',orientation_strong_subjects:'Matières fortes',orientation_career_aspiration:'Projet métier' }
+  const labels = { orientation_school_level:'Classe actuelle',orientation_target_level:'Niveau visé',orientation_budget:'Budget',orientation_department:'Département',orientation_department_name:'Département',orientation_study_location:'Localisation des études',orientation_strong_subjects:'Matières fortes',orientation_career_aspiration:'Projet métier',orientation_results_feedback:'Avis sur le bilan' }
   return labels[key] || key.replace(/^orientation_/,'').replace(/_/g,' ')
 }
 function recommendationTitle(item) {

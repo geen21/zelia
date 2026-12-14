@@ -6,7 +6,6 @@ import { getNationalAcademicGrade, getNationalDiplomaFormat, NATIONAL_FORMAT_PAT
 import { getDepartmentCode } from './departments.js'
 
 export const PARTNER_PRIORITY_MAX_BONUS = 5
-const MIN_PARTNER_TITLE_COVERAGE = 0.3
 
 function parseAnswerList(raw) {
   if (!raw) return []
@@ -90,8 +89,8 @@ export function rankPartnerFormations(partners = [], { analysis, profile = {}, u
       const candidate = { type: 'formation', raw: partner }
       if (!candidateMatchesTargetStudyLevel(candidate, targetLevel)) return null
       const levelMatches = preferredLevels.has(inferFormationStudyLevel(candidate))
-      const relevance = scoreFormationRelevance({ raw: { formation_name: partner.formation_name } }, relevanceProfile, { levelMatches })
-      if (relevance.coverage < MIN_PARTNER_TITLE_COVERAGE) return null
+      const relevance = scoreFormationRelevance({ raw: { formation_name: partner.formation_name, diploma_level: partner.diploma_level } }, relevanceProfile, { levelMatches })
+      if (!relevance.relevant) return null
       const ranked = { ...partner, match_score: relevance.score, match_reason: relevance.reason }
       return { partner: ranked, rank: getPartnerRankScore(ranked), local: isSameCity(userCity, partner.city) }
     })

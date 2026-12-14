@@ -4,6 +4,7 @@ import { withFormationDisplayFields } from '../utils/slug.js'
 import { canonicalFormationColumns } from '../utils/formationCanonical.js'
 import { createPartnerDashboardRouter, createPartnerManagementRouter } from './partnerDashboard.js'
 import { partnerPortalMessages } from '../utils/schoolDashboard.js'
+import { waitForSelectionActivity } from '../utils/selectionActivity.js'
 import { getDepartmentCode } from '../../client/src/lib/departments.js'
 
 const profileFields = ['first_name','last_name','age','department','school','phone_number']
@@ -203,6 +204,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     res.json({ status })
   }))
   router.get('/overview', run(async (req, res) => res.json(await rpc('backoffice_overview'))))
+  router.get('/selection-activity', (req, res) => waitForSelectionActivity(req, res, 'admin'))
   router.get('/student-growth', run(async (req, res) => {
     const days = Number(req.query.days ?? 30)
     if (![30,90,365].includes(days)) throw invalid('Periode invalide.')

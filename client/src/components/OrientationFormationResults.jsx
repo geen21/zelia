@@ -20,7 +20,7 @@ export function FormationInterestHint() {
     <div className={`formation-like-hint${seen ? ' is-playing' : ''}`} ref={hintRef}>
       <div className="formation-tutorial-copy">
         <p><strong>Une formation te plaît ?</strong></p>
-        <p>« Ça m’intéresse » l’ajoute à ta sélection. Appuie sur « Validé » pour la retirer.</p>
+        <p>« Ça m’intéresse » prévient l’école dès ton clic si elle est sur Zélia. Elle peut te contacter selon tes autorisations. Appuie sur « Validé » pour retirer ton choix.</p>
       </div>
       <span className="formation-like-demo" aria-hidden="true">
         <span className="formation-demo-pill formation-demo-pill--interest"><InterestMark /> Ça m’intéresse</span>

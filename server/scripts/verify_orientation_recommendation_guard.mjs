@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
+import { enforceOrientationRecommendationQuality, readOrientationProposals, reviewOrientationProposals } from '../utils/orientationRecommendationGuard.js'
 import { buildAiJobDeckPrompt, buildAiFinalJobsPrompt } from '../../client/src/lib/orientationJobs.js'
 
 const genericOfficeJobs = [
@@ -85,6 +85,29 @@ assert.deepEqual(preferencesResult.studyRecommendations, [preferredStudies[1], p
 
 const cappedStudies = Array.from({ length: 8 }, (_, index) => ({ degree: `Formation ${index + 1}`, type: '' }))
 assert.deepEqual(enforceOrientationRecommendationQuality({ studyRecommendations: cappedStudies }).studyRecommendations, cappedStudies.slice(0, 6))
+
+const evidence = { signals: { projet: 'Luthier', r705: 'Imaginer et créer des projets' }, support: { r705: 1.5 } }
+const instrument = {
+  title: 'Luthier', degree: 'CAP Assistant technique en instruments de musique',
+  skills: ['Acoustique', 'Ajustage', 'Vernissage'], signalIds: ['r705', 'projet']
+}
+const proposals = readOrientationProposals([
+  { ...instrument, signalIds: ['r705', 'inconnu'] }, { ...instrument, degree: 'Licence' },
+  { ...instrument, title: 'Archetier', degree: 'CAP Archetier', signalIds: ['r705'] }, instrument
+], evidence.signals)
+assert.deepEqual(proposals.map(({ title }) => title), ['Archetier', 'Luthier'])
+const checks = proposals.map(({ id, signalIds }) => ({ id, signalIds, fitsAnswers: true, leadsToJob: true, reason: 'Tu peux créer un instrument.' }))
+assert.equal(reviewOrientationProposals(proposals, [checks[0], checks[0]], evidence), null)
+assert.equal(reviewOrientationProposals(proposals, [checks[0], { ...checks[1], signalIds: ['inconnu'] }], evidence), null)
+assert.deepEqual(reviewOrientationProposals(proposals, [checks[0], { ...checks[1], signalIds: ['r705'] }], evidence).jobRecommendations, [])
+const verified = reviewOrientationProposals(proposals, checks, evidence)
+assert.equal(verified.jobRecommendations[0].title, instrument.title)
+assert.equal(verified.jobRecommendations[0].signalId, 'projet')
+assert.equal(verified.studyRecommendations[0].jobTitle, instrument.title)
+const specialized = 'BTS CIEL option A : Informatique et réseaux'
+const degrees = ['Licence informatique - Accès Santé (LAS)', 'Licence informatique - option santé', 'Licence informatique - option sante', specialized]
+assert.deepEqual(readOrientationProposals(degrees.map((degree) => ({ ...instrument, degree })), evidence.signals)
+  .map(({ degree }) => degree), ['Licence informatique', 'Licence informatique', 'Licence informatique', specialized])
 
 const analysisSource = await readFile(new URL('../routes/analysis.js', import.meta.url), 'utf8')
 assert.doesNotMatch(analysisSource, /Domaines :|N'utilise jamais développement|strictement sédentaires|trois pistes|guardAxes/)

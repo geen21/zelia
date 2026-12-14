@@ -1,7 +1,9 @@
 import express from 'express'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken } from '../middleware/auth.js'
-import { notifyPortalLeads, SHARING_VERSION } from '../utils/schoolDashboard.js'
+import { checked, notifyPortalLeads, portalError, readAll, SHARING_VERSION } from '../utils/schoolDashboard.js'
+import { identifier } from '../utils/adminInput.js'
+import { publishSelectionActivity } from '../utils/selectionActivity.js'
 import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../utils/userRegistration.js'
 
@@ -53,6 +55,7 @@ function compactFinalSelectionCandidate(candidate) {
   const cleaned = Object.fromEntries(Object.entries(compact).filter(([, value]) => value !== ''))
   if (typeof candidate?.attemptId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate.attemptId)) cleaned.attemptId = candidate.attemptId
   if (typeof candidate?.requestMoreInformation === 'boolean') cleaned.requestMoreInformation = candidate.requestMoreInformation
+  if (candidate?.confirmationPending === true) cleaned.confirmationPending = true
   if (candidate?.requestMoreInformation === true && candidate?.sharingVersion === SHARING_VERSION) cleaned.sharingVersion = candidate.sharingVersion
   return cleaned
 }
@@ -233,17 +236,96 @@ router.get('/profile/extra-info', authenticateToken, async (req, res) => {
   }
 })
 
-router.post('/orientation-selection', authenticateToken, async (req, res) => {
+function selectionEvents(db, userId) {
+  return readAll(() => db.from('school_portal_events')
+    .select('event_key,source,formation_ref,recipient_company_id,sharing_version')
+    .eq('user_id', userId).eq('channel', 'questionnaire').order('event_key'))
+}
+
+async function checkSelectionAttempt(db, userId, selection) {
+  const attemptId = selection[0]?.attemptId
+  if (!attemptId || selection.some((item) => item.attemptId !== attemptId)) {
+    throw portalError('Sélection de formations invalide.')
+  }
+  const attempt = await checked(db.rpc('orientation_attempt_state', { p_user_id: userId, p_attempt_id: attemptId, p_claim: false }))
+  if (attempt?.status !== 'saved' || attempt.id !== attemptId) throw portalError('Ce bilan n’est plus à jour. Actualise la page.', 409)
+}
+
+async function prepareLikes(db, userId, selection, previous) {
+  const additions = { formation_france: [], ecoles_partenaires: [] }
+  const existing = new Map(previous.map((event) => [`${event.source}:${event.formation_ref}`, event]))
+  const seen = new Set()
+  for (const item of selection) {
+    if (typeof item.requestMoreInformation !== 'boolean') throw portalError('Sélection de formations invalide.')
+    item.confirmationPending = true
+    // A like uses existing permissions. Only final confirmation grants a new
+    // school-specific agreement; keep any agreement on a retained choice.
+    delete item.sharingVersion
+    if (!item.requestMoreInformation) continue
+    if (item.type !== 'formation' || !Object.hasOwn(additions, item.sourceTable)) {
+      throw portalError('Sélection de formations invalide.')
+    }
+    const partner = item.sourceTable === 'ecoles_partenaires'
+    item.rawId = identifier(item.rawId, partner).toLowerCase()
+    item.id = `${partner ? 'partner' : 'formation'}-${item.rawId}`
+    const key = `${item.sourceTable}:${item.rawId}`
+    if (seen.has(key)) throw portalError('Formation sélectionnée plusieurs fois.')
+    seen.add(key)
+    const saved = existing.get(key)
+    if (!saved) additions[item.sourceTable].push(item.rawId)
+    else if (saved.sharing_version === SHARING_VERSION) item.sharingVersion = SHARING_VERSION
+  }
+  await Promise.all([
+    checkSelectionAttempt(db, userId, selection),
+    ...Object.entries(additions).map(async ([table, ids]) => {
+      if (!ids.length) return
+      let query = db.from(table).select('id').in('id', ids)
+      if (table === 'ecoles_partenaires') query = query.eq('is_active', true).eq('show_in_results', true)
+      if ((await checked(query)).length !== ids.length) throw portalError('Une formation n’est plus disponible. Actualise ton bilan.', 409)
+    })
+  ])
+}
+
+async function updateSelectionActivity(db, userId, previous, likesOnly) {
+  let current, blocks
+  try {
+    [current, blocks] = await Promise.all([
+      selectionEvents(db, userId),
+      readAll(() => db.from('school_sharing_blocks').select('company_id').eq('user_id', userId).order('company_id'))
+    ])
+  } catch (failure) {
+    // The selection is already committed. Never guess a school recipient if
+    // the permissions lookup failed; the dashboards also reconcile periodically.
+    console.error('School selection update failed:', failure.code || failure.name)
+    publishSelectionActivity([])
+    return
+  }
+  const blocked = new Set(blocks.map(({ company_id }) => company_id))
+  const before = new Set(previous.map((event) => event.event_key))
+  const after = new Set(current.map((event) => event.event_key))
+  const recipients = (events) => events.map((event) => event.recipient_company_id).filter((id) => id != null && !blocked.has(id))
+  const added = recipients(current.filter((event) => !likesOnly || !before.has(event.event_key)))
+  const removed = recipients(previous.filter((event) => !after.has(event.event_key)))
+  publishSelectionActivity([...added, ...removed])
+  const existingSchools = new Set(recipients(previous))
+  for (const companyId of new Set(added)) {
+    if (likesOnly && existingSchools.has(companyId)) continue
+    notifyPortalLeads(db, { userId, companyId }).catch((failure) => console.error('School lead notification failed:', failure.code || failure.name))
+  }
+}
+
+async function saveOrientationSelection(req, res) {
   res.set('Cache-Control', 'no-store')
+  const likesOnly = req.method === 'PUT'
   const { candidates, partnerPhone } = req.body || {}
   if (!Array.isArray(candidates) || candidates.some((item) => !item || typeof item !== 'object' || Array.isArray(item))
-    || (partnerPhone != null && typeof partnerPhone !== 'string')) {
+    || (partnerPhone != null && (likesOnly || typeof partnerPhone !== 'string'))) {
     return res.status(400).json({ error: 'Sélection de formations invalide.' })
   }
   const selection = candidates.map(compactFinalSelectionCandidate)
   const needsPhone = selection.some((item) => item.type === 'formation' && item.sourceTable === 'ecoles_partenaires' && item.requestMoreInformation === true)
   const phone = partnerPhone == null ? '' : normalizePhoneNumber(partnerPhone)
-  if (needsPhone && !isValidPhoneNumber(phone)) {
+  if (!likesOnly && needsPhone && !isValidPhoneNumber(phone)) {
     return res.status(400).json({ code: 'PARTNER_RECONTACT_PHONE_REQUIRED', error: 'Indique un numéro de téléphone valide.' })
   }
   if (!needsPhone && partnerPhone != null) {
@@ -251,13 +333,24 @@ router.post('/orientation-selection', authenticateToken, async (req, res) => {
   }
   const db = supabaseAdmin || supabase
   try {
-    const { error } = await db.rpc('school_save_orientation_selection', {
-      p_user: req.user.id, p_text: JSON.stringify(selection), p_question: 'Sélection finale orientation', p_phone: phone || null
-    })
-    if (error) throw error
-    notifyPortalLeads(db, { userId: req.user.id }).catch((failure) => console.error('School lead notification failed:', failure.code || failure.name))
+    const userId = req.user.id
+    const previous = await selectionEvents(db, userId)
+    if (likesOnly) {
+      await prepareLikes(db, userId, selection, previous)
+      await checked(db.rpc('school_save_selection', {
+        p_user: userId, p_text: JSON.stringify(selection), p_question: 'Formations qui m’intéressent'
+      }))
+    } else {
+      if (candidates.some((item) => item.attemptId != null)) await checkSelectionAttempt(db, userId, selection)
+      for (const item of selection) delete item.confirmationPending
+      await checked(db.rpc('school_save_orientation_selection', {
+        p_user: userId, p_text: JSON.stringify(selection), p_question: 'Sélection finale orientation', p_phone: phone || null
+      }))
+    }
+    await updateSelectionActivity(db, userId, previous, likesOnly)
     res.json({ message: 'Saved' })
   } catch (error) {
+    if (error.status === 400 || error.status === 409) return res.status(error.status).json({ error: error.message })
     if (error.message === 'PARTNER_RECONTACT_OFFER_UNAVAILABLE') {
       return res.status(409).json({ error: 'Une formation partenaire sélectionnée n’est plus disponible. Reviens à tes choix pour la retirer.' })
     }
@@ -267,7 +360,10 @@ router.post('/orientation-selection', authenticateToken, async (req, res) => {
     console.error('Orientation selection save failed:', error.code || error.name)
     res.status(503).json({ error: 'Impossible d’enregistrer tes choix pour le moment. Réessaie.' })
   }
-})
+}
+
+router.put('/orientation-selection', authenticateToken, saveOrientationSelection)
+router.post('/orientation-selection', authenticateToken, saveOrientationSelection)
 
 export default router
 
@@ -310,19 +406,17 @@ router.post('/profile/extra-info', authenticateToken, async (req, res) => {
       }
     }
     if (rows.filter((row) => row.question_id === FINAL_SELECTION_QUESTION_ID).length > 1) return res.status(400).json({ error: 'Une seule sélection finale est autorisée.' })
+    const previous = finalSelectionRow && await selectionEvents(db, userId)
     if (finalSelectionRow) {
       const { error } = await db.rpc('school_save_selection', { p_user: userId, p_text: finalSelectionRow.answer_text, p_question: finalSelectionRow.question_text })
       if (error) throw error
+      await updateSelectionActivity(db, userId, previous, false)
     }
     const otherRows = rows.filter((row) => row.question_id !== FINAL_SELECTION_QUESTION_ID)
     if (otherRows.length) {
       const { error } = await db.from('informations_complementaires').insert(otherRows)
       if (error) throw error
     }
-    if (finalSelectionRow?.answer_text) {
-      notifyPortalLeads(db, { userId }).catch((error) => console.error('School lead notification failed:', error.code || error.message))
-    }
-
     res.json({ message: 'Saved' })
   } catch (error) {
     console.error('Extra info save error:', error)

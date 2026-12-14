@@ -1,3 +1,6 @@
+import { CAREER_DOMAIN_LABELS } from './orientationEvidence.js'
+import { selectedFormations } from './adminSelections.js'
+
 function cleanText(value, maxLength = 180) {
   if (value === undefined || value === null) return ''
   const text = String(value).replace(/\s+/g, ' ').trim()
@@ -63,20 +66,10 @@ function formatFormationPreferences(value) {
 }
 
 function formatCareerDomains(value) {
-  const labels = {
-    sante_soin: 'Soigner et aider',
-    construction_technique: 'Construire et réparer',
-    creation_communication: 'Créer et communiquer',
-    service_public: 'Protéger et accompagner',
-    terrain_sport: 'Bouger et être dehors',
-    science_numerique: 'Comprendre et innover',
-    hotellerie_restauration: 'Cuisiner et accueillir',
-    commerce_entrepreneuriat: 'Vendre et entreprendre'
-  }
   const parsed = parseMaybeJson(value)
   if (!Array.isArray(parsed)) return formatJsonOrText(value)
   return parsed
-    .map((item) => labels[String(item || '').trim()] || cleanText(item, 80))
+    .map((item) => CAREER_DOMAIN_LABELS[String(item || '').trim()] || cleanText(item, 80))
     .filter(Boolean)
     .join(', ')
 }
@@ -91,10 +84,9 @@ function extractTitles(list) {
     .slice(0, 5)
 }
 
-function extractFinalSelection(extraInfos) {
-  const raw = getExtraValue(extraInfos, ['orientation_final_selection'])
-  const parsed = parseMaybeJson(raw)
-  return extractTitles(parsed)
+export function getOrientationSelection(extraInfos) {
+  const parsed = parseMaybeJson(getExtraValue(extraInfos, ['orientation_final_selection']))
+  return Array.isArray(parsed) ? parsed : parsed?.candidates
 }
 
 export function normalizeExtraInfoEntries(response) {
@@ -124,7 +116,7 @@ export function buildUserContextSummary({ profile, results, extraInfos = [] }) {
   const strengths = extractTitles(results?.strengths || results?.skillsAssessment || results?.skills_assessment)
   const jobs = extractTitles(results?.jobRecommendations || results?.job_recommendations)
   const studies = extractTitles(results?.studyRecommendations || results?.study_recommendations)
-  const finalSelection = extractFinalSelection(extraInfos)
+  const finalSelection = extractTitles(selectedFormations(getOrientationSelection(extraInfos)))
 
   if (firstName) lines.push(`Prénom: ${firstName}`)
   if (age) lines.push(`Age: ${age}`)

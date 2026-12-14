@@ -6,6 +6,7 @@ import { createSitemapRouter } from '../routes/sitemap.js'
 import { buildCanonicalIndexFromRows } from '../utils/formationSeoIndex.js'
 import { createFormationSsrRouter } from '../utils/formationSsr.js'
 import { buildFormationSlug } from '../utils/slug.js'
+import { getFormationSlug } from '../../client/src/lib/formationDisplay.js'
 
 const columns = 'id, nm, nmc, fl, etab_nom, commune'
 const rows = Array.from({ length: 125017 }, (_, index) => ({
@@ -148,7 +149,7 @@ test('deep chunks preserve all URLs, cursor boundaries, row caps and cache expir
   const index = await readXml(await request('sitemap-index.xml'))
   assert.equal((index.match(/<sitemap>/g) || []).length, 26)
   assert.ok(index.includes('<loc>https://zelia.io/sitemap-formations-26.xml</loc>'))
-  assert.ok(index.includes('<lastmod>2026-10-06</lastmod>'))
+  assert.ok(!index.includes('<lastmod>'), 'Do not report the crawl date as the last modification')
 
   for (const chunk of [26, 25, 1]) {
     const start = (chunk - 1) * 5000
@@ -301,6 +302,7 @@ test('deduplicated sitemap exposes only the newest canonical row per (etab_uai, 
   assert.equal(snapshot.canonicalByRowId.get('111921'), '90668')
   assert.equal(snapshot.canonicalByRowId.get('103815'), '13504')
 
+  let incomplete = true
   const db = {
     from(table) {
       assert.equal(table, 'formation_france')
@@ -310,7 +312,7 @@ test('deduplicated sitemap exposes only the newest canonical row per (etab_uai, 
         in(field, ids) { assert.equal(field, 'id'); selectedIds = ids.map(String); return this },
         order() {
           return Promise.resolve({
-            data: dataset.filter((row) => selectedIds.includes(String(row.id))),
+            data: dataset.filter((row) => selectedIds.includes(row.id) && (!incomplete || row.id !== '90668')),
             error: null
           })
         }
@@ -325,12 +327,76 @@ test('deduplicated sitemap exposes only the newest canonical row per (etab_uai, 
   t.after(() => new Promise((resolve) => server.close(resolve)))
   const base = `http://127.0.0.1:${server.address().port}/api`
 
+  const errors = t.mock.method(console, 'error', () => {})
+  const partial = await fetch(`${base}/sitemap-formations-1.xml`)
+  assert.equal(partial.status, 500, 'Never publish a truncated set of canonical URLs')
+  assert.match(errors.mock.calls[0].arguments[1].message, /missing 90668/)
+  incomplete = false
   const xml = await readXml(await fetch(`${base}/sitemap-formations-1.xml`))
   const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
   assert.deepEqual(locations, [
     `https://zelia.io/formations/${buildFormationSlug(dataset[0])}`,
     `https://zelia.io/formations/${buildFormationSlug(dataset[2])}`
   ])
+})
+
+test('directory paginates active IDs and a former session links to the active slug, including after pinning', async (t) => {
+  const env = {
+    SUPABASE_URL: 'http://127.0.0.1:1',
+    SUPABASE_ANON_KEY: 'fixture',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+    FORMATION_CANONICAL_URLS_ENABLED: 'false'
+  }
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key]
+    process.env[key] = value
+    t.after(() => {
+      if (previous === undefined) delete process.env[key]
+      else process.env[key] = previous
+    })
+  }
+  const { supabase } = await import('../config/supabase.js')
+  const { default: router, setFormationsSeoIndex } = await import('../routes/formations.js')
+  const dataset = [
+    { id: 1, etab_uai: 'A', gta: '10', annee: '2020', nm: ['Ancienne session'] },
+    { id: 2, etab_uai: 'B', gta: '20', annee: '2023', nm: ['Licence'] },
+    { id: 3, etab_uai: 'A', gta: '10', annee: '2025', nm: ['BTS enrichi'] },
+    { id: 4, etab_uai: 'C', gta: '30', annee: '2020', nm: ['Master'] }
+  ]
+  const snapshot = buildCanonicalIndexFromRows(dataset)
+  setFormationsSeoIndex({
+    getSnapshot: async () => snapshot,
+    resolveCanonicalIdForRow: async (row) => snapshot.canonicalByRowId.get(String(row.id))
+  })
+  t.after(() => setFormationsSeoIndex(null))
+  t.mock.method(supabase, 'from', () => ({
+    select(fields) {
+      const source = fields.includes('canonical_slug')
+        ? dataset.map((row) => ({ ...row, canonical_slug: `historique-${row.id}` }))
+        : dataset
+      return {
+        eq: (_, id) => ({ single: async () => ({ data: source.find((row) => String(row.id) === String(id)) }) }),
+        in: (_, ids) => ({ order: async () => ({ data: source.filter((row) => ids.includes(String(row.id))) }) })
+      }
+    }
+  }))
+  const server = express().use('/api/formations', router).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const base = `http://127.0.0.1:${server.address().port}/api/formations`
+  const first = await (await fetch(`${base}?limit=2`)).json()
+  const last = await (await fetch(`${base}?limit=2&offset=2`)).json()
+  assert.equal(first.total, 3)
+  assert.deepEqual([...first.formations, ...last.formations].map((row) => row.id), [3, 2, 4])
+
+  for (const [enabled, slug] of [['false', 'bts-enrichi-3'], ['true', 'historique-3']]) {
+    process.env.FORMATION_CANONICAL_URLS_ENABLED = enabled
+    const { formation } = await (await fetch(`${base}/1`)).json()
+    assert.equal(formation.id, 1)
+    assert.equal(formation.canonical_id, '3')
+    assert.equal(getFormationSlug(formation), slug)
+    assert.throws(() => getFormationSlug({ ...formation, canonical_id: '4' }), /Invalid persisted/)
+  }
 })
 
 test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, returns 404 on missing and 503 on DB outages', async (t) => {
@@ -340,6 +406,7 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   ]
   const snapshot = buildCanonicalIndexFromRows(dataset)
   let simulateOutage = false
+  let missingWinner = false
   const db = {
     from() {
       let targetId = null
@@ -358,7 +425,7 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
         },
         single() {
           if (simulateOutage) return Promise.resolve({ data: null, error: { code: '57P01', message: 'connection terminated' } })
-          const found = dataset.find((r) => String(r.id) === targetId)
+          const found = dataset.find((r) => String(r.id) === targetId && !(missingWinner && r.id === 90668))
           if (!found) return Promise.resolve({ data: null, error: { code: 'PGRST116', message: 'No rows' } })
           return Promise.resolve({ data: found, error: null })
         }
@@ -398,6 +465,13 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   assert.match(html, /name="email" type="email" required/)
 
   // 2. Duplicate ID (111921) 301-redirects to canonical (90668)
+  const errors = t.mock.method(console, 'error', () => {})
+  missingWinner = true
+  const stale = await fetch(`${base}/formations/${buildFormationSlug(dataset[1])}`, { redirect: 'manual' })
+  assert.equal(stale.status, 503, 'A missing winner must not publish the old session under its own URL')
+  assert.equal(stale.headers.get('cache-control'), 'no-store')
+  assert.equal(errors.mock.calls[0].arguments[1].code, 'PGRST116')
+  missingWinner = false
   const dupRes = await fetch(`${base}/formations/${buildFormationSlug(dataset[1])}`, { redirect: 'manual' })
   assert.equal(dupRes.status, 301)
   assert.equal(dupRes.headers.get('location'), `https://zelia.io/formations/${canonicalSlug}`)

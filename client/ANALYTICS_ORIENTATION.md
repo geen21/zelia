@@ -33,9 +33,9 @@ and `page_type` (`home`, `orientation`, `auth`, `formations`, `parents`, `app`,
 ## Orientation events
 
 Existing event names are preserved. The current contract is
-`orientation_flow: orientation_v2`, `orientation_questionnaire: inscription_v6`.
-Use these dimensions to distinguish the new decisions from previous banks, even
-when the answer labels are identical. A v5 draft is not a resumed v6 session.
+`orientation_flow: orientation_v2`, `orientation_questionnaire: inscription_v7`.
+Use these dimensions to distinguish independent ratings from previous comparisons,
+even when the answer labels are identical. A v6 draft is not a resumed v7 session.
 The messages at answers 5, 10 and 15 are local UI: no new analytics event,
 message text, activity family or copy-selection signal is sent.
 
@@ -52,12 +52,15 @@ message text, activity family or copy-selection signal is sent.
 | `orientation_analysis_completed` | A new analysis has been generated and its response is ready | `orientation_step` |
 | `orientation_analysis_failed` | Authentication, answer submission, generation, or results fail | `orientation_error_stage`: `auth`, `submit_answers`, `generate`, `results` |
 | `orientation_formation_selection_changed` | « Ça m’intéresse » / « Validé » is toggled; no request is sent | `orientation_action`: `select` or `deselect` |
+| `orientation_results_feedback_submitted` | L’avis Oui/Non est enregistré à la fin du bilan | `orientation_step`: `results`, `orientation_action`: `answer`; le choix n’est pas envoyé à GTM |
 | `orientation_step_completed` | The last questionnaire answer is accepted, or a formation decision is saved | `orientation_step`, `orientation_action`: `answer`, `confirm_formations` or `skip_formations`; formation decisions include `orientation_item_count` and `orientation_selected_count` |
 | `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
 
 `orientation_answer_position` is the displayed position, not the scoring value.
 For `orientation_question_format: agreement`, positions 1-4 are "Carrement",
-"Plutot oui", "Plutot pas", "Pas du tout". Dilemma/legacy questions have two
+"Plutot oui", "Plutot pas", "Pas du tout". In v7, `orientation_answer_count: 5`
+includes "Je ne sais pas" at position 5. This advances the test without a score.
+Dilemma/legacy questions have two
 choices, identified by `orientation_answer_count: 2` and format `dilemma` or
 `legacy`. Do not compare answer positions across formats or historical versions.
 

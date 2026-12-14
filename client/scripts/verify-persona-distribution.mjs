@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { computePersonaFromAnswers, PERSONAS } from '../src/lib/personas.js'
+import { computePersonaFromAnswers, getPersonaBySlug, PERSONAS } from '../src/lib/personas.js'
 import { AGREEMENT_LEVELS, getAnswerChoices, getAnswerChoiceIndex, parseAnswer, stripAnswerStrength } from '../src/lib/questionScale.js'
 
 const axisDefinitions = [
@@ -56,7 +56,7 @@ for (let mask = 0; mask < 2 ** axisDefinitions.length; mask += 1) {
 }
 console.log('Persona distribution for all 32 clear axis profiles:', exactProfileDistribution)
 assert.ok(Object.keys(exactProfileDistribution).length >= 10, 'The persona map is not diverse enough across the full axis space.')
-assert.ok(Math.max(...Object.values(exactProfileDistribution)) <= 5, 'One persona absorbs too many axis profiles.')
+assert.ok(Math.max(...PERSONAS.map(({ slug }) => exactProfileDistribution[slug] || 0)) <= 5, 'One named persona absorbs too many axis profiles.')
 
 // 2) Every persona's own signature gives that persona, with clear axes.
 for (const persona of PERSONAS) {
@@ -76,13 +76,21 @@ for (const persona of PERSONAS) {
   const resultB = computePersonaFromAnswers(v2Questions, balancedB)
   assert.equal(resultA.axisStrength.risk_safety, 'equilibre')
   assert.equal(resultA.persona.slug, resultB.persona.slug, 'Equivalent balanced answers gave different personas.')
-  assert.equal(resultA.profile.risk_safety, resultA.persona.signature.risk_safety)
+  assert.equal(resultA.profile.risk_safety, null, 'The nearest persona cannot fill in a balanced answer.')
 
   // Someone who answers "Plutôt oui" to everything gets a stable result.
   const allYes = Object.fromEntries(v2Questions.map((question) => [question.id, RATHER_YES]))
   const first = computePersonaFromAnswers(v2Questions, allYes)
   assert.ok(Object.values(first.axisStrength).every((level) => level === 'equilibre'))
+  assert.ok(Object.values(first.profile).every((pole) => pole === null))
+  assert.equal(first.persona.slug, 'polyvalent')
+  assert.equal(getPersonaBySlug(first.persona.slug), first.persona, 'The saved neutral profile must be readable again.')
   assert.equal(computePersonaFromAnswers([...v2Questions].reverse(), allYes).persona.slug, first.persona.slug)
+  answerAxis(allYes, 'solo_team', 'solo', TOTALLY, NOT_AT_ALL)
+  assert.equal(computePersonaFromAnswers(v2Questions, allYes).persona.slug, 'polyvalent', 'One axis is not a complete signature.')
+  answerAxis(allYes, 'solo_team', 'equipe', TOTALLY, NOT_AT_ALL)
+  answerAxis(allYes, 'creative_structured', 'structure', TOTALLY, NOT_AT_ALL)
+  assert.equal(computePersonaFromAnswers(v2Questions, allYes).persona.slug, 'polyvalent', 'Do not break a tie between Médiateur and Coordinateur by catalogue order.')
 }
 
 // 4) Nuance: "Plutôt" answers give a moderate axis, mixed answers a light one.

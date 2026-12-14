@@ -86,6 +86,7 @@ for (const [parts, expectedCanonical] of [
   [['home.html'], `${origin}/`],
   [['orientation', 'index.html'], `${origin}/orientation`],
   [['parents', 'index.html'], `${origin}/parents`],
+  [['equipe', 'index.html'], `${origin}/equipe`],
   [['formations', 'index.html'], `${origin}/formations`],
   [['login', 'index.html'], `${origin}/login`],
   [['register', 'index.html'], `${origin}/register`],
@@ -96,6 +97,10 @@ for (const [parts, expectedCanonical] of [
   assert.ok(pageHtml.includes(`<link rel="canonical" href="${expectedCanonical}" data-rh="true"`), `Missing canonical on ${expectedCanonical}`)
   assert.equal((pageHtml.match(/<link rel="canonical"/g) || []).length, 1)
   assert.ok(builtSitemap.includes(`<loc>${expectedCanonical}</loc>`), `Missing sitemap entry for ${expectedCanonical}`)
+  if (expectedCanonical === `${origin}/equipe`) {
+    assert.match(pageHtml, /<h1\b/, 'The team page must contain readable HTML without JavaScript')
+    assert.doesNotMatch(pageHtml, /noindex/)
+  }
 }
 const notFoundHtml = readFileSync(resolve(client, 'dist', '404.html'), 'utf8')
 assert.ok(notFoundHtml.includes('content="noindex, follow"'))

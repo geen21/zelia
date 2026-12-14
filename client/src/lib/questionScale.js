@@ -1,6 +1,7 @@
 // Answer formats for the orientation questionnaire.
 // Shared by the client flow and server/routes/analysis.js: keep it dependency-free.
 //
+// v7 asks about one activity. The fifth answer is recorded but has no level or score.
 // v5/v6 embed the comparison in the statement. Agreement options include `alternative`:
 // disagreement favours that alternative, not an absolute lack of interest in both activities.
 // v4 dilemmas show two activities and store the selected activity.
@@ -14,6 +15,7 @@
 // Legacy v2 axis answers prefix that label with "Plutôt : " or "Un peu : ".
 
 export const INTEREST_CATEGORY = 'interest'
+export const UNKNOWN_ANSWER = 'Je ne sais pas'
 
 export const AGREEMENT_LEVELS = [
   { label: 'Pas du tout', level: 0 },
@@ -50,8 +52,17 @@ function getLabelledOptions(question) {
     : []
 }
 
+export function getPreferredActivity(question, answer) {
+  const option = getLabelledOptions(question).find(({ label }) => label === String(answer ?? '').trim())
+  return typeof option?.activity === 'string' ? option.activity.trim() : ''
+}
+
 export function isAgreementQuestion(question) {
   return getLabelledOptions(question).some((option) => option.level !== undefined && option.level !== null)
+}
+
+export function isIndependentQuestion(question) {
+  return getLabelledOptions(question).some((option) => option.label === UNKNOWN_ANSWER && option.level === null)
 }
 
 export function isDilemmaQuestion(question) {
@@ -80,14 +91,18 @@ export function getAnswerChoices(question) {
   }
   if (isAgreementQuestion(question)) {
     const value = options.find((option) => option.value)?.value || null
-    return [...AGREEMENT_LEVELS].reverse().map((level, index) => {
-      const option = options.find((candidate) => Number(candidate.level) === level.level)
+    const choices = [...AGREEMENT_LEVELS].reverse().map((level, index) => {
+      const option = options.find((candidate) => candidate.level != null && Number(candidate.level) === level.level)
       const label = option?.label || level.label
       return {
         index, answer: label, label, value: option?.value || value, level: level.level,
         ...(option?.alternative ? { alternative: option.alternative } : {})
       }
     })
+    if (isIndependentQuestion(question)) {
+      choices.push({ index: choices.length, answer: UNKNOWN_ANSWER, label: UNKNOWN_ANSWER, value: null, level: null })
+    }
+    return choices
   }
   return options.slice(0, 2).map((option, index) => ({
     index,
@@ -98,7 +113,7 @@ export function getAnswerChoices(question) {
   }))
 }
 
-// Returns { value, level, signed } where signed is the agreement with `value` on -2..+2
+// Only scored answers return { value, level, signed }. Use getAnswerChoiceIndex for completion.
 // (-2 = "Pas du tout", -1 = "Plutôt pas", +1 = "Plutôt oui", +2 = "Carrément").
 // v4 dilemmas return the picked value, strength (+1/+2) and alternative value.
 // A legacy two-option answer is a clear choice of the picked option (signed = +2).

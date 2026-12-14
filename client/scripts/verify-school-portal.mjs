@@ -25,7 +25,7 @@ const claims = (aal = 'aal1') => Buffer.from(JSON.stringify({ sub: uuid, aud: 'a
 const user = { id: uuid, aud: 'authenticated', email: 'school@example.com', factors: [], user_metadata: {} }
 const session = { access_token: `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${claims()}.c2lnbmF0dXJl`, refresh_token: 'fixture-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user }
 const company = { id: 1, name: 'École Exemple', email: user.email, approved: true, approved_at: '2026-10-01', isOwner: true }
-const lead = { leadKey: `user:${uuid}`, user_id: uuid, prenom: 'Camille', nom: 'Martin', email: 'camille@example.com', source: 'questionnaire', origin: 'mixed', classe_actuelle: '1ere',
+const lead = { leadKey: `user:${uuid}`, user_id: uuid, isActiveStudent: true, prenom: 'Camille', nom: 'Martin', email: 'camille@example.com', source: 'questionnaire', origin: 'mixed', classe_actuelle: '1ere',
   inscrit_le: '2026-10-01', status: 'nouveau', note: '', detailedAllowed: false, revealed: false, formations_choisies_ecole: 'Bachelor', actions: [{ source: 'formation_france', reference: '7', title: 'Bachelor', campus: 'Paris', date: '2026-10-01' }] }
 const browser = await chromium.launch({ headless: true })
 const screenshots = process.env.SCHOOL_PORTAL_SCREENSHOTS
@@ -87,6 +87,7 @@ async function prepare(viewport, options = {}) {
         if (state.requireMfa && !state.mfa) return send({ message: 'MFA_REQUIRED' }, 403)
         return send({ company: state.company })
       }
+      if (url.pathname.endsWith('/leads/activity')) return send({ revision: state.activity || '0' })
       if (state.fail) return send({ message: 'Service portail indisponible.' }, 503)
       const visibleLead = { ...lead, ...state.leadOverrides, revealed: state.revealed, detailedAllowed: state.detailed, status: state.status, note: state.note, preference_geo: 'near_home', matieres_fortes: '["maths","eco","anglais"]',
         nom: state.revealed || url.pathname.includes('/admin/') ? state.leadOverrides?.nom || lead.nom : 'M***',
@@ -104,9 +105,10 @@ async function prepare(viewport, options = {}) {
         const offset = Number(url.searchParams.get('offset') || 0)
         return send({ leads: Array.from({ length: Math.min(50, Math.max(0, total - offset)) }, (_, index) => offset + index === 0 ? visibleLead : { ...visibleLead, leadKey: `request:${offset + index}`, prenom: `Camille ${offset + index + 1}` }), total, campuses: ['Paris', 'Lyon'] })
       }
+      if (url.pathname.includes('/lead/') && !state.total) return send({ message: 'Lead introuvable ou partage retiré.' }, 404)
       if (url.pathname.includes('/lead/')) return send({ lead: visibleLead, detailLocked: state.detailed && !state.revealed && !url.pathname.includes('/admin/'),
         detail: state.detailed && (state.revealed || url.pathname.includes('/admin/')) ? { profile: { first_name: 'Camille', phone_number: '0600000000' }, answers: [{ question_id: 1, response: 'Sciences', questions: { content: 'Ta matière préférée ?' } }], extraInfo: [], analysis: null } : null })
-      if (url.pathname.endsWith('/stats')) return send({ total: 1, byOrigin: { natural: 0, sponsored: 0, mixed: 1, unknown: 0 }, bySource: { questionnaire: 1 }, byStatus: { nouveau: 1 }, campuses: ['Paris'], leadsPerWeek: [{ week: '2026-10-01', count: 1 }], topFormations: [{ name: 'Bachelor', count: 1 }] })
+      if (url.pathname.endsWith('/stats')) return send({ total: state.total, byOrigin: { natural: 0, sponsored: 0, mixed: state.total, unknown: 0 }, bySource: { questionnaire: state.total }, byStatus: { nouveau: state.total }, campuses: ['Paris'], leadsPerWeek: [{ week: '2026-10-01', count: state.total }], topFormations: [{ name: 'Bachelor', count: state.total }] })
       if (url.pathname.endsWith('/catalog')) return send({ total: 2, natural: 1, sponsored: 1, items: [
         { source: 'formation_france', reference: '7', school: company.name, title: 'Bachelor naturel', campus: 'Paris', linked: true, linkedCompanyId: 1, active: true, recommended: true },
         { source: 'ecoles_partenaires', reference: uuid, school: company.name, title: 'Bachelor sponsorisé', campus: 'Lyon', linked: true, linkedCompanyId: 1, active: true, recommended: true }
@@ -222,10 +224,14 @@ async function openFilters(page) {
 
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-    const { context, page, state } = await prepare(viewport, { leadOverrides: { wantsPartnerRecontact: true } })
+    const { context, page, state } = await prepare(viewport, { leadOverrides: {
+      wantsPartnerRecontact: true, formations_choisies_ecole: 'Bachelor / BTS Informatique',
+      actions: [...lead.actions, { source: 'ecoles_partenaires', reference: uuid, title: 'BTS Informatique', campus: 'Lyon', date: '2026-10-02' }]
+    } })
     await page.goto(`${base}/espace-ecoles/leads`)
     await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
     await expect(page.getByText('***@***', { exact: true })).toBeVisible()
+    await expect(page.getByText('Actif', { exact: true })).toBeVisible()
     await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
     await expect(page.getByText('1ère · Budget non renseigné', { exact: true })).toBeVisible()
     await expect(page.getByText(/Niveau non renseigné/)).toHaveCount(0)
@@ -257,6 +263,27 @@ try {
     await panel.getByLabel('Statut du dossier de Camille', { exact: true }).selectOption('a_contacter')
     await expect(panel.getByRole('status')).toHaveText('Statut enregistré.')
     await expect(panel.getByLabel('Note interne', { exact: true })).toHaveValue('Brouillon préservé')
+    if (viewport.width === 1440) {
+      await expect(panel.locator('.sp-timeline li')).toHaveCount(2)
+      state.leadOverrides = { wantsPartnerRecontact: false }
+      state.activity = 'one-unlike'
+      await expect(panel.locator('.sp-timeline li')).toHaveCount(1)
+      await expect(panel.getByText('Souhaite être recontacté')).toHaveCount(0)
+      await expect(panel.getByText('Actif', { exact: true })).toBeVisible()
+      await expect(panel.getByLabel('Note interne', { exact: true })).toHaveValue('Brouillon préservé')
+      await expect(panel.getByLabel('Statut du dossier de Camille', { exact: true })).toHaveValue('a_contacter')
+      state.total = 0
+      state.activity = 'last-unlike'
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByText(lead.email, { exact: true })).toHaveCount(0)
+      await expect(page.getByText(/Aucun lead pour ces filtres/)).toBeVisible()
+      state.total = 1
+      state.activity = 'new-like'
+      await expect(page.getByText('Actif', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Ouvrir le dossier' }).click()
+      await expect(panel.getByText('Actif', { exact: true })).toBeVisible()
+      await expect(panel.getByRole('alert')).toHaveCount(0)
+    }
     await page.keyboard.press('Escape')
     await expect(page.getByLabel('Statut de Camille', { exact: true })).toHaveValue('a_contacter')
     await page.getByLabel('Statut de Camille', { exact: true }).selectOption('contacte')
@@ -308,6 +335,14 @@ try {
     await page.goto(`${base}/espace-ecoles/statistiques`)
     await expect(page.locator('.sp-kpi-label').filter({ hasText: /^Mixte$/ })).toBeVisible()
     await capture(page, `statistiques-${viewport.width}`)
+    if (viewport.width === 1440) {
+      state.total = 0
+      state.activity = 'no-leads'
+      await expect(page.getByText('Pas encore assez de données pour afficher des statistiques.')).toBeVisible()
+      state.total = 1
+      state.activity = 'one-lead'
+      await expect(page.locator('.sp-kpi-value').first()).toHaveText('1')
+    }
     await page.goto(`${base}/espace-ecoles/formations`)
     await expect(page.getByText('Bachelor naturel', { exact: true })).toBeVisible()
     await expect(page.getByText('Bachelor sponsorisé', { exact: true })).toBeVisible()
@@ -361,6 +396,12 @@ try {
     await page.goto(`${base}/admin/partenaires`)
     await page.getByRole('link', { name: `Voir le dashboard de ${company.name}`, exact: true }).click()
     await expect(page.getByText('Aperçu administrateur — lecture seule', { exact: true })).toBeVisible()
+    await expect(page.getByText('Actif', { exact: true })).toBeVisible()
+    if (viewport.width === 1440) {
+      await expect(page.locator('tr.sp-lead-recontact')).toHaveCount(0)
+      state.leadOverrides.wantsPartnerRecontact = true
+      state.activity = 'confirmed-call'
+    }
     await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
     await expect(page.getByLabel('Statut de Camille')).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toHaveCount(0)

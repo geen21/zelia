@@ -135,7 +135,7 @@ export function partnerExplorerCards(partners, matched = []) {
       key: `partner-${raw.id}`, id: raw.id, source: 'partner',
       title: raw.formation_name, school: raw.school_name, city: raw.city, level: raw.diploma_level,
       score: typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 100 ? score : null,
-      reason: '', href: `/app/ecoles-partenaires/${raw.id}`, externalHref: externalFormationHref(raw.link), raw
+      reason: match?.match_reason || '', href: `/app/ecoles-partenaires/${raw.id}`, externalHref: externalFormationHref(raw.link), raw
     }
   })
 }

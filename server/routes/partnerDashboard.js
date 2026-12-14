@@ -6,6 +6,7 @@ import {
   pageFor, portalError, portalHandler, readAll, redactLead, requireVerifiedMfa, SHARING_VERSION
 } from '../utils/schoolDashboard.js'
 import { schoolInvitationEmail } from '../utils/emailTemplates.js'
+import { waitForSelectionActivity } from '../utils/selectionActivity.js'
 import { normalizePhoneNumber } from '../utils/userRegistration.js'
 import {
   activateSchoolGrimp, configureSchoolGrimp, disconnectSchoolGrimp, enqueueSchoolGrimpBackfill,
@@ -95,6 +96,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
     next()
   }))
 
+  router.get('/leads/activity', (req, res) => waitForSelectionActivity(req, res, req.school.id))
   router.get('/leads', portalHandler(async (req, res) => {
     const { limit, offset } = pageFor(req.query)
     const data = await dashboard(db, req.school.id, requestedFilters(req.query), limit, offset)

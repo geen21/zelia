@@ -1,9 +1,15 @@
 import express from 'express'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken, optionalAuth } from '../middleware/auth.js'
-import { buildFormationSlug, withFormationDisplayFields } from '../utils/slug.js'
+import { withFormationDisplayFields } from '../utils/slug.js'
 import { canonicalFormationColumns } from '../utils/formationCanonical.js'
-import { deduplicateFormationRows } from '../utils/formationSeoIndex.js'
+import {
+  PUBLIC_FORMATION_COLUMNS,
+  deduplicateFormationRows,
+  fetchCanonicalFormationRows,
+  fetchPublicFormation,
+  queryWithRetry
+} from '../utils/formationSeoIndex.js'
 import { createFormationRequestRouter } from './formationRequests.js'
 
 const router = express.Router()
@@ -11,39 +17,6 @@ let sharedSeoIndex = null
 
 export function setFormationsSeoIndex(seoIndex) {
   sharedSeoIndex = seoIndex
-}
-
-const PUBLIC_FORMATION_COLUMNS = `id,
-         nm,
-         nmc,
-         fl,
-         etab_nom,
-         etab_uai,
-         region,
-         departement,
-         commune,
-         tc,
-         tf,
-         fiche,
-         etab_url,
-         annee,
-         dataviz,
-         gti,
-         gta,
-         code_formation,
-         image,
-         email,
-         telephone,
-         facebook,
-         linkedin,
-         youtube,
-         app,
-         "int",
-         aut`
-
-function isStatementTimeout(error) {
-  const message = error?.message || ''
-  return error?.code === '57014' || message.includes('statement timeout') || message.includes('canceling statement')
 }
 
 // Builds (and can rebuild, for retries) the filtered formations list query.
@@ -115,14 +88,6 @@ function buildFormationsListQuery({ region, department, type, etabNom, q, parsed
   return query
 }
 
-function fetchFormationById(id) {
-  return supabase
-    .from('formation_france')
-    .select(canonicalFormationColumns(PUBLIC_FORMATION_COLUMNS))
-    .eq('id', id)
-    .single()
-}
-
 // Get all formations/courses
 router.get('/', optionalAuth, async (req, res) => {
   try {
@@ -136,18 +101,24 @@ router.get('/', optionalAuth, async (req, res) => {
       offset = 0
     } = req.query
 
-    const parsedLimit = Math.min(Number.parseInt(limit, 10) || 25, 100)
+    const parsedLimit = Math.max(1, Math.min(Number.parseInt(limit, 10) || 25, 100))
     const parsedOffset = Math.max(Number.parseInt(offset, 10) || 0, 0)
-    // Fetch extra rows when filtering by school or first page so multi-year/duplicate
-    // Parcoursup snapshots collapse cleanly without returning short pages.
+    if (sharedSeoIndex && !q && !region && !department && !type && !etabNom) {
+      const { directoryIds } = await sharedSeoIndex.getSnapshot()
+      const ids = directoryIds.slice(parsedOffset, parsedOffset + parsedLimit)
+      const rows = await fetchCanonicalFormationRows(supabase, ids)
+      return res.json({
+        formations: rows.map(withFormationDisplayFields),
+        total: directoryIds.length,
+        limit: parsedLimit,
+        offset: parsedOffset
+      })
+    }
+
     const fetchLimit = etabNom ? Math.min(Math.max(parsedLimit * 4, 40), 100) : Math.min(parsedLimit * 2, 100)
     const queryParams = { region, department, type, etabNom, q, parsedOffset, parsedLimit: fetchLimit }
 
-    let { data, error, count } = await buildFormationsListQuery(queryParams)
-
-    if (error && isStatementTimeout(error)) {
-      ({ data, error, count } = await buildFormationsListQuery(queryParams))
-    }
+    const { data, error, count } = await queryWithRetry(() => buildFormationsListQuery(queryParams))
 
     if (error) {
       return res.status(400).json({ error: error.message })
@@ -182,49 +153,24 @@ router.get('/:id', optionalAuth, async (req, res) => {
       return res.status(404).json({ error: 'Formation not found' })
     }
 
-    let { data, error } = await fetchFormationById(id)
-
-    if (error && isStatementTimeout(error)) {
-      ({ data, error } = await fetchFormationById(id))
-    }
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return res.status(404).json({ error: 'Formation not found' })
-      }
-      console.error('Formation DB read error:', error)
-      res.set('Retry-After', '60')
-      return res.status(503).json({ error: 'Service temporarily unavailable' })
-    }
-
-    if (!data) {
+    const result = await fetchPublicFormation(supabase, sharedSeoIndex, id)
+    if (!result) {
       return res.status(404).json({ error: 'Formation not found' })
     }
 
-    let canonicalSlugOverride = data.canonical_slug
-    let canonicalId = String(data.id)
-    if (sharedSeoIndex && !canonicalSlugOverride) {
-      const resolvedId = await sharedSeoIndex.resolveCanonicalIdForRow(data)
-      if (resolvedId && String(resolvedId) !== String(data.id)) {
-        const { data: winnerRow } = await fetchFormationById(resolvedId)
-        if (winnerRow) {
-          canonicalId = String(winnerRow.id)
-          canonicalSlugOverride = buildFormationSlug(winnerRow)
-        }
-      }
-    }
-
-    const formatted = withFormationDisplayFields(data)
+    const { requested, canonical } = result
+    const canonicalSlug = canonical !== requested ? withFormationDisplayFields(canonical).slug : null
     res.json({
       formation: {
-        ...formatted,
-        canonical_id: canonicalId,
-        ...(canonicalSlugOverride ? { canonical_slug: canonicalSlugOverride, slug: canonicalSlugOverride } : {})
+        ...withFormationDisplayFields(requested),
+        canonical_id: String(canonical.id),
+        ...(canonicalSlug ? { canonical_slug: canonicalSlug, slug: canonicalSlug } : {})
       }
     })
   } catch (error) {
     console.error('Formation fetch error:', error)
-    res.status(500).json({ error: 'Internal server error' })
+    res.set('Retry-After', '60')
+    res.status(503).json({ error: 'Service temporarily unavailable' })
   }
 })
 

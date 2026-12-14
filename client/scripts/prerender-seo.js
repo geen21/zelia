@@ -5,7 +5,7 @@
  * <title>, <meta>, Open Graph, Twitter Card, and JSON-LD tags
  * baked into the static HTML so that search engine crawlers and
  * social media scrapers see the right metadata without executing JS.
- * The home page and supported blog routes also include rendered content.
+ * The home, team and supported blog routes also include rendered content.
  *
  * Runs automatically after `vite build`.
  */
@@ -239,7 +239,7 @@ async function main() {
   })
   try {
     const { renderBlogPage } = await vite.ssrLoadModule('/src/pages/blog/BlogPrerender.jsx')
-    const { renderHomePage } = await vite.ssrLoadModule('/src/pages/HomePrerender.jsx')
+    const { renderStaticPublicPage } = await vite.ssrLoadModule('/src/pages/StaticPublicPrerender.jsx')
     const { renderNotFoundPage } = await vite.ssrLoadModule('/src/pages/NotFoundPrerender.jsx')
 
     // Blog index page
@@ -284,7 +284,7 @@ async function main() {
 
     console.log(`\n✅ Pre-rendered ${count} blog pages with SEO meta tags and five full-text articles.`)
 
-    // Static public pages: prerender home content and keep per-route metadata.
+    // Static public pages with per-route metadata.
     for (const pageMeta of staticPublicPages) {
       const html = injectSeo(template, {
         title: pageMeta.title,
@@ -301,8 +301,9 @@ async function main() {
           : `    <link rel="preload" as="image" type="image/webp" href="${escHtml(pageMeta.preloadImage)}" fetchpriority="high" />\n`
         : ''
       const pageHtml = preload ? html.replace('</head>', `${preload}  </head>`) : html
-      const output = pageMeta.url === `${ORIGIN}/`
-        ? pageHtml.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="true">${renderHomePage()}</div>`)
+      const content = renderStaticPublicPage(new URL(pageMeta.url).pathname)
+      const output = content
+        ? pageHtml.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="true">${content}</div>`)
         : pageHtml
       const outPath = resolve(DIST, ...pageMeta.outputFile)
       mkdirSync(dirname(outPath), { recursive: true })

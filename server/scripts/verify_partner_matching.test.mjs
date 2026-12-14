@@ -147,6 +147,21 @@ test('study recommendations and diploma acronyms are matched', () => {
   assert.deepEqual(ids(matched), ['sio'])
 })
 
+test('reviewed partners require the approved diploma, not the school domain or a secondary option', () => {
+  const evidence = { signalId: 'r707', signalLabel: 'Travailler dans le numérique', signalIds: ['r707', 'domaine1'] }
+  const matched = match([
+    { id: 'related', formation_name: 'BTS SIO' },
+    { id: 'option', formation_name: 'BTS Tourisme option services informatiques aux organisations', results_priority: 100 },
+    { id: 'domain', formation_name: 'BTS Tourisme', domain: 'BTS SIO' },
+    { id: 'other', formation_name: 'Bachelor Services informatiques aux organisations' }
+  ], { orientation_career_domains: '["hotellerie_restauration"]' }, {
+    job_recommendations: [{ title: 'Développeur', training: 'BTS Services informatiques aux organisations', ...evidence }],
+    study_recommendations: [{ degree: 'BTS Services informatiques aux organisations', jobTitle: 'Développeur', ...evidence }]
+  })
+  assert.deepEqual(ids(matched), ['related'])
+  assert.equal(matched[0].match_reason, evidence.signalLabel)
+})
+
 test('the back-office priority is only a small bonus between relevant partners', () => {
   const formations = [
     { id: 'informatique', school_name: 'Ecole A', formation_name: 'Bachelor Informatique', diploma_level: 'Bac+3', city: 'Lyon', results_priority: 100 },

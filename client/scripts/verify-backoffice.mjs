@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import { getBestFormationResultKey, mixFormationResults } from '../src/lib/orientationFormationResults.js'
 import { formationHref, isPartnerFormation, recommendedFormations, selectedFormations } from '../src/lib/adminSelections.js'
+import { buildUserContextSummary } from '../src/lib/userContext.js'
 import { withZeliaUtm } from '../src/lib/outboundUrl.js'
 import { assertSharedUX } from './fixtures/assert-shared-ux.mjs'
 
@@ -79,6 +80,8 @@ const selectionFixtures = [
   { id:'partner-dismissed',type:'formation',sourceTable:'ecoles_partenaires',title:'Partenaire décoché',schoolName:'ECV',city:'Bordeaux',link:'https://example.com/ecv',requestMoreInformation:false }
 ]
 assert.deepEqual(selectedFormations(selectionFixtures),[selectionFixtures[0],selectionFixtures[6]])
+assert.equal(buildUserContextSummary({ extraInfos: [{ question_id: 'orientation_final_selection', answer_text: JSON.stringify(selectionFixtures) }] }),
+  'Choix validés: BTS Informatique, Licence professionnelle CPMM')
 assert.deepEqual(selectedFormations(JSON.stringify({ candidates:selectionFixtures })),[selectionFixtures[0],selectionFixtures[6]])
 assert.deepEqual(selectedFormations('invalid json'),[])
 assert.deepEqual(selectedFormations(null),[])
@@ -133,6 +136,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
   const scriptErrors = []
   const tracking = []
   const campusPartners = []
+  const live = { btsSelected: true }
   page.on('pageerror',(error) => { scriptErrors.push(error.message); console.error('Back-office browser error:',error.stack) })
   page.on('request',(request) => { if (/googletagmanager|hotjar/i.test(request.url())) tracking.push(request.url()) })
   await context.addInitScript(({ session,authenticated }) => {
@@ -169,14 +173,15 @@ async function prepare(viewport,authenticated = true,denied = false) {
       if (path.endsWith('/revoke')) school.approved_at = null
       data = { item:{ id:1 } }
     } else if (path === '/me') data = { user:admin }
+    else if (path === '/selection-activity') data = { revision: `${user.is_active_student}:${live.btsSelected}` }
     else if (path === '/overview') data = { users:51,suspendedUsers:0,schools:1,approvedSchools:0,nationalFormations:127000,customFormations:1,partnerFormations:1,results:1,recentActions:[] }
     else if (path === '/student-growth') {
       const days = Number(url.searchParams.get('days') || 30)
       const department = url.searchParams.get('department') || ''
       const activity = url.searchParams.get('activity') || 'all'
       const end = new Date().toISOString().slice(0,10)
-      const scopedActive = department === '75' ? 12 : 20
-      const scopedInactive = department === '75' ? 8 : 28
+      const scopedActive = (department === '75' ? 12 : 20) - Number(!user.is_active_student)
+      const scopedInactive = (department === '75' ? 8 : 28) + Number(!user.is_active_student)
       const newActive = department === '75' ? 5 : 8
       const newInactive = department === '75' ? 3 : 10
       const totalStudents = activity === 'active' ? scopedActive : activity === 'inactive' ? scopedInactive : scopedActive + scopedInactive
@@ -191,7 +196,10 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const allRows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com`,department:index < 10 ? '75' : '69',department_code:index < 10 ? '75' : '69',is_active_student:index % 2 === 0 }))]
       const rows = allRows.filter((row) => (!department || row.department_code === department) && (activity === 'all' || row.is_active_student === (activity === 'active')))
       data = { items:rows.slice(offset,offset+50),total:rows.length }
-    } else if (path.startsWith('/users/')) data = userDetails
+    } else if (path.startsWith('/users/')) data = user.is_active_student ? userDetails : {
+      ...userDetails, partnerRecontactPhone: null,
+      extraInfo: userDetails.extraInfo.map((entry) => entry.question_id === 'orientation_final_selection' ? { ...entry, answer_text: '[]' } : entry)
+    }
     else if (path === '/school-options') data = { items:[{ school_name: school.name,source:'formation_france' }] }
     else if (path === '/schools') data = { items:[school],total:1 }
     else if (path.endsWith('/dashboard/catalog')) data = { items:[],total:0,natural:0,sponsored:0 }
@@ -217,7 +225,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const userId = url.searchParams.get('user_id')
       const offset = Number(url.searchParams.get('offset')) || 0
       const limit = Number(url.searchParams.get('limit')) || 50
-      const rows = savedChoices.filter((row) => (!userId || row.user_id === userId) && (source === 'all' || row.source === source) && [row.formation_name,row.school_name,row.email,row.first_name,row.last_name,row.city].join(' ').toLowerCase().includes(search))
+      const rows = savedChoices.filter((row) => (live.btsSelected || row.id !== 'orientation-1') && (!userId || row.user_id === userId) && (source === 'all' || row.source === source) && [row.formation_name,row.school_name,row.email,row.first_name,row.last_name,row.city].join(' ').toLowerCase().includes(search))
       data = { items:rows.slice(offset,offset+limit),total:rows.length,totalUsers:new Set(rows.map((row) => row.user_id)).size }
     }
     else if (path === '/results') data = { items:[analysis],total:1 }
@@ -226,7 +234,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
     else throw new Error(`Unexpected fixture endpoint ${path}`)
     await route.fulfill({ status:200,contentType:'application/json',body:JSON.stringify(data) })
   })
-  return { context,page,scriptErrors,tracking }
+  return { context,page,scriptErrors,tracking,live }
 }
 const noOverflow = async (page) => {
   const layout = await page.evaluate(() => ({ width: window.innerWidth, scroll: document.documentElement.scrollWidth,
@@ -358,6 +366,13 @@ try {
   await expect(page.locator('.bo-growth .apexcharts-svg')).toBeVisible()
   await expect(page.locator('.bo-growth-breakdown')).toContainText('20')
   await expect(page.locator('.bo-growth-breakdown')).toContainText('28')
+  user.is_active_student = false
+  desktop.live.btsSelected = false
+  await expect(page.locator('.bo-growth-breakdown')).toContainText('19')
+  await expect(page.locator('.bo-selections')).toContainText('52 sélections')
+  user.is_active_student = true
+  desktop.live.btsSelected = true
+  await expect(page.locator('.bo-selections')).toContainText('53 sélections')
   await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('75')
   await expect(page.locator('.bo-growth-summary')).toContainText('20 élèves inscrits')
   await expect(page.locator('.bo-growth-summary')).toContainText('75 — Paris')
@@ -379,6 +394,11 @@ try {
   await page.getByRole('combobox',{ name:'Filtrer par département',exact:true }).selectOption('75')
   await expect(page.getByText('11 résultats')).toBeVisible()
   await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('active')
+  await expect(page.getByText('6 résultats')).toBeVisible()
+  user.is_active_student = false
+  await expect(page.getByText('5 résultats')).toBeVisible()
+  await expect(page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true })).toHaveCount(0)
+  user.is_active_student = true
   await expect(page.getByText('6 résultats')).toBeVisible()
   await page.getByRole('combobox',{ name:'Filtrer par activité élève',exact:true }).selectOption('inactive')
   await expect(page.getByText('5 résultats')).toBeVisible()
@@ -410,6 +430,12 @@ try {
   await expect(review.getByRole('button')).toHaveCount(0)
   await expect(review.locator('input,textarea,select')).toHaveCount(0)
   await profile.getByLabel('Prénom',{ exact:true }).fill('Camille corrigée')
+  user.is_active_student = false
+  await expect(profile.getByText('Non actif',{ exact:true })).toBeVisible()
+  await expect(profile.getByText('Aucune formation retenue enregistrée.')).toBeVisible()
+  await expect(profile.getByLabel('Prénom',{ exact:true })).toHaveValue('Camille corrigée')
+  user.is_active_student = true
+  await expect(profile.getByText(/^Actif \(≥ 1 formation/)).toBeVisible()
   await profile.getByRole('button',{ name:'Enregistrer',exact:true }).click()
   await expect(profile.getByRole('status')).toHaveText('Modifications enregistrées.')
   await profile.getByRole('button',{ name:'Suspendre le compte',exact:true }).click()
@@ -485,6 +511,11 @@ try {
   await expect(page.getByRole('dialog',{ name:'BTS Informatique',exact:true })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('link',{ name:'Fiche de la formation',exact:true })).toHaveAttribute('href','https://example.com/formation?utm_source=zelia&utm_medium=referral')
   assert.equal(await page.getByRole('dialog').getByRole('button',{ name:/Enregistrer|Générer/ }).count(),0)
+  desktop.live.btsSelected = false
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('cell',{ name:'Aucun résultat',exact:true })).toBeVisible()
+  desktop.live.btsSelected = true
+  await page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true }).click()
   await page.getByRole('link',{ name:'Analyses de cet utilisateur',exact:true }).click()
   await expect(page.getByRole('heading',{ name:'Analyses',exact:true })).toBeVisible()
   await page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true }).click()

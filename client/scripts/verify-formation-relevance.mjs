@@ -5,6 +5,7 @@ import {
   buildRelevanceSearchQueries,
   scoreFormationRelevance
 } from '../src/lib/formationRelevance.js'
+import { buildNationalRelevanceProfile, scoreNationalFormation } from '../src/lib/nationalFormationMatching.js'
 import { getBestFormationResultKey, mixFormationResults } from '../src/lib/orientationFormationResults.js'
 
 // Real profile reported as mismatched: field/technical jobs, bachelor preference.
@@ -83,5 +84,67 @@ for (const [degree, title] of [
 
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id: 1, matchScore: BEST_MATCH_MIN_SCORE - 1 }], [])), null)
 assert.equal(getBestFormationResultKey(mixFormationResults([{ id: 1, matchScore: BEST_MATCH_MIN_SCORE }], [])), 'formation-1')
+
+function reviewed(degree, signalIds = ['r707', 'domaine1']) {
+  const evidence = { signalIds, signalId: signalIds[0], signalLabel: 'Choix de l’élève' }
+  return buildNationalRelevanceProfile({ analysis: {
+    jobRecommendations: [{ title: 'Métier vérifié', training: degree, ...evidence }],
+    studyRecommendations: [{ degree, jobTitle: 'Métier vérifié', ...evidence }]
+  }, profile: { career_domains: ['service_public'], strong_subjects: ['maths'] } })
+}
+
+const nice = {
+  id: 9857, nmc: 'L1-Info', fl: ['L1 - Informatique'], tf: ['Etudes de santé', 'Licence'],
+  nm: ['Licence - Informatique - Accès Santé (LAS)'], aut: ['Santé']
+}
+const portal = {
+  ...nice, nmc: 'L1-ST', nm: ['Licence - Portail Chimie - Physique - Informatique - Accès Santé (LAS)'],
+  fl: ['Chimie', 'Physique', 'Mathématiques', 'MIASHS', 'Informatique', 'Electronique', 'Sciences de la Terre', 'Sciences et technologies']
+}
+const computing = reviewed('Licence Informatique')
+const exact = scoreNationalFormation(nice, computing)
+assert.equal(exact.reason, 'Choix de l’élève')
+assert.ok(exact.score >= BEST_MATCH_MIN_SCORE)
+assert.ok(scoreNationalFormation(nice, reviewed('Licence Informatique', ['r707'])).score < BEST_MATCH_MIN_SCORE)
+assert.equal(scoreNationalFormation(nice, reviewed('Licence Sciences pour la santé')).relevant, false)
+assert.equal(scoreNationalFormation(nice, reviewed('Licence Information et communication')).relevant, false)
+assert.equal(scoreNationalFormation(nice, reviewed('BUT Informatique')).relevant, false)
+assert.equal(scoreNationalFormation(portal, reviewed('Licence Sciences pour la santé')).relevant, false)
+assert.equal(scoreNationalFormation(portal, reviewed('Licence Physique Chimie')).relevant, false)
+const broad = scoreNationalFormation(portal, computing)
+assert.ok(broad.relevant && broad.score < BEST_MATCH_MIN_SCORE)
+assert.equal(scoreNationalFormation({ nmc: 'L1-Info' }, computing).relevant, true)
+assert.equal(scoreNationalFormation({ nmc: 'L1-Sante', fl: ['L1 - Sciences pour la santé'] }, reviewed('Licence Sciences pour l’ingénieur')).relevant, false)
+assert.equal(scoreNationalFormation({ nm: ['Licence - Droit - mineure informatique'] }, computing).relevant, false)
+assert.equal(scoreNationalFormation({ nm: ['BUT - Informatique'] }, computing).relevant, false)
+assert.equal(scoreNationalFormation({ nm: ['D.E Educateur Technique Spécialisé'] }, reviewed('Diplôme d’État d’éducateur spécialisé')).relevant, false)
+assert.equal(scoreNationalFormation({ nm: ['D.E Infirmier'] }, reviewed('Diplôme d’État d’infirmier')).relevant, true)
+const english = reviewed('Licence LLCER anglais')
+const languageTrack = { nmc: 'L1-LLCER', fl: ['L1 - Langues, littératures et civilisations étrangères et régionales'] }
+assert.equal(scoreNationalFormation({ ...languageTrack, nm: ['Licence LLCER allemand'] }, english).relevant, false)
+assert.equal(scoreNationalFormation({ ...languageTrack, nm: ['Licence LLCER anglais'] }, english).relevant, true)
+const engineer = { nmc: 'FI-BAC5', fl: ["Formation d'ingénieur Bac + 5"], nm: ["Formation d'ingénieur Bac + 5 - Informatique"] }
+assert.equal(scoreNationalFormation(engineer, reviewed('Diplôme d’ingénieur en informatique')).relevant, true)
+assert.equal(scoreNationalFormation(engineer, computing).relevant, false)
+const ciel = (option) => ({
+  nmc: 'BTS-CIEL', fl: [`BTS - Cybersécurité, Informatique et réseaux, Electronique - Option ${option}`]
+})
+const networkTrack = reviewed('BTS CIEL option A : Informatique et réseaux')
+assert.equal(scoreNationalFormation(ciel('B : Electronique et réseaux'), networkTrack).relevant, false)
+assert.ok(scoreNationalFormation(ciel('A : Informatique et réseaux'), networkTrack).score >= BEST_MATCH_MIN_SCORE)
+assert.ok(scoreNationalFormation(ciel('B : Electronique et réseaux'), reviewed('BTS CIEL')).score < BEST_MATCH_MIN_SCORE)
+const motion = {
+  fl: ['DN MADE - Numérique'],
+  nm: ['DN MADE - Numérique - Spécialité : Designer graphique numérique option motion']
+}
+const unspecialized = scoreNationalFormation(motion, reviewed('DN MADE Numérique'))
+assert.ok(unspecialized.relevant && unspecialized.score < BEST_MATCH_MIN_SCORE)
+assert.ok(scoreNationalFormation(motion, reviewed('DN MADE Numérique option motion')).score >= BEST_MATCH_MIN_SCORE)
+assert.equal(scoreNationalFormation(motion, reviewed('DN MADE Graphisme option motion')).relevant, false)
+const orphan = buildNationalRelevanceProfile({
+  analysis: { studyRecommendations: [{ degree: 'Licence Informatique', jobTitle: 'Métier absent', signalIds: ['r707'], signalId: 'r707', signalLabel: 'Numérique' }] },
+  profile: { career_domains: ['science_numerique'], strong_subjects: ['numerique'] }
+})
+assert.equal(scoreNationalFormation(nice, orphan).relevant, false)
 
 console.log('Formation relevance: off-topic catalog rows filtered, on-topic rows kept, honest scores and best-match threshold verified.')

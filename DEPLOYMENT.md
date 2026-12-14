@@ -3,18 +3,27 @@
 ## Orientation : suivi d'un passage jusqu'au bilan enregistré
 
 1. En préproduction, appliquer [migration_orientation_attempts.sql](server/database/migration_orientation_attempts.sql)
-   et [migrate_questions_v6.sql](server/database/migrate_questions_v6.sql) **avant** de déployer le serveur puis le client.
+   et [migrate_questions_v7.sql](server/database/migrate_questions_v7.sql) **avant** de déployer le serveur puis le client.
+   Conserver la v6 pour les anciens clients et les réponses historiques. Vérifier que
+   `GET /api/questionnaire/questions?type=inscription_v7&limit=20` renvoie les questions 800 à 819
+   avec cinq réponses chacune, dont « Je ne sais pas » sans score.
    Les RPC de soumission et de réservation utilisent le rôle de service côté API uniquement.
    La migration est additive et réexécutable : pas de recalcul des anciens bilans (`orientation_attempt_id` nul).
 2. Tester avec un compte fictif : ouvrir deux onglets pendant la préparation, recharger,
    couper la réponse HTTP après écriture et simuler une panne du fournisseur. Un seul bilan doit
    être écrit ; une reprise ne doit pas remplacer les réponses. Les journaux `ORIENTATION_*`
    permettent de rapprocher les étapes par `attemptId`, sans enregistrer le contenu du questionnaire.
+   Essayer aussi un parcours sans intérêt positif : il doit exiger au moins un univers à la dernière étape.
 3. En cas de retour arrière, conserver les colonnes, fonctions et protections en base ainsi que
    l'API compatible pendant la transition des clients. Les anciens bilans restent consultables ;
    un ancien client sans identifiant ne peut pas écraser le résultat d’un nouveau passage.
 
 ## Stabilisation des URL canoniques des formations apres enrichissement
+
+La restauration des URL historiques est une operation distincte de la
+deduplication. Ne pas l'activer pour compenser une baisse du nombre de pages
+indexees : verifier d'abord les redirections, les URL choisies par Google et
+les clics et impressions des formations dans Search Console.
 
 L'enrichissement des titres ne doit pas migrer les URL deja publiees. La colonne
 `formation_france.canonical_slug` fige l'ancienne URL, independamment de `nm`,
@@ -79,21 +88,21 @@ Search Console, aucun `noindex` et aucun blocage robots ne sont requis.
 
 Verification locale : `cd server; npm run verify:sitemap`, puis
 `cd client; npm run verify:formations-ui`.
-Apres deploiement, depuis `client`, executer
+Apres activation des URL historiques, depuis `client`, executer
 `node scripts\verify-formation-seo-live.mjs` : ce controle refuse la validation
 si l'API, le sitemap et les canonicales rendues ne correspondent pas aux URL
 historiques du manifeste. Il ne soumet rien a Search Console.
 
 ## Rendu serveur (SSR), deduplication SEO des formations et routage Nginx
 
-- **Deduplication canonique (`formation_france`)** : l'API (`/api/formations`, `/api/formations/:id`), le SSR (`/formations/:slug`) et les sitemaps (`/sitemap-index.xml`, `/sitemap-formations-*.xml`) regroupent les doublons d'import et les sessions Parcoursup historiques par `(etab_uai, gta)` en elisant l'entree la plus recente (`annee DESC`, `id ASC`). Les ~32 642 formations uniques restent seules presentes dans les sitemaps ; toute ancienne URL ou doublon redirige en `301` vers l'URL canonique active.
+- **Deduplication canonique (`formation_france`)** : l'annuaire non filtre, le SSR (`/formations/:slug`) et les sitemaps regroupent les doublons d'import et les sessions Parcoursup historiques par `(etab_uai, gta)` en elisant l'entree la plus recente (`annee DESC`, `id ASC`). Seules les formations distinctes sont comptees et publiees. Un ancien identifiant redirige en `301` vers la fiche active, meme si chaque session a une URL historique figee. L'API de detail conserve l'`id` demande et indique la cible dans `canonical_id`.
 - **Index SQL recommande (idempotent)** : appliquer [migration_formation_seo_dedup.sql](server/database/migration_formation_seo_dedup.sql) dans l'editeur SQL Supabase pour accelerer les resolutions unitaires avant prechauffage du cache en memoire.
 - **Rendu HTML serveur (`/formations/:slug`) et erreurs HTTP reelles** : Nginx relaie `/formations/:slug` vers Express (`127.0.0.1:5051`), qui renvoie le HTML complet (`<title>`, `<meta name="description">`, `<link rel="canonical">`, JSON-LD `Course` + `BreadcrumbList`, texte descriptif et liens internes canoniques) en `200`, `301` pour les alias/doublons, `404` reel pour une formation supprimee et `503` + `Retry-After: 60` (sans `noindex`) en cas d'indisponibilite transitoire de la base.
 - **Nginx (`nginx-zelia.conf`)** :
   - Redirection `301` de `https://www.zelia.io` vers `https://zelia.io`.
-  - Service direct en `200` (sans redirection `301` vers un slash final) de `/blog`, `/blog/:slug`, `/orientation`, `/parents`, `/formations`, `/login`, `/register`, `/legal/mentions-legales` et `/legal/conditions`.
+  - Service direct en `200` (sans redirection `301` vers un slash final) de `/blog`, `/blog/:slug`, `/orientation`, `/parents`, `/equipe`, `/formations`, `/login`, `/register`, `/legal/mentions-legales` et `/legal/conditions`.
   - Retour d'un vrai `404` (`dist/404.html`) sur les chemins inconnus au lieu du repli SPA en `200`.
-  - Copier `nginx-zelia.conf` vers `/etc/nginx/sites-available/zelia` (en verifiant que `root` correspond au dossier `dist` servi sur le VPS), tester `sudo nginx -t` puis `sudo systemctl reload nginx`.
+  - Suivre [la mise a jour du site Nginx actif](#6-configure-nginx). Un `git pull` et un `reload` seuls ne mettent pas a jour le fichier installe.
 
 ## Core Web Vitals : verification apres deploiement
 
@@ -316,46 +325,30 @@ pm2 startup systemd -u $(whoami) --hp $HOME
 
 ## 6. Configure Nginx
 
-Create `/etc/nginx/sites-available/zelia`:
+Use [nginx-zelia.conf](nginx-zelia.conf) for the production virtual host instead of a generic SPA fallback. It serves the copy in `/var/www/zelia`, including `/static/` and `/assets/`, proxies formation details and sitemaps to Express, and returns genuine 404s. The template assumes DNS and a certificate covering both `zelia.io` and `www.zelia.io` are already configured.
+
+On an existing VPS, confirm the enabled file and compare it to the template **before** applying changes. Keep local TLS settings, other applications and any site-specific directives. For example, if `/equipe/index.html` works but `/equipe` returns 404, add `equipe` to both public-page `location` expressions in the active HTTPS block.
 
 ```bash
-sudo tee /etc/nginx/sites-available/zelia > /dev/null <<'EOF'
-server {
-    listen 80;
-    listen [::]:80;
-    server_name <your-domain-or-ip>;
-
-    root /var/www/zelia;
-    index index.html;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:5051/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-EOF
+cd ~/apps/zelia
+sudo readlink -f /etc/nginx/sites-enabled/zelia
+sudo diff -u /etc/nginx/sites-available/zelia nginx-zelia.conf
 ```
 
-Enable the site and restart Nginx:
+If the enabled site points to the file below, back it up outside `sites-enabled`, merge the reviewed changes and test before reloading:
 
 ```bash
+sudo cp -a /etc/nginx/sites-available/zelia "/etc/nginx/sites-available/zelia.bak-$(date +%Y%m%d%H%M%S)"
+sudoedit /etc/nginx/sites-available/zelia
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+For a new installation only, adapt the domain and certificate paths to the host, then install and enable the reviewed template:
+
+```bash
+sudo install -m 0644 nginx-zelia.conf /etc/nginx/sites-available/zelia
 sudo ln -s /etc/nginx/sites-available/zelia /etc/nginx/sites-enabled/zelia
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-(Optional) Secure the site with HTTPS using Certbot once DNS is configured:
-
-```bash
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d <your-domain>
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 ## 7. Post-deployment checklist
@@ -363,6 +356,8 @@ sudo certbot --nginx -d <your-domain>
 - Confirm PM2 process is online: `pm2 status`
 - Visit `https://<your-domain-or-ip>/` and ensure the SPA loads
 - Test the API health check: `curl -H 'Host: <your-domain-or-ip>' http://127.0.0.1:5051/health`
+- Without following redirects, check `/equipe` (200 with a self-canonical and a heading), `/equipe/` (301 to `/equipe`), `/sitemap-index.xml` and `/sitemap-metiers-index.xml` (200 XML). A visible React page after a 404 does not count as a successful deployment.
+- Compare the unfiltered `/api/formations?limit=1` total with the number of distinct formation URLs in all referenced sitemaps. An obsolete ID must redirect directly to a 200 page with the matching canonical and `BreadcrumbList`.
 - Tail the logs if issues arise: `pm2 logs zelia`
 
 ## 8. Troubleshooting
@@ -375,15 +370,23 @@ sudo certbot --nginx -d <your-domain>
 Pour une version comprenant des changements SQL, appliquer et valider les migrations requises avant de redemarrer le backend. Pour ce back-office, les etapes ci-dessous sont obligatoires.
 
 ```bash
+set -e
 cd ~/apps/zelia
-git pull
-cd server && npm install && pm2 restart zelia
-cd ../client && npm install && npm run build
+git pull --ff-only origin main
+cd server
+npm install
+npm run verify:sitemap
+cd ../client
+npm install
+npm run build
+node scripts/verify-blog-seo.mjs
 sudo rsync -a ./dist/ /var/www/zelia/
+pm2 restart zelia
+sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-> Run the copy command from inside `~/apps/zelia/client` (or replace `./dist/` with the absolute path) so Nginx serves the latest bundle.
+> Apply any changes to the active virtual host as described in [step 6](#6-configure-nginx). Verify the public responses in [step 7](#7-post-deployment-checklist) after every release.
 
 This process keeps the existing `clean-ai` service on port 5050 untouched while running Zelia on the local loopback at port 5051.
 

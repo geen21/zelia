@@ -4,15 +4,19 @@ import { StaticRouter } from 'react-router-dom/server.js'
 import { HelmetProvider } from 'react-helmet-async'
 import ZeliaTheme from '../components/ZeliaTheme.jsx'
 import Home from './Home.jsx'
+import Equipe from './Equipe.jsx'
 
-export function renderHomePage() {
+export function renderStaticPublicPage(path) {
+  let content
+  if (path === '/') content = <Home />
+  else if (path === '/equipe') content = <Suspense><Equipe /></Suspense>
+  else return ''
+
   return renderToString(
     <HelmetProvider context={{}}>
-      <StaticRouter location="/">
+      <StaticRouter location={path}>
         <ZeliaTheme>
-          <Suspense>
-            <Home />
-          </Suspense>
+          <Suspense>{content}</Suspense>
         </ZeliaTheme>
       </StaticRouter>
     </HelmetProvider>

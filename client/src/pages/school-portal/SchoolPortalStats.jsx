@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import Chart from 'react-apexcharts'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
+import { useSelectionActivity } from '../../lib/selectionActivity'
 import SchoolPortalFilters, { ORIGIN_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
 function uiToken(name) {
@@ -15,15 +16,15 @@ export default function SchoolPortalStats() {
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const activity = useSelectionActivity(api.selectionActivity)
 
+  useEffect(() => { setLoading(true) }, [api, filters])
   useEffect(() => {
     let active = true
     ;(async () => {
-      setLoading(true)
-      setError('')
       try {
         const { data } = await api.getStats(filters)
-        if (active) setStats(data)
+        if (active) { setStats(data); setError('') }
       } catch (loadError) {
         if (active) { setStats(null); setError(loadError?.response?.data?.message || 'Impossible de charger les statistiques') }
       } finally {
@@ -31,7 +32,7 @@ export default function SchoolPortalStats() {
       }
     })()
     return () => { active = false }
-  }, [api, filters])
+  }, [api, filters, activity])
 
   return (
     <>

@@ -16,7 +16,12 @@ import {
 } from '../../client/src/lib/formationDisplay.js'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../../client/src/lib/outboundUrl.js'
 import { canonicalFormationColumns, canonicalUrlsEnabled } from './formationCanonical.js'
-import { deduplicateFormationRows } from './formationSeoIndex.js'
+import {
+  PUBLIC_FORMATION_COLUMNS,
+  deduplicateFormationRows,
+  fetchPublicFormation,
+  queryWithRetry
+} from './formationSeoIndex.js'
 import { withFormationDisplayFields } from './slug.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -28,34 +33,6 @@ const DEFAULT_IMAGE = `${ORIGIN}/assets/images/logo-dark.png`
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DATA_CACHE_TTL_MS = 15 * 60 * 1000
 const DATA_CACHE_MAX_ENTRIES = 2000
-
-const PUBLIC_FORMATION_COLUMNS = `id,
-  nm,
-  nmc,
-  fl,
-  etab_nom,
-  etab_uai,
-  region,
-  departement,
-  commune,
-  tc,
-  tf,
-  fiche,
-  etab_url,
-  annee,
-  dataviz,
-  gti,
-  gta,
-  code_formation,
-  image,
-  email,
-  telephone,
-  facebook,
-  linkedin,
-  youtube,
-  app,
-  "int",
-  aut`
 
 function escHtml(value) {
   return String(value ?? '')
@@ -100,23 +77,6 @@ function renderPublicShellHtml(content) {
     </div>
   </footer>
 </div>`
-}
-
-function isStatementTimeout(error) {
-  const message = error?.message || ''
-  return error?.code === '57014' || message.includes('statement timeout') || message.includes('canceling statement')
-}
-
-function isRowNotFound(error) {
-  return error?.code === 'PGRST116'
-}
-
-async function queryWithRetry(queryFn) {
-  const first = await queryFn()
-  if (first.error && isStatementTimeout(first.error)) {
-    return queryFn()
-  }
-  return first
 }
 
 export function injectFormationHead(templateHtml, {
@@ -345,15 +305,6 @@ export function createFormationSsrRouter({
     return templateCache.html
   }
 
-  async function fetchFormationRow(id) {
-    return queryWithRetry(() => db
-      .from('formation_france')
-      .select(canonicalFormationColumns(PUBLIC_FORMATION_COLUMNS))
-      .eq('id', id)
-      .single()
-    )
-  }
-
   async function fetchRelatedFormations(schoolName, excludeId) {
     if (!schoolName) return []
     const { data, error } = await queryWithRetry(() => db
@@ -366,12 +317,8 @@ export function createFormationSsrRouter({
     )
     if (error || !data?.length) return []
     const warm = seoIndex?.peekSnapshot()
-    let candidates = deduplicateFormationRows(data)
-    if (warm) {
-      const onlyCanonical = candidates.filter((item) => warm.canonicalIdSet.has(String(item.id)))
-      if (onlyCanonical.length > 0) candidates = onlyCanonical
-    }
-    return candidates
+    return deduplicateFormationRows(data)
+      .filter((item) => !warm || warm.canonicalIdSet.has(String(item.id)))
       .filter((item) => String(item.id) !== String(excludeId))
       .slice(0, 6)
       .map(withFormationDisplayFields)
@@ -391,55 +338,29 @@ export function createFormationSsrRouter({
       const id = parseFormationIdFromParam(requestedSlug)
       const template = getTemplateHtml()
 
-      if (!id) {
-        const html = injectFormationHead(template, {
-          title: 'Formation introuvable - Zelia',
-          description: "Cette formation n'est plus disponible sur Zelia.",
-          canonicalUrl: '',
-          noindex: true
-        }).replace('<div id="root"></div>', () => `<div id="root">${renderNotFoundBodyHtml()}</div>`)
-        return sendHtml(res, 404, html, 'no-store')
-      }
-
       const cached = dataCache.get(String(id))
       let resolvedPayload = cached && now() - cached.at < DATA_CACHE_TTL_MS ? cached.payload : null
 
       if (!resolvedPayload) {
-        const { data: rawRow, error: rowError } = await fetchFormationRow(id)
-        if (rowError) {
-          if (isRowNotFound(rowError)) {
-            const html = injectFormationHead(template, {
-              title: 'Formation introuvable - Zelia',
-              description: "Cette formation n'est plus disponible sur Zelia.",
-              canonicalUrl: '',
-              noindex: true
-            }).replace('<div id="root"></div>', () => `<div id="root">${renderNotFoundBodyHtml()}</div>`)
-            return sendHtml(res, 404, html, 'no-store')
-          }
-          res.set('Retry-After', '60')
-          return sendHtml(res, 503, '<!doctype html><html lang="fr"><head><meta charset="UTF-8" /><title>Service temporairement indisponible - Zelia</title></head><body><p>Service temporairement indisponible. Merci de réessayer dans quelques instants.</p></body></html>', 'no-store')
+        const result = id && await fetchPublicFormation(db, seoIndex, id)
+        if (!result) {
+          const html = injectFormationHead(template, {
+            title: 'Formation introuvable - Zelia',
+            description: "Cette formation n'est plus disponible sur Zelia.",
+            canonicalUrl: '',
+            noindex: true
+          }).replace('<div id="root"></div>', () => `<div id="root">${renderNotFoundBodyHtml()}</div>`)
+          return sendHtml(res, 404, html, 'no-store')
         }
 
-        let targetRow = rawRow
-        if (seoIndex) {
-          const canonicalId = await seoIndex.resolveCanonicalIdForRow(rawRow)
-          if (canonicalId && String(canonicalId) !== String(rawRow.id)) {
-            const { data: winnerRow, error: winnerError } = await fetchFormationRow(canonicalId)
-            if (winnerError && !isRowNotFound(winnerError)) {
-              res.set('Retry-After', '60')
-              return sendHtml(res, 503, '<!doctype html><html lang="fr"><head><meta charset="UTF-8" /><title>Service temporairement indisponible - Zelia</title></head><body><p>Service temporairement indisponible.</p></body></html>', 'no-store')
-            }
-            if (winnerRow) targetRow = winnerRow
-          }
-        }
-
-        const formation = withFormationDisplayFields(targetRow)
-        const related = String(targetRow.id) === String(rawRow.id)
+        const { requested, canonical } = result
+        const formation = withFormationDisplayFields(canonical)
+        const related = canonical === requested
           ? await fetchRelatedFormations(formation.etab_nom, formation.id)
           : []
 
         resolvedPayload = {
-          requestedId: String(rawRow.id),
+          requestedId: String(requested.id),
           canonicalId: String(formation.id),
           formation,
           related

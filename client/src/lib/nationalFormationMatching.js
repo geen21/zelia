@@ -1,6 +1,6 @@
 import { DEPARTMENTS, getDepartmentCode } from './departments.js'
 import { getFormationTitle } from './formationDisplay.js'
-import { FORMATION_PREFERENCE_LEVELS } from './formationLevel.js'
+import { FORMATION_PREFERENCE_LEVELS, getNationalAcademicGrade, getNationalDiplomaFormat } from './formationLevel.js'
 import { buildFormationRelevanceProfile, buildRelevanceDiscoveryQueries, normalizeRelevanceText, scoreFormationRelevance } from './formationRelevance.js'
 
 export const NATIONAL_CODE_SUBJECTS = {
@@ -22,43 +22,7 @@ export const NATIONAL_FORMAT_PATTERNS = {
   prepa: ['CPGE*', '*prépa*']
 }
 
-export function getNationalAcademicGrade(row = {}) {
-  const raw = row.raw || row
-  const title = normalizeRelevanceText(raw.nm?.[0])
-  // Some Parcoursup headers say "Grade Master" even on a specific Bachelor campus.
-  if (/\bbachelor\b/.test(title) && !/^(?:diplome national de )?master\b/.test(title)
-    && !/^M[12](?:[-\s]|$)/i.test(String(raw.nmc || ''))) return null
-  const text = normalizeRelevanceText([raw.nm?.[0], ...(Array.isArray(raw.fl) ? raw.fl : [])].filter(Boolean).join(' '))
-  return text.match(/\bgrade (?:de )?(licence|master)\b/)?.[1] || null
-}
-
-export function getNationalDiplomaFormat(row) {
-  const code = String(row.nmc || '').trim()
-  const text = normalizeRelevanceText(row.nm?.[0] || code)
-  if (/^CMI(?:[-/\s]|$)/i.test(code)
-    || /^(?:c m i )?cursus master (?:en )?ingenierie\b/.test(text)
-    || (/^L[123](?:[-\s]|$)/i.test(code) && /\bcursus master (?:en )?ingenierie\b/.test(text))) return 'master'
-  if (/^BTS[AM]?(?:[-/\s]|$)/i.test(code)) return 'bts'
-  if (/^BUT(?:[-/\s]|$)/i.test(code)) return 'but'
-  if (/^L[123](?:[-\s]|$)/i.test(code)) return 'licence'
-  if (/^M[12](?:[-\s]|$)/i.test(code)) return 'master'
-  if (/^FI[-\s]/i.test(code)) return 'ecole_specialisee'
-  if (/^DNM-/i.test(code)) return 'ecole_specialisee'
-  if (/^(mise a niveau|classe de mise a niveau|annee preparatoire|insertion a la licence)\b/.test(text)
-    || /^(MAN-|AnP$)/i.test(code)) return 'preparation'
-  if (/^(du|diu|diplome d universite|diplome universitaire|diplome interuniversitaire|diplome inter universitaire)\b/.test(text)) return 'du'
-  if (/^(mastere|mba|msc)\b/.test(text)) return 'postgraduate'
-  if (/docteur en (medecine|pharmacie|chirurgie dentaire)|doctorat d exercice/.test(text)) return 'doctorat_exercice'
-  for (const [format, pattern] of [
-    ['doctorat', /^(?:diplome national de )?(doctorat|phd)\b/],
-    ['bts', /^bts[am]?\b/], ['but', /^but\b/], ['licence', /^(?:double )?licence\b/],
-    ['bachelor', /\bbachelor\b/], ['master', /^(?:diplome national de )?master\b/],
-    ['prepa', /\b(cpge|prepa|preparatoire)\b/], ['voie_pro', /\b(cap|bac pro|bac professionnel)\b/]
-  ]) {
-    if (pattern.test(text)) return format
-  }
-  return ''
-}
+export { getNationalAcademicGrade, getNationalDiplomaFormat }
 
 export function getNationalStudyLevels(profile = {}) {
   if (Array.isArray(profile.study_levels)) return [...new Set(profile.study_levels)]
@@ -137,9 +101,7 @@ export function nationalFormationMatches(row, profile = {}, department = '') {
 }
 
 export function scoreNationalFormation(row, relevanceProfile, profile = {}) {
-  const codeWords = normalizeRelevanceText(row.nmc).split(' ')
-  const expanded = codeWords.map((word) => NATIONAL_CODE_SUBJECTS[word] || '').join(' ')
-  return scoreFormationRelevance({ title: `${getNationalFormationTitle(row)} ${expanded}`, raw: row }, relevanceProfile, {
+  return scoreFormationRelevance({ title: getNationalFormationTitle(row), raw: row }, relevanceProfile, {
     levelMatches: getNationalStudyLevels(profile).includes(inferNationalStudyLevel(row))
   })
 }
@@ -160,7 +122,7 @@ export function nationalSearchNotice(profile = {}, rows = []) {
 
 export function buildNationalRelevanceProfile(context = {}) {
   const relevance = buildFormationRelevanceProfile(context)
-  if (relevance.groups.length) return relevance
+  if (relevance.groups.length || relevance.anchored) return relevance
   const subjects = {
     maths: 'mathématiques', francais: 'lettres', anglais: 'langues',
     sciences: 'biologie physique chimie', eco: 'économie', arts: 'design', numerique: 'informatique'

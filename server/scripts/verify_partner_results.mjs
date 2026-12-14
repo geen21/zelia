@@ -42,6 +42,10 @@ let analysis = { id: '1', user_id: student.id, questionnaire_type: 'inscription'
 let partnerErrorOffset = null
 let companyLookups = 0
 let partnerRecontactPhone
+const attemptId = '55555555-5555-4555-8555-555555555555'
+const notificationClaims = []
+let selectionEvents = []
+let sharingBlocks = []
 const partnerRanges = []
 
 function rowsFor(table) {
@@ -51,8 +55,10 @@ function rowsFor(table) {
     case 'profiles': return profile ? [profile] : []
     case 'user_results': return analysis ? [analysis] : []
     case 'backoffice_account_suspensions': return []
-    case 'companies': companyLookups += 1; return []
-    case 'school_portal_events': return []
+    case 'companies': companyLookups += 1; return [{ id: 1, email: 'school@example.com', approved_at: '2026-10-01' }]
+    case 'formation_france': return [{ id: '42' }, { id: '43' }]
+    case 'school_portal_events': return selectionEvents
+    case 'school_sharing_blocks': return sharingBlocks
     case 'school_catalog_links': return []
     default: throw new Error(`Unexpected table: ${table}`)
   }
@@ -66,8 +72,12 @@ const db = {
     let limit
     let selectedColumns
     let deleting = false
-    const matches = (row) => filters.every(([key, value, equals]) => (row[key] === value) === equals)
+    const matches = (row) => filters.every(([key, value, equals]) => {
+      if (Array.isArray(value)) return value.includes(row[key])
+      return (key === 'id' ? String(row[key]) === String(value) : row[key] === value) === equals
+    })
     const result = () => {
+      if (table === 'school_sharing_blocks' && !sharingBlocks) return { error: { code: 'BLOCKS_UNAVAILABLE' } }
       if (table === 'ecoles_partenaires' && range) {
         partnerRanges.push(range)
         if (range[0] === partnerErrorOffset) return { data: null, error: { message: 'Fixture partner page failure' } }
@@ -99,7 +109,7 @@ const db = {
       select(columns) { selectedColumns = columns; return this },
       eq(key, value) { filters.push([key, value, true]); return this },
       neq(key, value) { filters.push([key, value, false]); return this },
-      in(key, values) { assert.equal(values.length, 1); return this.eq(key, values[0]) },
+      in(key, values) { filters.push([key, values, true]); return this },
       not() { return this },
       order(key, options) { orders.push([key, options]); return this },
       range(start, end) { range = [start, end]; return this },
@@ -116,8 +126,18 @@ const db = {
     }
   },
   async rpc(name, args) {
+    if (name === 'orientation_attempt_state') return { data: { id: attemptId, status: args.p_attempt_id === attemptId ? 'saved' : 'superseded' } }
+    if (name === 'school_dashboard') return { data: { leads: [{ leadKey: `user:${student.id}` }] } }
+    if (name === 'school_claim_notification') {
+      notificationClaims.push(args)
+      return { data: false }
+    }
     if (name === 'school_save_selection' || name === 'school_save_orientation_selection') {
       if (name === 'school_save_orientation_selection') partnerRecontactPhone = args.p_phone
+      selectionEvents = JSON.parse(args.p_text).filter((item) => item.rawId && item.requestMoreInformation).map((item) => ({
+        event_key: `selection:${item.rawId}`, user_id: args.p_user, channel: 'questionnaire', source: item.sourceTable,
+        formation_ref: item.rawId, recipient_company_id: [newPartnerId, '42'].includes(item.rawId) ? 1 : null, sharing_version: item.sharingVersion
+      }))
       entries = entries.filter((row) => row.user_id !== args.p_user || row.question_id !== 'orientation_final_selection')
       entries.push({ user_id:args.p_user,question_id:'orientation_final_selection',question_text:args.p_question,answer_text:args.p_text })
       return { data:null,error:null }
@@ -317,6 +337,74 @@ try {
   partnerErrorOffset = 1000
   assert.equal((await request('/ecoles/matched')).status, 500, 'A failed page must not return partial recommendations')
   partnerErrorOffset = null
+
+  partners.push({ ...partnerTemplate, id: newPartnerId }, { ...partnerTemplate, id: admin.id, show_in_results: false })
+  const livePartner = {
+    id: `partner-${newPartnerId}`, type: 'formation', sourceTable: 'ecoles_partenaires', rawId: newPartnerId,
+    attemptId, requestMoreInformation: true, sharingVersion: 'orientation-dossier-v1'
+  }
+  const liveNational = { ...livePartner, id: 'formation-42', sourceTable: 'formation_france', rawId: '42' }
+  const likes = (candidates) => request('/users/orientation-selection', 'PUT', { candidates })
+  const currentSelection = () => JSON.parse(entries.find((row) => row.question_id === 'orientation_final_selection').answer_text)
+  const activity = async (after = '') => (await request(`/admin/selection-activity?after=${after}`, 'GET', undefined, 'admin')).json()
+  const schoolActivity = async () => (await request('/admin/schools/1/dashboard/leads/activity', 'GET', undefined, 'admin')).json()
+  const initialActivity = await activity()
+  const initialSchool = await schoolActivity()
+  assert.equal((await request('/admin/selection-activity')).status, 403)
+  assert.equal((await request('/users/orientation-selection', 'PUT', { candidates: [livePartner], partnerPhone: '0611223344' })).status, 400)
+  assert.equal((await likes([{ ...livePartner, attemptId: student.id }])).status, 409)
+  assert.equal((await likes([{ ...livePartner, rawId: student.id }])).status, 409)
+  assert.equal((await likes([{ ...livePartner, rawId: admin.id }])).status, 409, 'Hidden offer')
+  assert.equal((await likes([livePartner, livePartner])).status, 400)
+  assert.equal((await likes([{ ...livePartner, requestMoreInformation: 'true' }])).status, 400)
+  assert.equal((await likes([{ ...livePartner, type: 'metier' }])).status, 400)
+  assert.deepEqual(await activity(), initialActivity)
+  assert.deepEqual(await schoolActivity(), initialSchool)
+  assert.equal((await likes([livePartner])).status, 200)
+  const activated = await activity(initialActivity.revision)
+  assert.notEqual(activated.revision, initialActivity.revision)
+  const firstSchool = await schoolActivity()
+  assert.notEqual(firstSchool.revision, initialSchool.revision)
+  const reopened = (await (await request('/users/profile/extra-info')).json()).entries.find((row) => row.question_id === 'orientation_final_selection')
+  const [savedLike] = JSON.parse(reopened.answer_text)
+  assert.equal(savedLike.confirmationPending, true)
+  assert.equal(savedLike.requestMoreInformation, true)
+  assert.equal(savedLike.sharingVersion, undefined, 'A like cannot grant a new detailed sharing agreement')
+  assert.equal(partnerRecontactPhone, undefined)
+  assert.deepEqual(notificationClaims, [{ p_company: 1, p_key: `user:${student.id}` }])
+  assert.equal((await likes([liveNational, livePartner])).status, 200)
+  assert.equal(currentSelection().filter((item) => item.requestMoreInformation).length, 2)
+  assert.notDeepEqual(await schoolActivity(), firstSchool, 'The same school refreshes for a second formation')
+  assert.equal((await likes([liveNational, { ...livePartner, requestMoreInformation: false }])).status, 200)
+  assert.deepEqual(currentSelection().filter((item) => item.requestMoreInformation).map((item) => item.rawId), ['42'])
+  const beforeLastRemoval = await activity()
+  const schoolBeforeRemoval = await schoolActivity()
+  assert.equal((await likes([{ ...liveNational, requestMoreInformation: false }])).status, 200)
+  assert.notEqual((await activity(beforeLastRemoval.revision)).revision, beforeLastRemoval.revision)
+  const emptySchool = await schoolActivity()
+  assert.notDeepEqual(emptySchool, schoolBeforeRemoval, 'Wake the school even when the lead has disappeared')
+  assert.equal(currentSelection().some((item) => item.requestMoreInformation), false)
+  assert.equal(notificationClaims.length, 1, 'Neither keeping nor removing a choice should notify the same school again')
+
+  sharingBlocks = [{ user_id: student.id, company_id: 1 }]
+  assert.equal((await likes([livePartner])).status, 200)
+  assert.deepEqual(await schoolActivity(), emptySchool)
+  assert.equal(notificationClaims.length, 1)
+  const beforeLookupError = await activity()
+  sharingBlocks = null
+  assert.equal((await likes([{ ...livePartner, requestMoreInformation: false }])).status, 200)
+  assert.notDeepEqual(await activity(), beforeLookupError, 'A failed school lookup cannot hide a committed change from the admin')
+  assert.deepEqual(await schoolActivity(), emptySchool)
+  sharingBlocks = []
+  const unlinked = { ...liveNational, id: 'formation-43', rawId: '43' }
+  assert.equal((await likes([unlinked])).status, 200)
+  assert.deepEqual(await schoolActivity(), emptySchool, 'A national formation without a validated link has no recipient')
+  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: [livePartner], partnerPhone: '0611223344' })).status, 200)
+  assert.equal(currentSelection()[0].confirmationPending, undefined)
+  assert.equal((await likes([livePartner, liveNational, unlinked])).status, 200)
+  assert.deepEqual(currentSelection().map((item) => item.sharingVersion), ['orientation-dossier-v1', undefined, undefined])
+  assert.equal((await request('/users/orientation-selection', 'POST', { candidates: [{ ...liveNational, attemptId: student.id }] })).status, 409)
+  assert.equal(currentSelection().length, 3, 'An old confirmation cannot replace the current likes')
 
   const recommendedPartners = Array.from({ length: 3 }, (_, index) => ({
     id: `partner-recommended-${index}`, type: 'formation', sourceTable: 'ecoles_partenaires',

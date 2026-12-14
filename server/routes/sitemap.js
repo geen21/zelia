@@ -1,6 +1,7 @@
 import express from 'express'
 import { buildFormationSlug } from '../utils/slug.js'
 import { canonicalFormationColumns, requireFormationCanonicals } from '../utils/formationCanonical.js'
+import { fetchCanonicalFormationRows, queryWithRetry } from '../utils/formationSeoIndex.js'
 
 // Public sitemap generation for the ~130k formation_france rows.
 // Mounted at `/api` (see server.js) and additionally exposed at the site
@@ -14,22 +15,6 @@ const CHUNK_SIZE = 5000 // URLs per public sitemap file, well under the 50k limi
 const DB_PAGE_SIZE = 1000
 const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
 const FORMATION_COLUMNS = 'id, nm, nmc, fl, etab_nom, commune'
-
-function isStatementTimeout(error) {
-  const message = error?.message || ''
-  return error?.code === '57014' || message.includes('statement timeout') || message.includes('canceling statement')
-}
-
-// This Supabase instance occasionally cancels a query with a transient
-// statement timeout (e.g. after a cold start) that succeeds on retry — the
-// same pattern already handled in routes/catalog.js.
-async function queryWithTimeoutRetry(queryFn) {
-  const first = await queryFn()
-  if (first.error && isStatementTimeout(first.error)) {
-    return queryFn()
-  }
-  return first
-}
 
 function escapeXml(value) {
   return String(value || '')
@@ -55,7 +40,7 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
     }
     if (!countRequest) {
       countRequest = (async () => {
-        const { count, error } = await queryWithTimeoutRetry(() => db
+        const { count, error } = await queryWithRetry(() => db
           .from('formation_france')
           .select('id', { count: 'exact', head: true })
         )
@@ -68,41 +53,16 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
     return countRequest
   }
 
-  async function fetchDeduplicatedFormationChunk(chunkStart) {
-    const snapshot = await seoIndex.getSnapshot()
-    const ids = snapshot.canonicalIds.slice(chunkStart, chunkStart + CHUNK_SIZE)
-    if (!ids.length) return []
-
-    const batchSize = 500
-    const batches = []
-    for (let i = 0; i < ids.length; i += batchSize) {
-      batches.push(ids.slice(i, i + batchSize))
-    }
-
-    const results = await Promise.all(batches.map(async (batchIds) => {
-      const { data, error } = await queryWithTimeoutRetry(() => db
-        .from('formation_france')
-        .select(canonicalFormationColumns(FORMATION_COLUMNS))
-        .in('id', batchIds)
-        .order('id', { ascending: true })
-      )
-      if (error) throw error
-      return data || []
-    }))
-
-    const byId = new Map(results.flat().map((row) => [String(row.id), row]))
-    return ids.map((id) => byId.get(String(id))).filter(Boolean)
-  }
-
   async function fetchFormationChunk(chunkStart) {
     if (seoIndex) {
-      return fetchDeduplicatedFormationChunk(chunkStart)
+      const { canonicalIds } = await seoIndex.getSnapshot()
+      return fetchCanonicalFormationRows(db, canonicalIds.slice(chunkStart, chunkStart + CHUNK_SIZE), FORMATION_COLUMNS)
     }
     let cursor = null
     if (chunkStart > 0) {
       // Keep numbered chunks without skipping wide rows: only the indexed id
       // lookup uses OFFSET; subsequent pages seek past the previous id.
-      const { data, error } = await queryWithTimeoutRetry(() => db
+      const { data, error } = await queryWithRetry(() => db
         .from('formation_france')
         .select('id')
         .order('id', { ascending: true })
@@ -116,7 +76,7 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
     const rows = []
     for (let pageOffset = 0; pageOffset < CHUNK_SIZE; pageOffset += DB_PAGE_SIZE) {
       const pageSize = Math.min(DB_PAGE_SIZE, CHUNK_SIZE - pageOffset)
-      const { data, error } = await queryWithTimeoutRetry(() => {
+      const { data, error } = await queryWithRetry(() => {
         let query = db
           .from('formation_france')
           .select(canonicalFormationColumns(FORMATION_COLUMNS))
@@ -161,9 +121,9 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
     try {
       const total = await getFormationCount()
       const chunks = Math.max(Math.ceil(total / CHUNK_SIZE), 1)
-      const today = new Date(now()).toISOString().slice(0, 10)
+      // Request time is not the modification date of the individual sitemaps.
       const entries = Array.from({ length: chunks }, (_, i) =>
-        `  <sitemap>\n    <loc>${ORIGIN}/sitemap-formations-${i + 1}.xml</loc>\n    <lastmod>${today}</lastmod>\n  </sitemap>`
+        `  <sitemap>\n    <loc>${ORIGIN}/sitemap-formations-${i + 1}.xml</loc>\n  </sitemap>`
       ).join('\n')
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>`
 

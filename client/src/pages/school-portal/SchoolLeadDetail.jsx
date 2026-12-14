@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { PiLockKey, PiPhone } from 'react-icons/pi'
+import { useSelectionActivity } from '../../lib/selectionActivity'
 import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
 const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
@@ -21,7 +22,7 @@ function Facts({ values, labels }) {
   return <dl className="sp-facts">{Object.entries(labels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{readable(values[key])}</dd></div>)}</dl>
 }
 
-export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly = false, onUpdated }) {
+export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly = false, onUpdated, onUnavailable }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -29,16 +30,23 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(initialLead?.note || '')
   const dirty = useRef(false)
+  const activity = useSelectionActivity(api.selectionActivity)
   useEffect(() => {
     let active = true
     api.getLead(leadKey).then((response) => {
       if (active) {
+        setError('')
         setData(response.data)
         if (!dirty.current) setNote(response.data.lead.note || '')
       }
-    }, (failure) => { if (active) { setData(null); setError(failure.response?.data?.message || 'Impossible de charger le dossier.') } })
+    }, (failure) => {
+      if (!active) return
+      if ([401, 403, 404].includes(failure.response?.status)) return onUnavailable()
+      setData(null)
+      setError(failure.response?.data?.message || 'Impossible de charger le dossier.')
+    })
     return () => { active = false }
-  }, [api, leadKey, revision])
+  }, [api, leadKey, revision, activity, onUnavailable])
 
   async function perform(action, success) {
     setBusy(true); setError(''); setMessage('')
@@ -61,6 +69,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
     {!data ? !error && <p role="status">Chargement du dossier…</p> : <>
       <div className="sp-detail-section">
         <div className="sp-section-head"><div><p className="sp-section-title">{data.lead.prenom} {data.lead.nom}</p><span className="sp-cell-secondary">Origine : {ORIGIN_LABELS[data.lead.origin]}</span></div><span className={`sp-badge sp-badge-${data.lead.origin}`}>{ORIGIN_LABELS[data.lead.origin]}</span></div>
+        {data.lead.isActiveStudent && <span className="sp-badge sp-badge-status-converti">Actif</span>}
         <label className="sp-field">Statut du dossier<select aria-label={`Statut du dossier de ${data.lead.prenom}`} value={data.lead.status} disabled={readOnly || busy} onChange={(event) => perform(() => api.updateLeadStatus(leadKey, { status: event.target.value }), 'Statut enregistré.')}>
           {Object.entries(STATUS_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>

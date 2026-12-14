@@ -1,4 +1,5 @@
 import { getDepartmentCode, STUDY_DEPARTMENT_QUESTION_ID } from '../../client/src/lib/departments.js'
+import { CAREER_DOMAIN_LABELS } from '../../client/src/lib/orientationEvidence.js'
 
 const FORMAT_LABELS = {
   bts: 'BTS', but: 'BUT', licence: 'Licence', bachelor: 'Bachelor', master: 'Master',
@@ -7,12 +8,6 @@ const FORMAT_LABELS = {
 }
 const SUBJECT_LABELS = { maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique' }
 const LOCATION_LABELS = { near_home: 'Près de chez moi', move_city: 'Changer de ville', both: "N'importe où" }
-const DOMAIN_LABELS = {
-  sante_soin: 'Soigner et aider', construction_technique: 'Construire et réparer',
-  creation_communication: 'Créer et communiquer', service_public: 'Protéger et accompagner',
-  terrain_sport: 'Bouger et être dehors', science_numerique: 'Comprendre et innover',
-  hotellerie_restauration: 'Cuisiner et accueillir', commerce_entrepreneuriat: 'Vendre et entreprendre'
-}
 
 function text(value, limit = 100) {
   return typeof value === 'string' || typeof value === 'number'
@@ -57,14 +52,16 @@ export function buildOrientationSearchContext(orientationProfile = {}, saved = [
     departmentName: scalar('departmentName', 'orientation_department_name', 80),
     strongSubjects: savedOrClientList('strongSubjects', 'orientation_strong_subjects', 7, SUBJECT_LABELS),
     formationPreferences: savedOrClientList('formationPreferences', 'orientation_formation_preferences', 3, FORMAT_LABELS),
-    careerDomains: savedOrClientList('careerDomains', 'orientation_career_domains', 3, DOMAIN_LABELS)
+    careerDomains: savedOrClientList('careerDomains', 'orientation_career_domains', 3, CAREER_DOMAIN_LABELS)
   }
   const studyDepartment = getDepartmentCode(scalar('studyDepartment', STUDY_DEPARTMENT_QUESTION_ID))
   if (studyDepartment) searchProfile.studyDepartment = studyDepartment
   return {
     searchProfile,
-    formationPreference: text(orientationProfile.formationPreference, 160) || searchProfile.formationPreferences.join(', '),
-    careerDomains: text(orientationProfile.careerDomains, 160) || searchProfile.careerDomains.join(', '),
+    formationPreference: Object.hasOwn(raw, 'formationPreferences') ? searchProfile.formationPreferences.join(', ')
+      : text(orientationProfile.formationPreference, 160) || searchProfile.formationPreferences.join(', '),
+    careerDomains: Object.hasOwn(raw, 'careerDomains') ? searchProfile.careerDomains.join(', ')
+      : text(orientationProfile.careerDomains, 160) || searchProfile.careerDomains.join(', '),
     locationLabel: LOCATION_LABELS[searchProfile.studyLocation] || searchProfile.studyLocation
   }
 }

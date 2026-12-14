@@ -9,6 +9,9 @@ import { buildOrientationQuestionnaireContext } from '../utils/orientationQuesti
 import { enforceOrientationRecommendationQuality } from '../utils/orientationRecommendationGuard.js'
 import { zeliaGeminiText } from '../utils/zeliaGemini.js'
 import { AXES, PERSONAS } from '../../client/src/lib/personas.js'
+import { CAREER_DOMAIN_LABELS } from '../../client/src/lib/orientationEvidence.js'
+import { questions } from '../../client/scripts/fixtures/orientation-bank-v6.mjs'
+import { questions as independentQuestions } from '../../client/scripts/fixtures/orientation-bank-v7.mjs'
 import { PERSONALITY_SECTION_TITLES, readPersonalitySections } from '../../client/src/lib/orientationPersonality.js'
 
 const personalitySummary = [
@@ -83,6 +86,21 @@ test('the same persona can support different study signals, and balanced answers
   }
 })
 
+test('all professional domains are explicit evidence, not a source of default jobs or of personality traits', () => {
+  for (const [key, label] of Object.entries(CAREER_DOMAIN_LABELS)) {
+    const { searchProfile } = buildOrientationSearchContext({ searchProfile: { careerDomains: [key] } }, saved)
+    const context = buildOrientationQuestionnaireContext([], searchProfile)
+    assert.deepEqual(context.signals, { domaine1: label })
+    assert.equal(context.persona.slug, 'polyvalent')
+    assert.deepEqual(context.strengths, [])
+  }
+  const cleared = buildOrientationSearchContext({
+    careerDomains: 'Ancienne réponse', formationPreference: 'BTS', searchProfile: { careerDomains: [], formationPreferences: [] }
+  }, saved)
+  assert.equal(cleared.careerDomains, '')
+  assert.equal(cleared.formationPreference, '')
+})
+
 test('analysis recovers the latest persisted preferences when the request lacks them', () => {
   const context = buildOrientationSearchContext({}, saved)
   assert.deepEqual(context.searchProfile.formationPreferences, ['Master', 'Doctorat'])
@@ -129,6 +147,7 @@ let fixtureIndex = 0
 async function routeFixture(t, {
   preferencesError = false,
   attemptId = null,
+  answers,
   generationTimeout = false,
   model = 'gemini-2.5-flash',
   reply = () => analysisFixture
@@ -163,7 +182,7 @@ async function routeFixture(t, {
       }
       let data
       if (table === 'profiles') data = { first_name: 'Fixture', last_name: '', gender: '', avatar_json: {} }
-      else if (table === 'user_responses') data = [{
+      else if (table === 'user_responses') data = answers || [{
         question_id: 600, response: 'Carrément', orientation_attempt_id: attemptId,
         questions: { content: 'Je préfère manipuler plutôt que lire.', category: 'hands_mind', options: [
           { label: 'Carrément', value: 'mains', alternative: 'tete', level: 3 }
@@ -238,7 +257,7 @@ async function routeFixture(t, {
     `import { buildOrientationQuestionnaireContext, QUESTIONNAIRE_NUANCE_INSTRUCTION, resolveInterpretation } from '${new URL('../utils/orientationQuestionnaireContext.js', import.meta.url).href}';`,
     `import { buildOrientationSearchContext, FORMATION_RECOMMENDATION_GUIDELINES } from '${new URL('../utils/orientationSearchContext.js', import.meta.url).href}';`,
     `import { requestZeliaGemini, zeliaGeminiText } from '${new URL('../utils/zeliaGemini.js', import.meta.url).href}';`,
-    `import { ORIENTATION_ANALYSIS_SECTION_GUIDE, orientationAnalysisSchema, readOrientationAnalysis } from '${new URL('../utils/orientationAnalysisFormat.js', import.meta.url).href}';`,
+    `import { ORIENTATION_ANALYSIS_SECTION_GUIDE, orientationAnalysisSchema, orientationReviewPrompt, readOrientationAnalysis } from '${new URL('../utils/orientationAnalysisFormat.js', import.meta.url).href}';`,
     `import { readPersonalitySummary } from '${new URL('../../client/src/lib/orientationPersonality.js', import.meta.url).href}';`,
     `import { PERSONAS, buildLoreleiUrl, buildPersonaAvatarConfig, getPersonaBySlug } from '${new URL('../../client/src/lib/personas.js', import.meta.url).href}';`,
     source.slice(offset)
@@ -255,11 +274,158 @@ async function routeFixture(t, {
   return {
     state,
     results: (id) => fetch(`http://127.0.0.1:${server.address().port}/analysis/my-results${id ? `?attemptId=${id}` : ''}`),
-    request: (payload = {}) => fetch(`http://127.0.0.1:${server.address().port}/analysis/generate-analysis`, {
+    request: (payload = {}) => fetch(`http://127.0.0.1:${server.address().port}/analysis/generate-analysis${payload.questionnaireType ? '-by-type' : ''}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     })
   }
 }
+
+const answers = questions.map((question) => ({
+  question_id: question.id, questions: question,
+  response: [700, 704, 706, 707, 708, 712, 719].includes(question.id) ? 'Pas du tout' : 'Carrément'
+}))
+const proposal = {
+  title: 'Développeur web', skills: ['Programmation', 'Tests', 'Algorithmique'],
+  degree: 'Licence informatique', signalIds: ['r707', 'domaine1', 'r713']
+}
+const draft = {
+  personalitySummary: ['Tu aimes comprendre avant de te lancer.', 'Combien de temps peux-tu consacrer à un projet en autonomie ?'],
+  personalitySections: analysisFixture.personalitySections,
+  skillsAssessment: 'Ta rigueur et ton autonomie peuvent t’aider à vérifier ton travail étape par étape.',
+  proposals: [proposal]
+}
+const check = {
+  id: 'p1', fitsAnswers: true, leadsToJob: true, signalIds: ['r707', 'domaine1'],
+  reason: 'Ton envie de travailler dans le numérique peut se concrétiser en apprenant à programmer des sites.'
+}
+const approved = { portraitFits: true, checks: [check] }
+const refused = { portraitFits: true, checks: [{ ...check, leadsToJob: false, signalIds: [], reason: '' }] }
+const orientationProfile = {
+  personaSlug: 'createur', searchProfile: { careerDomains: ['science_numerique'], formationPreferences: ['licence'] }
+}
+
+function independentAnswers(values) {
+  return independentQuestions.map((q) => ({
+    question_id: q.id, questions: { ...q, content: q.contenu }, response: values[q.id] || 'Je ne sais pas'
+  }))
+}
+
+test('v7 carries only explicit interests into both passes without requiring a domain', async (t) => {
+  const signalIds = ['r807']
+  const { state, request } = await routeFixture(t, {
+    answers: independentAnswers({ 802: 'Carrément', 803: 'Pas du tout', 807: 'Carrément', 809: 'Plutôt oui' }),
+    reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
+      : { portraitFits: true, checks: [{ ...check, signalIds }] }
+  })
+  const response = await request()
+  assert.equal(response.status, 200)
+  assert.equal(state.prompts.length, 2)
+  for (const prompt of state.prompts) {
+    assert.match(prompt, /r807 : Programmer une application/)
+    assert.match(prompt, /r809 : Vendre un produit à un client/)
+    assert.doesNotMatch(prompt, /r802|r803|réparer un moteur|favorisent l'alternative/i)
+  }
+  assert.equal(state.writes[0].job_recommendations[0].signalLabel, 'Programmer une application')
+  assert.deepEqual(state.writes[0].skills_data.portrait.strengths, [])
+})
+
+test('v7 requires a domain instead of falling back to inferred jobs when no activity appeals', async (t) => {
+  const signalIds = ['domaine1']
+  const { state, request } = await routeFixture(t, {
+    answers: independentAnswers({ 800: 'Carrément', 801: 'Plutôt pas', 802: 'Plutôt oui', 805: 'Pas du tout' }),
+    reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
+      : { portraitFits: true, checks: [{ ...check, signalIds }] }
+  })
+  const missing = await request()
+  assert.equal(missing.status, 422)
+  assert.equal((await missing.json()).code, 'ORIENTATION_CAREER_DOMAIN_REQUIRED')
+  assert.equal(state.prompts.length, 0)
+  assert.equal(state.writes.length, 0)
+  assert.equal((await request({ orientationProfile })).status, 200)
+  assert.deepEqual(state.schemas[0].properties.proposals.items.properties.signalIds.items.enum, signalIds)
+  assert.equal(state.writes[0].study_recommendations[0].signalLabel, 'Comprendre et innover')
+})
+
+test('v6 reviews the proposed pairs independently and persists only the common evidence and approved links', async (t) => {
+  const { state, request, results } = await routeFixture(t, { answers, reply: (attempt) => attempt === 1
+    ? { ...draft, proposals: [
+      { ...proposal, title: 'Commercial' },
+      proposal,
+      { ...proposal, degree: 'Licence droit' },
+      { ...proposal, title: 'Analyste', signalIds: ['r713'] }
+    ] }
+    : { portraitFits: true, checks: [
+      { ...check, id: 'p2' }, { ...check, fitsAnswers: false }, { ...check, id: 'p3', leadsToJob: false },
+      { ...check, id: 'p4', signalIds: ['r719'] }
+    ] }
+  })
+  const response = await request({ orientationProfile })
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
+  assert.equal(state.prompts.length, 2)
+  assert.equal(new Set(state.signals).size, 1)
+  assert.deepEqual(state.schemas[1].required, ['portraitFits', 'checks'])
+  assert.match(state.prompts[1], /Développeur web/)
+  assert.match(state.prompts[1], /r707 : Travailler dans le numérique/)
+  assert.doesNotMatch(state.prompts[1], /"signalIds"|"signalLabel"|Le Stratège|Le Créateur/)
+  const { analysis } = await response.json()
+  assert.equal(analysis.portrait.personaSlug, 'stratege')
+  assert.deepEqual(analysis.portrait.explorations, [proposal.degree])
+  assert.equal(analysis.personalitySummary.length, 3)
+  assert.match(analysis.personalitySummary[0], /travailler dans le numérique/)
+  const evidence = { signalId: 'r707', signalLabel: 'Travailler dans le numérique', signalIds: ['r707', 'domaine1'] }
+  assert.deepEqual(analysis.jobRecommendations, [
+    { title: proposal.title, training: proposal.degree, skills: proposal.skills, ...evidence }
+  ])
+  assert.deepEqual(analysis.studyRecommendations, [
+    { degree: proposal.degree, jobTitle: proposal.title, type: check.reason, ...evidence }
+  ])
+  assert.equal(state.writes.length, 1)
+  const stored = (await (await results()).json()).results.inscriptionResults
+  assert.deepEqual(stored.jobRecommendations, analysis.jobRecommendations)
+  assert.deepEqual(stored.studyRecommendations, analysis.studyRecommendations)
+})
+
+test('a rejected diploma is replaced without rewriting the portrait and must pass a fresh review', async (t) => {
+  const { state, request } = await routeFixture(t, { answers, reply: (attempt) => [
+    { ...draft, proposals: [{ ...proposal, degree: 'Licence droit' }] }, refused, { proposals: [proposal] }, approved
+  ][attempt - 1] })
+  const response = await request({ orientationProfile })
+  assert.equal(response.status, 200)
+  assert.deepEqual(state.schemas[2].required, ['proposals'])
+  assert.match(state.prompts[2], /Licence droit/)
+  assert.doesNotMatch(state.prompts[3], /Licence droit|"signalIds"/)
+  assert.equal(state.writes.length, 1)
+  assert.equal(state.writes[0].job_recommendations[0].training, proposal.degree)
+  assert.equal(new Set(state.signals).size, 1)
+})
+
+test('a contradicted portrait is corrected and rechecked even for the inscription by-type endpoint', async (t) => {
+  const { state, request } = await routeFixture(t, { answers, reply: (attempt) => [
+    { ...draft, skillsAssessment: 'Tu improvises toujours.' }, { ...approved, portraitFits: false }, draft, approved
+  ][attempt - 1] })
+  assert.equal((await request({ questionnaireType: 'inscription', orientationProfile })).status, 200)
+  assert.deepEqual(state.schemas[2].required, ['personalitySummary', 'personalitySections', 'skillsAssessment'])
+  assert.match(state.prompts[3], /Développeur web/)
+  assert.doesNotMatch(state.prompts[3], /improvises toujours/)
+  assert.equal(state.writes.length, 1)
+  assert.equal(state.writes[0].skills_assessment, draft.skillsAssessment)
+})
+
+test('neither an incomplete check nor a second rejected draft can be persisted', async (t) => {
+  for (const [name, replies] of [
+    ['missing, fabricated and unfinished reviews', [draft, { ...approved, checks: [] },
+      { ...approved, checks: [{ ...check, id: 'p9' }] }, { ...approved, finishReason: 'MAX_TOKENS' }]],
+    ['all pairs rejected twice', [draft, refused, draft, refused]]
+  ]) await t.test(name, async (t) => {
+    const { state, request } = await routeFixture(t, { answers, reply: (attempt) => replies[attempt - 1] })
+    const response = await request({ orientationProfile })
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).code, 'ORIENTATION_ANALYSIS_INCOMPLETE')
+    assert.equal(state.prompts.length, 4)
+    assert.deepEqual(state.schemas[3].required, ['portraitFits', 'checks'])
+    assert.equal(state.writes.length, 0)
+  })
+})
 
 test('duplicate generation joins the current passage and scoped reads never return the previous result', async (t) => {
   const attemptId = 'c0dedead-cafe-4000-8000-000000000002'

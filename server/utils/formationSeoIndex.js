@@ -12,21 +12,70 @@
 // at an establishment: highest `annee` (most recent session), then smallest
 // numeric `id`.
 
+import { canonicalFormationColumns } from './formationCanonical.js'
+
 const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
 const DB_PAGE_SIZE = 1000
 const SCAN_WORKERS = 12
+
+export const PUBLIC_FORMATION_COLUMNS = `id, nm, nmc, fl, etab_nom, etab_uai,
+  region, departement, commune, tc, tf, fiche, etab_url, annee, dataviz,
+  gti, gta, code_formation, image, email, telephone, facebook, linkedin,
+  youtube, app, "int", aut`
 
 function isStatementTimeout(error) {
   const message = error?.message || ''
   return error?.code === '57014' || message.includes('statement timeout') || message.includes('canceling statement')
 }
 
-async function queryWithRetry(queryFn) {
+export async function queryWithRetry(queryFn) {
   const first = await queryFn()
   if (first.error && isStatementTimeout(first.error)) {
     return queryFn()
   }
   return first
+}
+
+export async function fetchPublicFormation(db, seoIndex, id) {
+  const read = (rowId) => queryWithRetry(() => db.from('formation_france')
+    .select(canonicalFormationColumns(PUBLIC_FORMATION_COLUMNS))
+    .eq('id', rowId)
+    .single())
+  const { data: requested, error } = await read(id)
+  if (error?.code === 'PGRST116') return null
+  if (error) throw error
+  if (!requested) return null
+
+  const canonicalId = await seoIndex?.resolveCanonicalIdForRow(requested)
+  if (!canonicalId || String(canonicalId) === String(requested.id)) {
+    return { requested, canonical: requested }
+  }
+
+  // A stale index or failed second read must not make a duplicate self-canonical.
+  const result = await read(canonicalId)
+  if (result.error) throw result.error
+  if (!result.data) throw new Error('Canonical formation unavailable')
+  return { requested, canonical: result.data }
+}
+
+export async function fetchCanonicalFormationRows(db, ids, columns = PUBLIC_FORMATION_COLUMNS) {
+  const batches = []
+  for (let i = 0; i < ids.length; i += 500) batches.push(ids.slice(i, i + 500))
+  const results = await Promise.all(batches.map(async (batch) => {
+    const { data, error } = await queryWithRetry(() => db.from('formation_france')
+      .select(canonicalFormationColumns(columns))
+      .in('id', batch)
+      .order('id', { ascending: true }))
+    if (error) throw error
+    return data
+  }))
+
+  const byId = new Map(results.flat().map((row) => [String(row.id), row]))
+  return ids.map((id) => {
+    const row = byId.get(String(id))
+    if (!row) throw new Error(`Incomplete canonical formation page: missing ${id}`)
+    return row
+  })
 }
 
 export function buildFormationGroupKey(row) {
@@ -94,8 +143,9 @@ export function buildCanonicalIndexFromRows(rows = []) {
     canonicalByRowId.set(id, winnersByGroup.get(key).id)
   }
 
-  const canonicalIds = [...new Set(winnersByGroup.values())].map((w) => w.id)
-  canonicalIds.sort((a, b) => {
+  // The public directory is newest first; sitemap partitions stay in numeric ID order.
+  const directoryIds = [...winnersByGroup.values()].sort(compareCanonicalFormationRows).map((row) => row.id)
+  const canonicalIds = [...directoryIds].sort((a, b) => {
     const bigA = BigInt(a)
     const bigB = BigInt(b)
     return bigA < bigB ? -1 : bigA > bigB ? 1 : 0
@@ -103,6 +153,7 @@ export function buildCanonicalIndexFromRows(rows = []) {
 
   return {
     canonicalIds,
+    directoryIds,
     canonicalIdSet: new Set(canonicalIds),
     canonicalByRowId
   }
@@ -219,9 +270,9 @@ export function createFormationSeoIndex({ db, now = Date.now }) {
         .order('id', { ascending: true })
         .limit(1)
       )
-      if (!error && data?.length) {
-        return String(data[0].id)
-      }
+      if (error) throw error
+      if (!data?.length) throw new Error('Canonical formation group unavailable')
+      return String(data[0].id)
     }
     return idStr
   }

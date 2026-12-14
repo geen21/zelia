@@ -92,7 +92,9 @@ export function pageFor(query, max = 200) {
 }
 
 export function redactLead(lead, admin = false) {
-  const redacted = { ...lead }
+  const isActiveStudent = Boolean(lead.user_id) && (lead.channels || [lead.source])
+    .some((channel) => channel === 'questionnaire' || channel === 'partner_submission')
+  const redacted = { ...lead, isActiveStudent }
   delete redacted.genre
   delete redacted.gender
   if (lead.revealed || admin) return redacted
@@ -127,17 +129,20 @@ export async function readAll(makeQuery) {
   }
 }
 
-export async function notifyPortalLeads(db, { userId, requestId, companyId }) {
+async function leadRecipients(db, userId, requestId) {
   const events = await readAll(() => {
     const query = db.from('school_portal_events').select('source,formation_ref').order('event_key')
     return userId ? query.eq('user_id', userId) : query.eq('request_id', requestId)
   })
   const keys = new Set(events.map((event) => `${event.source}:${event.formation_ref}`))
   const links = await readAll(() => db.from('school_catalog_links').select('company_id,source,formation_ref').order('source').order('formation_ref'))
-  const companies = [...new Set(links.filter((link) => keys.has(`${link.source}:${link.formation_ref}`)).map((link) => link.company_id))]
+  return [...new Set(links.filter((link) => keys.has(`${link.source}:${link.formation_ref}`)).map((link) => link.company_id))]
+}
+
+export async function notifyPortalLeads(db, { userId, requestId, companyId }) {
+  const companies = companyId != null ? [companyId] : await leadRecipients(db, userId, requestId)
   const leadKey = userId ? `user:${userId}` : `request:${requestId}`
   for (const id of companies) {
-    if (companyId && String(companyId) !== String(id)) continue
     const company = await checked(db.from('companies').select('id,email,approved_at').eq('id', id).single())
     if (!company.approved_at || !company.email) continue
     if (!(await dashboard(db, id, { leadKey }, 1)).leads.length) continue

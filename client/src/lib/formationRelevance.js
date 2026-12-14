@@ -3,23 +3,32 @@
 // is only considered relevant when its title shares vocabulary with at least
 // one of those signals; the diploma word alone ("bachelor", "BTS"...) never is.
 
+import { CAREER_DOMAIN_LABELS, FORMATION_ACRONYMS, formationDegree, formationSubject, normalizeRelevanceText } from './orientationEvidence.js'
+import { getNationalAcademicGrade, getNationalDiplomaFormat } from './formationLevel.js'
+
+export { normalizeRelevanceText }
 export const BEST_MATCH_MIN_SCORE = 80
 
-const STOPWORDS = new Set([
+const DIPLOMA_WORDS = new Set([
   // French glue words
   'les', 'des', 'une', 'aux', 'sur', 'par', 'pour', 'avec', 'dans', 'sans', 'sous', 'chez', 'entre', 'vers',
   'que', 'qui', 'son', 'ses', 'leur', 'leurs', 'cette', 'tout', 'tous', 'plus', 'tres', 'option', 'options',
   'parcours', 'specialite', 'mention', 'cursus', 'grade', 'campus', 'mineure', 'majeure', 'dit', 'type',
   // Diploma and school words: they say nothing about the field
   'formation', 'formations', 'diplome', 'diplomes', 'etat', 'titre', 'certificat', 'niveau', 'annee', 'annees',
-  'bac', 'bts', 'but', 'dut', 'cap', 'licence', 'licences', 'bachelor', 'bachelors', 'master', 'masters',
-  'mastere', 'mba', 'msc', 'bsc', 'doctorat', 'prepa', 'classe', 'preparatoire', 'cpge', 'deust', 'dnmade',
+  'bac', 'bts', 'btsa', 'btsm', 'but', 'dut', 'cap', 'licence', 'licences', 'bachelor', 'bachelors', 'master', 'masters',
+  'mastere', 'mba', 'msc', 'bsc', 'doctorat', 'prepa', 'classe', 'preparatoire', 'cpge', 'deust', 'dnmade', 'made',
   'professionnel', 'professionnelle', 'professionnels', 'professionnelles', 'pro', 'alternance', 'apprentissage',
   'initiale', 'continue', 'ecole', 'ecoles', 'superieure', 'superieur', 'universite', 'institut', 'lycee', 'iut',
-  'cfa', 'programme', 'programmes', 'cycle', 'international', 'internationale', 'francophone', 'anglophone',
-  'metier', 'metiers', 'etude', 'etudes', 'aux', 'secteur', 'domaine', 'filiere',
+  'cfa', 'programme', 'programmes', 'cycle', 'valant', 'francophone', 'anglophone',
+  'metier', 'metiers', 'etude', 'etudes', 'secteur', 'domaine', 'filiere', 'national', 'nationale',
+  'ingenierie'
+])
+
+const STOPWORDS = new Set([
+  ...DIPLOMA_WORDS, 'international', 'internationale', 'ingenieur', 'ingenieure',
   // Generic role words in job titles (chef de chantier, ingénieur environnement...)
-  'ingenieur', 'ingenieure', 'ingenierie', 'technicien', 'technicienne', 'techniciens', 'chef', 'cheffe',
+  'technicien', 'technicienne', 'techniciens', 'chef', 'cheffe',
   'charge', 'chargee', 'responsable', 'assistant', 'assistante', 'agent', 'agente', 'expert', 'experte',
   'conseiller', 'conseillere', 'specialiste', 'operateur', 'operatrice', 'adjoint', 'adjointe', 'directeur',
   'directrice', 'gestionnaire', 'animateur', 'animatrice', 'employe', 'employee', 'ouvrier', 'ouvriere',
@@ -28,7 +37,7 @@ const STOPWORDS = new Set([
   'appliquee', 'appliquees', 'humaines', 'sociales', 'arts', 'art'
 ])
 
-// Field neighbours: a "Chef de chantier BTP" profile should match "BTS Bâtiment".
+// Legacy profiles without reviewed job/degree pairs use the older lexical search.
 const RELATED_TERMS = {
   btp: ['batiment', 'travaux', 'genie civil', 'construction', 'chantier'],
   chantier: ['batiment', 'travaux', 'btp', 'construction'],
@@ -40,12 +49,12 @@ const RELATED_TERMS = {
   amenagement: ['urbanisme', 'territoire', 'geographie'],
   territoire: ['amenagement', 'urbanisme'],
   urbanisme: ['amenagement', 'territoire'],
-  maintenance: ['electrotechnique', 'mecanique', 'systemes'],
+  maintenance: ['electrotechnique', 'mecanique'],
   industrielle: ['industrie', 'production', 'mecanique'],
   produit: ['conception', 'design industriel', 'production'],
   conception: ['conception', 'design industriel', 'production'],
-  informatique: ['numerique', 'developpement', 'logiciel', 'reseau'],
-  numerique: ['informatique', 'digital'],
+  informatique: ['numerique', 'developpement web', 'developpement logiciel', 'logiciel', 'reseau'],
+  numerique: ['informatique'],
   infirmier: ['soins infirmiers', 'sante'],
   soin: ['sante', 'soins'],
   sante: ['soins', 'paramedical'],
@@ -85,58 +94,27 @@ const CAREER_DOMAIN_TERMS = {
   culture_patrimoine: ['culture', 'patrimoine', 'musée']
 }
 
-export function normalizeRelevanceText(value) {
-  return String(value ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
 // Light stemming: a shared 6-letter prefix is enough to equate
 // environnement/environnemental, industriel/industrielle, produit/produits...
 function stem(token) {
   return token.length > 6 ? token.slice(0, 6) : token.replace(/s$/, '')
 }
 
-function flatten(value) {
-  if (Array.isArray(value)) return value.flatMap(flatten)
-  if (value === null || value === undefined) return []
-  if (typeof value === 'object') return Object.values(value).flatMap(flatten)
-  return [String(value)]
-}
-
-function significantTokens(text) {
+function significantTokens(text, excluded = STOPWORDS) {
   return normalizeRelevanceText(text)
     .split(' ')
-    .filter((token) => token.length >= 3 && !STOPWORDS.has(token))
+    .filter((token) => token.length >= 3 && !excluded.has(token))
 }
 
 // The catalog search compares accented text, so queries keep the original words.
-function significantOriginalWords(text) {
+function significantOriginalWords(text, excluded = STOPWORDS) {
   return String(text ?? '')
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => {
       const normalized = normalizeRelevanceText(word)
-      return normalized.length >= 3 && !STOPWORDS.has(normalized)
+      return normalized.length >= 3 && !excluded.has(normalized)
     })
     .map((word) => word.toLowerCase())
-}
-
-// Expand diploma acronyms in both recommendations and formation titles.
-const FORMATION_ACRONYMS = {
-  sio: 'services informatiques organisations',
-  ciel: 'cybersécurité informatique réseaux électronique',
-  ndrc: 'négociation digitalisation relation client commerce',
-  mco: 'management commercial commerce',
-  gpme: 'gestion PME',
-  mmi: 'multimédia internet communication web',
-  gea: 'gestion entreprises administrations',
-  geii: 'génie électrique informatique industrielle',
-  gmp: 'génie mécanique productique',
-  qhse: 'qualité hygiène sécurité environnement',
-  staps: 'sport'
 }
 
 function stemSet(text) {
@@ -146,6 +124,34 @@ function stemSet(text) {
     for (const expanded of significantTokens(FORMATION_ACRONYMS[token])) stems.add(stem(expanded))
   }
   return stems
+}
+
+function expandedTokens(label, excluded = STOPWORDS) {
+  return [...new Set(significantTokens(label, excluded).flatMap((token) => (
+    Object.hasOwn(FORMATION_ACRONYMS, token) ? significantTokens(FORMATION_ACRONYMS[token], excluded) : [token]
+  )))]
+}
+
+// Use whole words for reviewed diplomas: "information" and "informatique"
+// share a six-letter prefix but are not interchangeable disciplines.
+export function studyTerms(value) {
+  const title = formationSubject(value)
+    .replace(/^BTS\s*-\s*(?:Services|Production)\s*-\s*/i, '')
+    .replace(/^Formations? (?:des écoles?|d['’]ingénieur|aux métiers)[^-]*Bac\s*\+\s*\d\s*-?\s*/iu, '')
+    .replace(/^(?:(?:diplôme|titre|formation) d['’])?ingénieure?\b/iu, '')
+  return [...new Set(expandedTokens(title, DIPLOMA_WORDS).map((word) => word.length > 3 ? word.replace(/s$/, '') : word))]
+}
+
+function reviewedFormat(title, raw = {}) {
+  const normalized = normalizeRelevanceText(title)
+  if (/^(?:diplome d etat|d e|de|deass|dees|ifsi)\b/.test(normalized)) return 'de'
+  if (/^dn ?made\b/.test(normalized) || /^DNM-/i.test(raw.nmc)) return 'dnmade'
+  if (/^(?:(?:diplome|titre|formation) d )?ingenieure?\b/.test(normalized) || /^FI-/i.test(raw.nmc)) return 'ingenieur'
+  return getNationalDiplomaFormat({ nmc: raw.nmc, nm: [title] }) || getNationalDiplomaFormat({ nmc: raw.diploma_level })
+}
+
+function studyOption(title) {
+  return normalizeRelevanceText(formationDegree(title)).match(/\boptions? (.+)/)?.[1] || ''
 }
 
 // Each signal token accepts its own stem plus the stems of related terms.
@@ -159,10 +165,8 @@ function buildTokenAlternatives(token) {
   return alternatives
 }
 
-function buildGroup(kind, label, text, weight, reason = label) {
-  const tokens = [...new Set(significantTokens(text).flatMap((token) => (
-    FORMATION_ACRONYMS[token] ? significantTokens(FORMATION_ACRONYMS[token]) : [token]
-  )))]
+function buildGroup(kind, label, weight, reason = label) {
+  const tokens = expandedTokens(label)
   if (!tokens.length) return null
   return {
     kind,
@@ -186,8 +190,22 @@ function pickTitle(item, keys) {
   return ''
 }
 
-function getCareerDomainTerms(domain) {
-  return CAREER_DOMAIN_TERMS[normalizeRelevanceText(domain).replace(/ /g, '_')] || []
+function reviewedStudyGroup(study, jobs) {
+  if (!study?.signalLabel || !Array.isArray(study.signalIds) || !study.signalIds.includes(study.signalId)
+    || !study.jobTitle || !jobs.some((job) => job?.title === study.jobTitle)) return null
+  const label = formationSubject(study.degree)
+  const terms = studyTerms(label)
+  if (!terms.length) return null
+  const corroborated = study.signalId === 'projet'
+    || (new Set(study.signalIds).size > 1 && study.signalIds.some((id) => /^r\d+$/.test(id)))
+  return { kind: 'study', label, terms, format: reviewedFormat(label), option: studyOption(study.degree), reason: study.signalLabel, corroborated }
+}
+
+function domainGroups(domain) {
+  const key = Object.keys(CAREER_DOMAIN_LABELS).find((id) => CAREER_DOMAIN_LABELS[id] === domain)
+    || normalizeRelevanceText(domain).replace(/ /g, '_')
+  const terms = CAREER_DOMAIN_TERMS[key] || []
+  return terms.map((term) => buildGroup('domain', term, 0.65, CAREER_DOMAIN_LABELS[key] || term))
 }
 
 export function buildFormationRelevanceProfile({ analysis, profile = {} } = {}) {
@@ -196,19 +214,21 @@ export function buildFormationRelevanceProfile({ analysis, profile = {} } = {}) 
   const studies = Array.isArray(block.studyRecommendations) ? block.studyRecommendations : []
   const domains = Array.isArray(profile.career_domains) ? profile.career_domains : []
 
-  const groups = [
-    ...studies.slice(0, 8).map((study) => {
-      const title = pickTitle(study, ['degree', 'diploma', 'title'])
-      return buildGroup('study', title, title, 1, study?.signalLabel || title)
-    }),
-    ...jobs.slice(0, 8).map((job) => {
-      const title = pickTitle(job, ['title', 'intitule'])
-      return buildGroup('job', title, title, 1)
-    }),
-    ...domains.flatMap((domain) => getCareerDomainTerms(domain).map((term) => buildGroup('domain', term, term, 0.65)))
-  ].filter(Boolean)
-
-  return { groups }
+  if ([...studies, ...jobs].some((item) => item?.signalIds || item?.jobTitle)) {
+    const groups = studies.map((study) => reviewedStudyGroup(study, jobs)).filter(Boolean)
+    return { groups, anchored: true, reviewed: true }
+  }
+  const anchored = studies.some((study) => study?.signalLabel || study?.signalId)
+  const groups = studies.slice(0, 8).map((item) => {
+    const title = formationSubject(pickTitle(item, ['degree', 'diploma', 'title']))
+    // Older analyses had an unchecked signalId. Do not present it as verified evidence.
+    return item?.signalId ? buildGroup('study', title, 0.65) : buildGroup('study', title, 1, item?.signalLabel || title)
+  }).filter(Boolean)
+  if (!anchored) {
+    groups.push(...jobs.slice(0, 8).map((item) => buildGroup('job', pickTitle(item, ['title', 'intitule']), 1)).filter(Boolean))
+    groups.push(...domains.flatMap(domainGroups).filter(Boolean))
+  }
+  return { groups, anchored }
 }
 
 // Exact field words count fully; neighbouring terms only partially, so a
@@ -227,7 +247,43 @@ function groupCoverage(group, formationStems) {
 
 function getFormationTitleText(formation) {
   const raw = formation?.raw || formation || {}
-  return flatten([formation?.title, raw.nm, raw.nmc, raw.formation_name, raw.domain]).join(' ')
+  const name = Array.isArray(raw.nm) ? raw.nm.find(Boolean) : raw.nm
+  return formation?.title || raw.formation_name || name || raw.nmc
+}
+
+function scoreReviewedFormation(formation, groups, levelMatches) {
+  const raw = formation?.raw || formation || {}
+  const title = formationDegree(getFormationTitleText(formation))
+  const format = reviewedFormat(title, raw)
+  const track = (name) => ({ terms: new Set(studyTerms(name)), option: studyOption(name) })
+  const tracks = (Array.isArray(raw.fl) ? raw.fl : []).map(track).filter(({ terms }) => terms.size)
+  const detailed = track(title)
+  // fl lists the actual disciplines. Never pool words across tracks or use tf (family)
+  // or aut (admission routes). A generic or missing fl falls back to the programme title.
+  const subjects = tracks.length ? tracks : [detailed]
+  const broad = raw.fl?.length > 1 || /\bportail\b/i.test(title)
+  const matchedGroups = new Set()
+  let best = { relevant: false, score: null, coverage: 0 }
+  for (const group of groups) {
+    if (group.format !== format && !(group.format === 'master' && getNationalAcademicGrade(raw) === 'master')) continue
+    for (const { terms: subject, option } of subjects) {
+      // An option can narrow an approved diploma (e.g. BTS CIEL A vs B), never qualify it on its own.
+      const actualOption = option || (broad ? '' : detailed.option)
+      if (group.option && !` ${actualOption} `.includes(` ${group.option} `)) continue
+      const shared = group.terms.filter((term) => subject.has(term)).length
+      if (!shared) continue
+      const coverage = 2 * shared / (group.terms.length + subject.size)
+      // A different state diploma can qualify for a different regulated profession.
+      if (coverage < 2 / 3 || (format === 'de' && coverage !== 1)) continue
+      if (!group.terms.every((term) => subject.has(term) || (!broad && detailed.terms.has(term)))) continue
+      matchedGroups.add(group.label)
+      const focused = group.corroborated && !broad && coverage === 1 && (!actualOption || Boolean(group.option))
+      const rawScore = Math.round(50 + 40 * coverage / Math.sqrt(subjects.length) + (levelMatches ? 2 : 0))
+      const score = focused ? rawScore : Math.min(rawScore, BEST_MATCH_MIN_SCORE - 1)
+      if (score > best.score) best = { relevant: true, score, coverage, reason: group.reason }
+    }
+  }
+  return { ...best, matchedGroups: [...matchedGroups] }
 }
 
 // Returns { relevant, score, coverage, matchedGroups }. Score is a 0-100 match
@@ -235,32 +291,33 @@ function getFormationTitleText(formation) {
 export function scoreFormationRelevance(formation, relevanceProfile, { levelMatches = false } = {}) {
   const groups = relevanceProfile?.groups || []
   if (!groups.length) return { relevant: false, score: null, coverage: 0, matchedGroups: [] }
+  if (relevanceProfile.reviewed) return scoreReviewedFormation(formation, groups, levelMatches)
 
-  const formationStems = stemSet(getFormationTitleText(formation))
+  const title = formationSubject(getFormationTitleText(formation))
+  const formationStems = stemSet(title)
   let best = 0
+  let focused = false
   let reason = ''
   const matchedGroups = []
-  const matchedRecommendations = new Set()
   for (const group of groups) {
     const coverage = groupCoverage(group, formationStems)
-    if (coverage <= 0) continue
+    if (coverage < 0.3) continue
     matchedGroups.push(group.label)
-    if (group.kind !== 'domain') matchedRecommendations.add(group.label)
     if (coverage * group.weight > best) {
       best = coverage * group.weight
       reason = group.reason
+      focused = coverage === 1 && group.weight === 1
+        && formationStems.size <= group.tokens.length + 3 && !/\bportail\b/i.test(title)
     }
   }
 
   if (best <= 0) return { relevant: false, score: null, coverage: 0, matchedGroups }
 
-  // Breadth rewards formations bridging several recommendations; broad domain
-  // words alone must not push a formation into best-match territory.
-  const breadth = Math.min(6, Math.max(0, matchedRecommendations.size - 1) * 2)
-  const score = Math.round(50 + best * 40 + breadth + (levelMatches ? 2 : 0))
+  // A broad portal can mention several interests without specialising in any of them.
+  const score = Math.round(50 + best * 40 + (levelMatches ? 2 : 0))
   return {
     relevant: true,
-    score: Math.max(50, Math.min(98, score)),
+    score: focused ? score : Math.min(BEST_MATCH_MIN_SCORE - 1, score),
     coverage: best,
     reason,
     matchedGroups
@@ -292,9 +349,10 @@ export function buildRelevanceSearchQueries(relevanceProfile, limit = 8) {
 
 export function buildRelevanceDiscoveryQueries(relevanceProfile, limit = 8) {
   const topics = buildRelevanceSearchQueries(relevanceProfile, limit)
+  const excluded = relevanceProfile.reviewed ? DIPLOMA_WORDS : STOPWORDS
   const variants = topics.map(({ query }) => {
-    const words = significantOriginalWords(query).flatMap((word) => (
-      significantOriginalWords(FORMATION_ACRONYMS[normalizeRelevanceText(word)] || word)
+    const words = significantOriginalWords(query, excluded).flatMap((word) => (
+      significantOriginalWords(FORMATION_ACRONYMS[normalizeRelevanceText(word)] || word, excluded)
     ))
     return [...new Set(words)].slice(0, 3).join(' ')
   })

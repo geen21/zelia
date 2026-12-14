@@ -103,6 +103,7 @@ export const usersAPI = {
   // back via getExtraInfo() to know which tools are completed, so silently
   // no-op'ing this on tool routes made the progress bar never move.
   saveExtraInfo: (entries, config) => apiClient.post('/users/profile/extra-info', { entries }, config),
+  saveOrientationLikes: (candidates) => apiClient.put('/users/orientation-selection', { candidates }, { timeout: 15000 }),
   saveOrientationSelection: (candidates, partnerPhone) => apiClient.post('/users/orientation-selection', {
     candidates, ...(partnerPhone == null ? {} : { partnerPhone })
   }),

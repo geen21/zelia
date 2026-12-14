@@ -1,3 +1,6 @@
+import { formationDegree } from '../../client/src/lib/orientationEvidence.js'
+import { studyTerms } from '../../client/src/lib/formationRelevance.js'
+
 export const JOB_TITLE_GUIDELINES = `Utilise uniquement des métiers bien établis et reconnus en France, avec leur intitulé usuel en français, compréhensible par un collégien.
 Privilégie des noms courts et simples, sans jargon, anglicisme évitable, acronyme non expliqué ni accumulation de spécialités.
 N'invente jamais de métier, de titre valorisant ou de rôle hybride pour coller au profil. Ne combine pas plusieurs métiers dans un même intitulé.
@@ -77,12 +80,64 @@ function prioritizeStudiesByFormationPreferences(studies, formationPreferences) 
     : studies
 }
 
-export function enforceOrientationRecommendationQuality({ jobRecommendations, studyRecommendations, formationPreferences } = {}) {
-  const jobs = uniqueByTitle((Array.isArray(jobRecommendations) ? jobRecommendations : []).map(normalizeJob).filter(Boolean), 'title')
-  const studies = uniqueByTitle((Array.isArray(studyRecommendations) ? studyRecommendations : []).map(normalizeStudy).filter(Boolean), 'degree')
+function validReferences(ids, signals) {
+  return Array.isArray(ids) && ids.length <= 3 && new Set(ids).size === ids.length
+    && ids.every((id) => typeof id === 'string' && Object.hasOwn(signals, id))
+}
 
+export function readOrientationProposals(items, signals) {
+  if (!Array.isArray(items)) return []
+  const proposals = []
+  for (const item of items) {
+    if (!validReferences(item?.signalIds, signals) || !item.signalIds.length) continue
+    const { title, skills } = item
+    const degree = typeof item.degree === 'string' ? formationDegree(item.degree) : ''
+    if (typeof title !== 'string' || !title.trim() || !studyTerms(degree).length) continue
+    if (!Array.isArray(skills) || skills.length < 3 || skills.length > 4
+      || !skills.every((skill) => typeof skill === 'string' && skill.trim())) continue
+    proposals.push({
+      id: `p${proposals.length + 1}`, title: title.trim(), degree,
+      skills: skills.map((skill) => skill.trim()), signalIds: item.signalIds
+    })
+    if (proposals.length === 6) break
+  }
+  return proposals
+}
+
+export function reviewOrientationProposals(proposals, checks, { signals, support }, formationPreferences) {
+  if (!Array.isArray(checks) || checks.length !== proposals.length) return null
+  const approved = []
+  for (const proposal of proposals) {
+    const check = checks.find((item) => item?.id === proposal.id)
+    if (typeof check?.fitsAnswers !== 'boolean' || typeof check.leadsToJob !== 'boolean'
+      || !validReferences(check.signalIds, signals)) return null
+    if (!check.fitsAnswers || !check.leadsToJob) continue
+    // The reviewer never sees the proposed references. Only keep independently identified choices.
+    const signalIds = Object.keys(signals).filter((id) => proposal.signalIds.includes(id) && check.signalIds.includes(id))
+    const [signalId] = signalIds
+    if (!signalId || typeof check.reason !== 'string' || !check.reason.trim()) continue
+    const evidence = { signalId, signalLabel: signals[signalId], signalIds }
+    approved.push({
+      job: { title: proposal.title, skills: proposal.skills, training: proposal.degree, ...evidence },
+      study: { degree: proposal.degree, type: check.reason.trim(), jobTitle: proposal.title, ...evidence },
+      support: signalIds.reduce((sum, id) => sum + (support[id] || 0), 0)
+    })
+  }
+  approved.sort((a, b) => Number(b.job.signalId === 'projet') - Number(a.job.signalId === 'projet')
+    || b.job.signalIds.length - a.job.signalIds.length || b.support - a.support)
+  if (signals.projet && approved[0]?.job.signalId !== 'projet') return { jobRecommendations: [], studyRecommendations: [] }
+  return enforceOrientationRecommendationQuality({
+    jobRecommendations: approved.map(({ job }) => job),
+    studyRecommendations: approved.map(({ study }) => study),
+    formationPreferences
+  })
+}
+
+export function enforceOrientationRecommendationQuality({ jobRecommendations, studyRecommendations, formationPreferences } = {}) {
+  const jobs = (Array.isArray(jobRecommendations) ? jobRecommendations : []).map(normalizeJob).filter(Boolean)
+  const studies = (Array.isArray(studyRecommendations) ? studyRecommendations : []).map(normalizeStudy).filter(Boolean)
   return {
-    jobRecommendations: jobs.slice(0, 6),
-    studyRecommendations: prioritizeStudiesByFormationPreferences(studies, formationPreferences).slice(0, 6)
+    jobRecommendations: uniqueByTitle(jobs, 'title').slice(0, 6),
+    studyRecommendations: prioritizeStudiesByFormationPreferences(uniqueByTitle(studies, 'degree'), formationPreferences).slice(0, 6)
   }
 }

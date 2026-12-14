@@ -1,8 +1,10 @@
 import axios from 'axios'
 import { API_BASE_URL } from './api'
 import { adminSupabase } from './adminSupabase'
+import { createSelectionActivity } from './selectionActivity'
 
 export const adminApi = axios.create({ baseURL: `${API_BASE_URL}/admin`, headers: { 'Content-Type': 'application/json' } })
+export const adminSelectionActivity = createSelectionActivity(adminApi, '/selection-activity')
 adminApi.interceptors.request.use(async (config) => {
   const { data } = await adminSupabase.auth.getSession()
   if (data.session?.access_token) config.headers.Authorization = `Bearer ${data.session.access_token}`

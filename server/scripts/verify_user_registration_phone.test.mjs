@@ -217,22 +217,22 @@ async function createPgFixture({ runTrigger = true, captchaResult = { ok: true }
       await pg.close()
     }
   }
+}
 
-  function registrationBody(email, userData = {}, extras = {}) {
-    return {
-      email,
-      password: 'password123',
-      acceptTerms: true,
-      acceptDataTransfer: true,
-      captchaToken: 'fixture-captcha-token',
-      userData: {
-        first_name: 'Camille',
-        last_name: 'Martin',
-        department: '75',
-        ...userData
-      },
-      ...extras
-    }
+function registrationBody(email, userData = {}, extras = {}) {
+  return {
+    email,
+    password: 'password123',
+    acceptTerms: true,
+    acceptDataTransfer: true,
+    captchaToken: 'fixture-captcha-token',
+    userData: {
+      first_name: 'Camille',
+      last_name: 'Martin',
+      department: '75',
+      ...userData
+    },
+    ...extras
   }
 }
 

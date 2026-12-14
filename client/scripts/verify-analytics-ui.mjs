@@ -38,6 +38,17 @@ async function prepare({ authenticated = false, ...options } = {}) {
   assert.ok(supabaseUrl, 'Supabase must be configured for the existing auth UI checks.')
   const storageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
   await context.addInitScript(({ authenticated, storageKey, user }) => {
+    const turnstileWidgets = new Map()
+    window.turnstile = {
+      render(_container, options) {
+        const id = turnstileWidgets.size + 1
+        turnstileWidgets.set(id, options)
+        queueMicrotask(() => options.callback('fixture-turnstile-token'))
+        return id
+      },
+      reset(id) { turnstileWidgets.get(id)?.callback('fixture-turnstile-token') },
+      remove(id) { turnstileWidgets.delete(id) }
+    }
     const dataLayer = []
     const push = dataLayer.push
     dataLayer.push = (...items) => {

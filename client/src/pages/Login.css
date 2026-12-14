@@ -343,6 +343,25 @@
   color: var(--ui-muted);
   font-size: inherit;
 }
+.turnstile-widget {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.turnstile-widget-control {
+  width: 100%;
+  min-width: 0;
+}
+.turnstile-widget-message {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.turnstile-widget-retry {
+  min-height: 40px;
+}
 .register-submit {
   width: 100%;
   min-width: 0 !important;

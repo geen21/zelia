@@ -244,6 +244,7 @@ CLIENT_URL=https://<your-domain-or-ip>
 SUPABASE_URL=<supabase-url>
 SUPABASE_ANON_KEY=<supabase-anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>
+TURNSTILE_SECRET_KEY=<cloudflare-turnstile-secret-key>
 BACKOFFICE_JORIS_USER_ID=<uuid-du-compte-joris-controle>
 BACKOFFICE_NICOLAS_USER_ID=<uuid-du-compte-nicolas-controle>
 JWT_SECRET=<jwt-secret>
@@ -291,8 +292,18 @@ cat <<'EOF' > client/.env.production
 VITE_SUPABASE_URL=<supabase-url>
 VITE_SUPABASE_ANON_KEY=<supabase-anon-key>
 VITE_API_URL=https://<your-domain-or-ip>/api
+VITE_TURNSTILE_SITE_KEY=<cloudflare-turnstile-site-key>
 EOF
 ```
+
+Le serveur doit recevoir le secret correspondant :
+
+```bash
+TURNSTILE_SECRET_KEY=<cloudflare-turnstile-secret-key>
+```
+
+Le nom d’action Turnstile utilisé pour l’inscription est `register`. La clé publique
+est intégrée au build ; le secret reste uniquement dans `server/.env`.
 
 ## 4. Install dependencies and build
 

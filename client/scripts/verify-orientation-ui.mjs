@@ -86,6 +86,17 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
   page.on('pageerror', (error) => state.errors.push(error.message))
   await context.addInitScript(({ authenticated, answered, savedAnswers, stayInPreferences }) => {
     window.tailwind = { config: {} }
+    const turnstileWidgets = new Map()
+    window.turnstile = {
+      render(_container, options) {
+        const id = turnstileWidgets.size + 1
+        turnstileWidgets.set(id, options)
+        queueMicrotask(() => options.callback('fixture-turnstile-token'))
+        return id
+      },
+      reset(id) { turnstileWidgets.get(id)?.callback('fixture-turnstile-token') },
+      remove(id) { turnstileWidgets.delete(id) }
+    }
     if (authenticated) {
       localStorage.setItem('token', 'orientation-fixture-token')
       if (!stayInPreferences) localStorage.setItem('orientation_resume_after_auth', 'analysis')
@@ -790,6 +801,7 @@ async function verifyQuestionnaire() {
         question_id: question.id, answer: getAnswerChoices(question)[0].answer
       }))
       assert.equal(state.registrations[0].questionnaireResponses, undefined)
+      assert.equal(state.registrations[0].captchaToken, 'fixture-turnstile-token')
       assert.equal(state.registrations[0].userData.study_location, 'near_home')
       assert.deepEqual(state.registrations[0].userData.study_departments, ['75'])
       assert.deepEqual(state.submissions[0].answers, expectedAnswers)

@@ -1748,9 +1748,13 @@
 @media (max-width: 360px) {
   .orientation-topbar:has(.flow-progress) { gap: 6px; padding-block: 7px; }
   .orientation-card.question-card { min-block-size: 104px; padding: 12px 16px; }
+  .question-stage:has(.question-milestone) { gap: 6px; padding-block: 10px 6px; }
+  .question-stage:has(.question-milestone) .question-card h1 { font-size: 20px; line-height: 1.12; }
+  .question-stage:has(.question-milestone) .orientation-actions.answer-scale { gap: 6px; }
+  .question-stage:has(.question-milestone) .scale-actions { gap: 4px; }
   .question-milestone { gap: 10px; padding: 6px 10px; }
-  .milestone-zelia-stage { width: 56px; height: 58px; }
-  .milestone-zelia-tilt { width: 48px; height: 48px; }
+  .milestone-zelia-stage { width: 48px; height: 50px; }
+  .milestone-zelia-tilt { width: 42px; height: 42px; }
   .milestone-zelia-avatar { margin-top: -7px; }
   .milestone-zelia-shadow { width: 34px; height: 6px; }
   .milestone-copy { gap: 2px; }

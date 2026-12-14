@@ -262,15 +262,15 @@ function getAxisLevel(score) {
 // `questions`: [{ id, category, options }], `answers`: { [questionId]: stored answer }
 export function computePersonaFromAnswers(questions, answers) {
   const questionList = Array.isArray(questions) ? questions : []
-  const independent = questionList.some(isIndependentQuestion)
+  const hasIndependentQuestions = questionList.some(isIndependentQuestion)
   const axisTotals = {}
   const interestTotals = {}
   let hasInterestDilemmas = false
 
   for (const question of questionList) {
     const parsed = parseAnswer(question, answers?.[question.id])
-    // Disliking one activity is not a vote for the other pole of an independent pair.
-    if (!parsed || (independent && parsed.signed < 0)) continue
+    // Only an explicit comparison makes disagreement vote for its other pole.
+    if (!parsed || (isIndependentQuestion(question) && parsed.signed < 0)) continue
     if (isInterestQuestion(question)) {
       if (parsed.alternative) {
         hasInterestDilemmas = true
@@ -307,7 +307,7 @@ export function computePersonaFromAnswers(questions, answers) {
     interests[code] = entry.count ? entry.sum / entry.count : 0
   }
   // Only legacy questionnaires infer C from the structured pole.
-  if (!independent && !interestTotals.C && axisTotals.creative_structured?.count) {
+  if (!hasIndependentQuestions && !interestTotals.C && axisTotals.creative_structured?.count) {
     interests.C = Math.max(0, -axisScores.creative_structured) / 2
   }
 

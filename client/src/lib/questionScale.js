@@ -1,7 +1,8 @@
 // Answer formats for the orientation questionnaire.
 // Shared by the client flow and server/routes/analysis.js: keep it dependency-free.
 //
-// v7 asks about one activity. The fifth answer is recorded but has no level or score.
+// v7 mixes independent activity questions with five explicit work-style comparisons.
+// The fifth answer is recorded but has no level or score.
 // v5/v6 embed the comparison in the statement. Agreement options include `alternative`:
 // disagreement favours that alternative, not an absolute lack of interest in both activities.
 // v4 dilemmas show two activities and store the selected activity.
@@ -27,6 +28,13 @@ export const AGREEMENT_LEVELS = [
 export const MAX_LEVEL = 3
 
 const LEGACY_STRENGTH_PREFIX = /^(Plutôt|Un peu|Clairement)\s*:\s*/i
+const WORK_STYLE_ALTERNATIVES = {
+  hands_mind: { mains: 'tete', tete: 'mains' },
+  solo_team: { solo: 'equipe', equipe: 'solo' },
+  creative_structured: { creatif: 'structure', structure: 'creatif' },
+  field_office: { terrain: 'bureau', bureau: 'terrain' },
+  risk_safety: { audace: 'securite', securite: 'audace' }
+}
 
 export function stripAnswerStrength(answer) {
   return String(answer ?? '').replace(LEGACY_STRENGTH_PREFIX, '').trim()
@@ -61,8 +69,25 @@ export function isAgreementQuestion(question) {
   return getLabelledOptions(question).some((option) => option.level !== undefined && option.level !== null)
 }
 
-export function isIndependentQuestion(question) {
+export function hasUnknownAnswer(question) {
   return getLabelledOptions(question).some((option) => option.label === UNKNOWN_ANSWER && option.level === null)
+}
+
+export function isComparativeQuestion(question) {
+  if (!isAgreementQuestion(question)) return false
+  const options = getLabelledOptions(question)
+  return options.some((option) => option.alternative) ||
+    (hasUnknownAnswer(question) && Boolean(WORK_STYLE_ALTERNATIVES[question?.category]))
+}
+
+export function isIndependentQuestion(question) {
+  return hasUnknownAnswer(question) && !isComparativeQuestion(question)
+}
+
+export function getQuestionAlternative(question, value) {
+  const explicit = getLabelledOptions(question).find((option) =>
+    option?.alternative && option?.value === value)?.alternative
+  return explicit || WORK_STYLE_ALTERNATIVES[question?.category]?.[value] || ''
 }
 
 export function isDilemmaQuestion(question) {
@@ -94,12 +119,13 @@ export function getAnswerChoices(question) {
     const choices = [...AGREEMENT_LEVELS].reverse().map((level, index) => {
       const option = options.find((candidate) => candidate.level != null && Number(candidate.level) === level.level)
       const label = option?.label || level.label
+      const alternative = option?.alternative || getQuestionAlternative(question, option?.value || value)
       return {
         index, answer: label, label, value: option?.value || value, level: level.level,
-        ...(option?.alternative ? { alternative: option.alternative } : {})
+        ...(alternative ? { alternative } : {})
       }
     })
-    if (isIndependentQuestion(question)) {
+    if (hasUnknownAnswer(question)) {
       choices.push({ index: choices.length, answer: UNKNOWN_ANSWER, label: UNKNOWN_ANSWER, value: null, level: null })
     }
     return choices
@@ -137,7 +163,9 @@ export function parseAnswer(question, answer) {
     const choice = getAnswerChoices(question).find((candidate) => candidate.answer === text)
     if (!choice?.value) return null
     return {
-      value: choice.value, level: choice.level, signed: choice.level >= 2 ? choice.level - 1 : choice.level - 2,
+      value: choice.value,
+      level: choice.level,
+      signed: choice.level >= 2 ? choice.level - 1 : choice.level - 2,
       ...(choice.alternative ? { alternative: choice.alternative } : {})
     }
   }

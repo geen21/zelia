@@ -1,11 +1,11 @@
 Brief de préparation de textes hors application – Gemini 3.1 Flash-Lite
 
-Rédige en français une courte phrase d’encouragement pour un questionnaire fictif de 20 questions indépendantes. Tutoiement, vocabulaire concret, pas de diagnostic, de compliments sur une aptitude, de métier ni d’injonction à répondre franchement. Ne réclame pas d’informations complémentaires. Une phrase par cas, 90 caractères maximum hors mention de progression.
+Rédige en français une courte phrase d’encouragement pour un questionnaire fictif de 20 questions : 5 comparaisons explicites de façon de travailler et 15 activités indépendantes. Tutoiement, vocabulaire concret, pas de diagnostic, de compliments sur une aptitude, de métier ni d’injonction à répondre franchement. Ne réclame pas d’informations complémentaires. Une phrase par cas, 90 caractères maximum hors mention de progression.
 
 Cas inventés :
 - À 5/20, croiser un style de travail et une activité approuvés, avec une variante si les réponses sont nuancées (« plutôt oui »).
 - À 10/20, reprendre une ou deux envies réellement exprimées dans la série 6–10, sans les opposer.
 - À 15/20, associer un style de travail confirmé et l’activité qui attire le plus l’élève.
-- À chaque palier, sans envie déclarée, encourager sans attribuer de préférence. « Je ne sais pas » ne livre aucun indice. Une réponse négative ne signifie pas que l’élève préfère une autre activité.
+- À chaque palier, sans envie déclarée, encourager sans attribuer de préférence. « Je ne sais pas » ne livre aucun indice. Une réponse négative sur une activité ne signifie pas que l’élève préfère une autre activité. Sur une comparaison explicite de façon de travailler, l’autre côté peut être repris parce qu’il est réellement annoncé dans la question.
 
 Retourne uniquement un tableau : cas fictif | proposition. Ne transforme aucun exemple en conseil d’études. Ne suppose ni prénom, ni âge, ni école, ni histoire personnelle.

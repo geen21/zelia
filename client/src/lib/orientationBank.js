@@ -1,4 +1,7 @@
-import { AGREEMENT_LEVELS, MAX_LEVEL, UNKNOWN_ANSWER, getPreferredActivity, isInterestQuestion } from './questionScale.js'
+import {
+  AGREEMENT_LEVELS, MAX_LEVEL, UNKNOWN_ANSWER, getPreferredActivity, getQuestionAlternative,
+  hasUnknownAnswer, isComparativeQuestion, isInterestQuestion
+} from './questionScale.js'
 
 export const ORIENTATION_QUESTION_LIMIT = 20
 const BANK_VERSION = 'v7'
@@ -11,12 +14,20 @@ const answerLabels = new Set([...AGREEMENT_LEVELS.map(({ label }) => label), UNK
 export function isCurrentOrientationBank(questions) {
   return Array.isArray(questions) && questions.length === ORIENTATION_QUESTION_LIMIT && questions.every((q, index) => {
     if (q?.id !== FIRST_QUESTION_ID + index || typeof q.contenu !== 'string' || !q.contenu.trim() ||
-        !Array.isArray(q.options) || q.options.length !== answerLabels.size || q.options.some((o) => o?.alternative)) return false
+        !Array.isArray(q.options) || q.options.length !== answerLabels.size) return false
     const yes = q.options.find((o) => o?.level === MAX_LEVEL)
     if (!yes?.value || typeof yes.activity !== 'string' || !yes.activity.trim()) return false
-    return q.options.some((o) => o?.label === UNKNOWN_ANSWER && o.level === null && !o.value && !o.activity) &&
-      AGREEMENT_LEVELS.every(({ label, level }) => q.options.some((o) =>
-        o?.level === level && o.label === label && o.value === yes.value && (level >= 2 ? o.activity === yes.activity : !o.activity)))
+    const alternative = getQuestionAlternative(q, yes.value)
+    if (isInterestQuestion(q) !== !isComparativeQuestion(q)) return false
+    return hasUnknownAnswer(q) && q.options.some((o) =>
+      o?.label === UNKNOWN_ANSWER && o.level === null && !o.value && !o.alternative && !o.activity) &&
+      AGREEMENT_LEVELS.every(({ label, level }) => q.options.some((o) => {
+        if (o?.level !== level || o.label !== label || o.value !== yes.value) return false
+        if (o.alternative && o.alternative !== alternative) return false
+        if (level >= 2) return o.activity === yes.activity
+        if (isInterestQuestion(q)) return !o.activity
+        return !o.activity || typeof o.activity === 'string'
+      }))
   })
 }
 

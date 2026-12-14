@@ -1,5 +1,8 @@
 import { computePersonaFromAnswers } from './personas.js'
-import { getAnswerChoiceIndex, getPreferredActivity, isInterestQuestion, parseAnswer } from './questionScale.js'
+import {
+  getAnswerChoiceIndex, getPreferredActivity, isComparativeQuestion, isIndependentQuestion,
+  isInterestQuestion, parseAnswer
+} from './questionScale.js'
 
 const MILESTONE_META = {
   5: { step: 5, badge: '5 / 20', tone: 'spark' },
@@ -8,7 +11,14 @@ const MILESTONE_META = {
 }
 
 function describe(picks) {
-  return picks.map(({ activity }) => activity.toLowerCase()).join(' et ')
+  return picks
+    .map(({ activity }) => String(activity || '')
+      .replace(/\s*\([^)]*\)/g, '')
+      .split(/\s*(?:,|;|\sou\s)\s*/i)[0]
+      .trim()
+      .toLowerCase())
+    .filter(Boolean)
+    .join(' et ')
 }
 
 function firstSteps(ranked) {
@@ -30,8 +40,13 @@ function halfway(ranked) {
 
 function lastSteps(questions, answers, ranked, counts) {
   const { axisStrength } = computePersonaFromAnswers(questions, answers)
-  const style = ranked.find(({ question: { category } }) =>
-    counts[category] >= 2 && ['nette', 'moderee'].includes(axisStrength[category]))
+  const mixedBank = questions.some(isIndependentQuestion) && questions.some(isComparativeQuestion)
+  const style = ranked.find(({ question }) => {
+    const comparison = isComparativeQuestion(question)
+    const minimumAnswers = comparison && mixedBank ? 1 : 2
+    return counts[question.category] >= minimumAnswers &&
+      ['nette', 'moderee'].includes(axisStrength[question.category])
+  })
   const interest = ranked.find(({ question }) => isInterestQuestion(question))
   const picks = [style, interest].filter(Boolean)
   return picks.length

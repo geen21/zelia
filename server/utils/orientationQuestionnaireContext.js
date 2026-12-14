@@ -1,5 +1,8 @@
 import { AXES, computePersonaFromAnswers } from '../../client/src/lib/personas.js'
-import { INTEREST_LABELS, getPreferredActivity, isDilemmaQuestion, isIndependentQuestion, parseAnswer, stripAnswerStrength } from '../../client/src/lib/questionScale.js'
+import {
+  INTEREST_LABELS, getPreferredActivity, isComparativeQuestion, isDilemmaQuestion,
+  isIndependentQuestion, parseAnswer, stripAnswerStrength, UNKNOWN_ANSWER
+} from '../../client/src/lib/questionScale.js'
 
 const approachLabels = {
   mains: 'Apprendre en pratiquant', tete: 'Prendre le temps de comprendre',
@@ -38,20 +41,24 @@ export const QUESTIONNAIRE_NUANCE_INSTRUCTION = `Dans les questionnaires v5 et v
 
 const INDEPENDENT_NUANCE_INSTRUCTION = `Chaque question porte sur une seule activité ou façon de travailler. Plusieurs envies peuvent coexister, sans avoir à les départager. Une réponse négative concerne uniquement l'activité citée : elle ne favorise aucune autre activité et n'exclut pas tout un secteur. Les « Je ne sais pas » sont ignorés. Ne déduis aucun trait d'un axe absent ou équilibré. Ces envies ne mesurent pas des aptitudes.`
 
+const MIXED_NUANCE_INSTRUCTION = `Les questions de catégorie interest portent chacune sur une activité : plusieurs envies peuvent coexister et une réponse négative ne favorise aucune autre activité. Les cinq questions de façon de travailler sont des comparaisons explicites : « Carrément » et « Plutôt oui » favorisent la première façon, « Pas du tout » et « Plutôt pas » favorisent précisément l'autre. Ces comparaisons décrivent le style de travail, jamais un secteur ou un métier. Les « Je ne sais pas » sont ignorés.`
+
 export function buildOrientationQuestionnaireContext(responses, searchProfile = {}, careerAspiration = '') {
   const questions = responses
     .filter((item) => item.questions)
     .map((item) => ({ ...item.questions, id: item.question_id }))
   const answers = Object.fromEntries(responses.map((item) => [item.question_id, item.response]))
-  const independent = questions.some(isIndependentQuestion)
+  const hasIndependentQuestions = questions.some(isIndependentQuestion)
+  const hasComparisons = questions.some(isComparativeQuestion)
+  const mixed = hasIndependentQuestions && hasComparisons
   const { persona, profile, axisScores, axisStrength, interests, topInterests, lowerPriorityInterests } = computePersonaFromAnswers(questions, answers)
   const answered = questions.filter((question) => parseAnswer(question, answers[question.id]))
   const measured = AXES.map((axis) => ({
     ...axis, count: answered.filter((q) => q.category === axis.id).length
-  })).filter((axis) => axis.count && (!independent || answered.some((q) =>
-    q.category === axis.id && getPreferredActivity(q, answers[q.id]))))
+  })).filter((axis) => axis.count && answered.some((q) =>
+    q.category === axis.id && (isComparativeQuestion(q) || getPreferredActivity(q, answers[q.id]))))
   const confirmedPoles = measured
-    .filter(({ id, count }) => count >= 2 && ['moderee', 'nette'].includes(axisStrength[id]))
+    .filter(({ id, count }) => count >= (mixed ? 1 : 2) && ['moderee', 'nette'].includes(axisStrength[id]))
     .sort((a, b) => Math.abs(axisScores[b.id]) - Math.abs(axisScores[a.id]))
     .map(({ id }) => profile[id])
   const strengths = confirmedPoles.slice(0, 4).map((pole) => strengthQualities[pole])
@@ -67,7 +74,7 @@ export function buildOrientationQuestionnaireContext(responses, searchProfile = 
     const response = answers[question.id]
     const parsed = parseAnswer(question, response)
     const interpretation = resolveInterpretation(question.interpretations, response)
-    if (independent) {
+    if (isIndependentQuestion(question)) {
       if (!parsed) continue
       observations.push(interpretation || `${question.content} — ${response}`)
       const activity = getPreferredActivity(question, response)
@@ -77,6 +84,7 @@ export function buildOrientationQuestionnaireContext(responses, searchProfile = 
       continue
     }
     if (!response || (!interpretation && !parsed)) continue
+    if (response === UNKNOWN_ANSWER && !parsed) continue
     // Older banks store the two sides in prose, including example occupations that were never selected.
     const preferred = getPreferredActivity(question, response)
     const activity = preferred
@@ -92,12 +100,12 @@ export function buildOrientationQuestionnaireContext(responses, searchProfile = 
     }
   }
   const evidence = buildEvidence(activities, searchProfile, careerAspiration)
-  if (independent || evidence) {
+  if (hasIndependentQuestions || evidence) {
     return {
       persona, strengths, axisSummary, observations, evidence, signals: evidence?.signals || {},
       requiresCareerDomain: !evidence,
-      nuanceInstruction: independent ? INDEPENDENT_NUANCE_INSTRUCTION : QUESTIONNAIRE_NUANCE_INSTRUCTION,
-      interestInstruction: (independent
+      nuanceInstruction: mixed ? MIXED_NUANCE_INSTRUCTION : hasIndependentQuestions ? INDEPENDENT_NUANCE_INSTRUCTION : QUESTIONNAIRE_NUANCE_INSTRUCTION,
+      interestInstruction: (hasIndependentQuestions
         ? `Seules les activités qui attirent l’élève figurent parmi les repères, par intensité. `
         : `Les activités choisies sont classées selon l’intensité de la préférence et sa famille de comparaisons. Une comparaison n’est pas une demande de pratiquer les deux activités. `)
         + `Croise-les avec les univers et le projet explicitement choisis, sans grille de secteurs prédéfinie. Les matières solides peuvent conforter une envie, pas en créer une. Les façons de travailler servent à nuancer le portrait, jamais à déduire un métier.`

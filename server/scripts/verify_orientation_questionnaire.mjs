@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { AGREEMENT_LEVELS, getAnswerChoices, getAnswerChoiceIndex, isDilemmaQuestion, parseAnswer, stripAnswerStrength } from '../../client/src/lib/questionScale.js'
+import {
+  AGREEMENT_LEVELS, getAnswerChoices, getAnswerChoiceIndex, isComparativeQuestion,
+  isDilemmaQuestion, parseAnswer, stripAnswerStrength
+} from '../../client/src/lib/questionScale.js'
 import { AXES, PERSONAS, computePersonaFromAnswers } from '../../client/src/lib/personas.js'
 import { currentProgressAnswers, hasDeclaredInterest, isCurrentOrientationBank } from '../../client/src/lib/orientationBank.js'
 import { questions as browserQuestions } from '../../client/scripts/fixtures/orientation-bank-v7.mjs'
@@ -398,30 +401,60 @@ try {
   assert.ok(isCurrentOrientationBank(apiBank))
   assert.equal(isCurrentOrientationBank(apiBank.map((q, i) => i === 3 ? { ...q, options: null } : q)), false)
   assert.equal(isCurrentOrientationBank(apiBank.map((q, i) => i === 3 ? { ...q, options: q.options.slice(0, 4) } : q)), false)
+  const publishedWithoutStoredAlternatives = apiBank.map((question) => ({
+    ...question,
+    options: question.options.map((option) => {
+      const current = { ...option }
+      delete current.alternative
+      if (question.category !== 'interest' && option.level != null && option.level < 2) current.activity = null
+      return current
+    })
+  }))
+  assert.ok(isCurrentOrientationBank(publishedWithoutStoredAlternatives))
+  assert.equal(parseAnswer(publishedWithoutStoredAlternatives[0], 'Pas du tout').alternative, 'tete')
+  assert.equal(computePersonaFromAnswers(
+    publishedWithoutStoredAlternatives,
+    { [publishedWithoutStoredAlternatives[0].id]: 'Pas du tout' }
+  ).profile.hands_mind, 'tete')
   assert.equal(new Set(v7.map(({ content }) => content)).size, 20)
   const interests = v7.filter((q) => q.category === 'interest')
-  assert.equal(interests.length, 10)
+  assert.equal(interests.length, 15)
   assert.deepEqual([...new Set(interests.map((q) => q.options[0].value))].sort(), ['A', 'C', 'E', 'I', 'R', 'S'])
   for (const axis of AXES) {
-    assert.deepEqual(v7.filter((q) => q.category === axis.id).map((q) => q.options[0].value).sort(), [...axis.poles].sort())
+    const [question] = v7.filter((q) => q.category === axis.id)
+    assert.ok(question)
+    assert.ok(isComparativeQuestion(question))
+    assert.deepEqual([question.options[0].value, question.options[0].alternative].sort(), [...axis.poles].sort())
   }
   const labels = ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout', 'Je ne sais pas']
   for (const question of v7) {
-    assert.ok(question.content.length <= 60 && question.content.endsWith(' ?'), question.content)
-    assert.doesNotMatch(question.content, /préfères|plutôt|plus .* qu| ou /i)
-    assert.ok(question.options.every((option) => !option.alternative))
+    assert.ok(question.content.endsWith(' ?'), question.content)
+    if (question.category === 'interest') {
+      assert.equal(isComparativeQuestion(question), false)
+      assert.ok(question.options.every((option) => !option.alternative))
+    } else {
+      assert.ok(isComparativeQuestion(question))
+      assert.ok(question.options.filter(({ level }) => level != null).every((option) =>
+        option.alternative && option.alternative !== option.value))
+    }
     const shuffled = { ...question, options: [...question.options].reverse() }
     assert.deepEqual(getAnswerChoices(shuffled).map(({ label }) => label), labels)
     for (const [index, response] of labels.entries()) {
       assert.equal(getAnswerChoiceIndex(question, response), index)
       assert.equal(parseAnswer(shuffled, response)?.signed, [2, 1, -1, -2, undefined][index])
       const result = buildOrientationQuestionnaireContext([{ question_id: question.id, questions: question, response }])
-      assert.deepEqual(result.observations, index === 4 ? [] : [question.interpretations[response]])
-      assert.deepEqual(result.strengths, [])
       const positiveInterest = question.category === 'interest' && index < 2
       assert.equal(hasDeclaredInterest([question], { [question.id]: response }), positiveInterest)
-      assert.equal(result.requiresCareerDomain, !positiveInterest)
-      assert.deepEqual(result.signals, positiveInterest ? { [`r${question.id}`]: question.options[3].activity } : {})
+      if (question.category === 'interest') {
+        assert.deepEqual(result.observations, index === 4 ? [] : [question.interpretations[response]])
+        assert.deepEqual(result.strengths, [])
+        assert.equal(result.requiresCareerDomain, !positiveInterest)
+        assert.deepEqual(result.signals, positiveInterest ? { [`r${question.id}`]: question.options[3].activity } : {})
+      } else {
+        assert.equal(result.observations.length, index === 4 ? 0 : 1)
+        assert.match(result.observations[0] || '', index === 4 ? /^$/ : /préférence/)
+        assert.deepEqual(result.strengths, [])
+      }
     }
   }
   const responsesFor = (answers) => v7.map((q) => ({
@@ -439,10 +472,13 @@ try {
   assert.equal(uncertain.axisSummary, '')
   assert.deepEqual(uncertain.signals, {}, 'No profession can be inferred from a refusal, a subject or an unanswered pole.')
   const unknown = Object.fromEntries(v7.map(({ id }) => [id, 'Je ne sais pas']))
-  assert.deepEqual(computePersonaFromAnswers(v7, { ...unknown, 814: 'Carrément' }).interests, {})
-  for (const id of [800, 802, 804, 806, 808]) {
-    const mixed = computePersonaFromAnswers(v7, { ...unknown, [id]: 'Carrément', [id + 10]: 'Carrément' })
-    assert.ok(Object.values(mixed.profile).every((pole) => pole === null), 'Two positive answers can coexist.')
+  assert.deepEqual(computePersonaFromAnswers(v7, { ...unknown, 804: 'Carrément' }).interests, {})
+  for (const axis of AXES) {
+    const question = v7.find((candidate) => candidate.category === axis.id)
+    const first = computePersonaFromAnswers(v7, { ...unknown, [question.id]: 'Carrément' })
+    const second = computePersonaFromAnswers(v7, { ...unknown, [question.id]: 'Pas du tout' })
+    assert.equal(first.profile[axis.id], question.options[3].value)
+    assert.equal(second.profile[axis.id], question.options[3].alternative)
   }
   for (const persona of PERSONAS) {
     const answers = Object.fromEntries(v7.map((q) => [q.id, q.category === 'interest' ? 'Je ne sais pas'
@@ -478,7 +514,7 @@ try {
   await assert.rejects(db.exec(migration), /already used/)
   await db.exec('ROLLBACK')
   assert.equal((await db.query('SELECT questionnaire_type FROM public.questions WHERE id = 400')).rows[0].questionnaire_type, 'other')
-  console.log('Orientation v3–v7: independent activities, unanswered preferences, scoring, idempotence and historical answers verified.')
+  console.log('Orientation v3–v7: explicit comparisons, independent activities, unanswered preferences, scoring, idempotence and historical answers verified.')
 } finally {
   await db.close()
 }

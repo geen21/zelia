@@ -6,7 +6,8 @@
    et [migrate_questions_v7.sql](server/database/migrate_questions_v7.sql) **avant** de déployer le serveur puis le client.
    Conserver la v6 pour les anciens clients et les réponses historiques. Vérifier que
    `GET /api/questionnaire/questions?type=inscription_v7&limit=20` renvoie les questions 800 à 819
-   avec cinq réponses chacune, dont « Je ne sais pas » sans score.
+   avec cinq réponses chacune, dont « Je ne sais pas » sans score. Cinq questions sont des comparaisons
+   explicites ; les quinze questions d’activité restent indépendantes.
    Les RPC de soumission et de réservation utilisent le rôle de service côté API uniquement.
    La migration est additive et réexécutable : pas de recalcul des anciens bilans (`orientation_attempt_id` nul).
 2. Tester avec un compte fictif : ouvrir deux onglets pendant la préparation, recharger,

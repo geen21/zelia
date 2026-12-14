@@ -311,7 +311,7 @@ function independentAnswers(values) {
 }
 
 test('v7 carries only explicit interests into both passes without requiring a domain', async (t) => {
-  const signalIds = ['r807']
+  const signalIds = ['r802']
   const { state, request } = await routeFixture(t, {
     answers: independentAnswers({ 802: 'Carrément', 803: 'Pas du tout', 807: 'Carrément', 809: 'Plutôt oui' }),
     reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
@@ -321,18 +321,19 @@ test('v7 carries only explicit interests into both passes without requiring a do
   assert.equal(response.status, 200)
   assert.equal(state.prompts.length, 2)
   for (const prompt of state.prompts) {
-    assert.match(prompt, /r807 : Programmer une application/)
-    assert.match(prompt, /r809 : Vendre un produit à un client/)
-    assert.doesNotMatch(prompt, /r802|r803|réparer un moteur|favorisent l'alternative/i)
+    assert.match(prompt, /r802 : Travailler dans l’informatique ou le numérique/)
+    assert.match(prompt, /r807 : Manipuler des chiffres, un budget ou de la finance/)
+    assert.match(prompt, /r809 : Travailler au contact de la nature ou des animaux/)
+    assert.doesNotMatch(prompt, /r803|Fabriquer, construire ou réparer/)
   }
-  assert.equal(state.writes[0].job_recommendations[0].signalLabel, 'Programmer une application')
+  assert.equal(state.writes[0].job_recommendations[0].signalLabel, 'Travailler dans l’informatique ou le numérique')
   assert.deepEqual(state.writes[0].skills_data.portrait.strengths, [])
 })
 
 test('v7 requires a domain instead of falling back to inferred jobs when no activity appeals', async (t) => {
   const signalIds = ['domaine1']
   const { state, request } = await routeFixture(t, {
-    answers: independentAnswers({ 800: 'Carrément', 801: 'Plutôt pas', 802: 'Plutôt oui', 805: 'Pas du tout' }),
+    answers: independentAnswers({ 800: 'Carrément', 801: 'Plutôt pas', 804: 'Plutôt oui', 805: 'Pas du tout' }),
     reply: (attempt) => attempt === 1 ? { ...draft, proposals: [{ ...proposal, signalIds }] }
       : { portraitFits: true, checks: [{ ...check, signalIds }] }
   })

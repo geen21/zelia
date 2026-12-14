@@ -525,19 +525,19 @@ async function verifyMilestones() {
   // Unit-check distinct personalized profiles across milestones 5, 10 and 15.
   {
     const scienceSolo = {
-      ...unknownAnswers, 801: 'Pas du tout', 802: 'Carrément', 803: 'Carrément',
+      ...unknownAnswers, 800: 'Pas du tout', 801: 'Pas du tout', 802: 'Carrément', 803: 'Pas du tout',
       805: 'Pas du tout', 807: 'Plutôt oui', 809: 'Plutôt oui', 812: 'Plutôt pas'
     }
     const m5 = getOrientationMilestone(questions, scienceSolo, 5)
     const m10 = getOrientationMilestone(questions, scienceSolo, 10)
     const m15 = getOrientationMilestone(questions, scienceSolo, 15)
-    assert.match(m5.text, /travailler en autonomie.*expériences scientifiques/i)
-    assert.match(m10.text, /vendre un produit.*programmer une application/i)
-    assert.match(m15.text, /travailler en autonomie.*expériences scientifiques/i)
+    assert.match(m5.text, /comprendre la théorie.*travailler dans l’informatique/i)
+    assert.match(m10.text, /nature.*chiffres|chiffres.*nature/i)
+    assert.match(m15.text, /comprendre la théorie.*travailler dans l’informatique/i)
     const digital = { ...scienceSolo, 803: 'Plutôt pas', 809: 'Je ne sais pas' }
     const digitalText = getOrientationMilestone(questions, digital, 15).text
-    assert.match(digitalText, /programmer une application/i)
-    assert.doesNotMatch(digitalText, /scientifiques|vendre|réparer/i)
+    assert.match(digitalText, /travailler dans l’informatique/i)
+    assert.doesNotMatch(digitalText, /nature|fabriquer|construire/i)
     assert.equal(getOrientationMilestone(questions, { ...unknownAnswers, 805: undefined }, 10), null)
     assert.equal(getOrientationMilestone(questions, scienceSolo, 4), null)
     assert.equal(getOrientationMilestone(questions, scienceSolo, 20), null)
@@ -579,7 +579,11 @@ async function verifyMilestones() {
         await expect(status).toContainText(`${n} / 20`)
         await expect(status).toContainText(neutral
           ? { 5: 'cinq premières réponses', 10: 'Il reste dix questions', 15: 'explorer différents univers' }[n]
-          : { 5: 'faire des expériences scientifiques', 10: 'vendre un produit à un client et programmer une application', 15: 'enseigner une matière à des élèves' }[n])
+          : {
+            5: 'travailler en équipe et fabriquer',
+            10: 'travailler au contact de la nature et manipuler des chiffres',
+            15: 'travailler dans un bureau et organiser des événements'
+          }[n])
         const avatar = status.locator('img.milestone-zelia-avatar')
         await expect(avatar).toBeVisible()
         await expect(avatar).toHaveAttribute('alt', '')
@@ -622,7 +626,7 @@ async function verifyMilestones() {
       await context.close()
     }
   }
-  console.log('v7 milestones: explicit interests and no opinion at 5/10/15, offline, mobile, focus, reduced motion, back and reload verified.')
+  console.log('v7 milestones: selected comparison sides, explicit interests and no opinion at 5/10/15, offline, mobile, focus, reduced motion, back and reload verified.')
 }
 
 if (process.argv.includes('--milestones-only')) {
@@ -1201,7 +1205,11 @@ if (process.argv.includes('--questionnaire-only')) {
 try {
   const resultNames = process.argv.filter((arg) => arg.startsWith('--result=')).map((arg) => arg.slice('--result='.length))
   if (!resultNames.length) await verifyQuestionnaire()
-  const evidence = { signalId: 'r807', signalIds: ['r807', 'domaine1'], signalLabel: 'Programmer une application' }
+  const evidence = {
+    signalId: 'r802',
+    signalIds: ['r802', 'domaine1'],
+    signalLabel: 'Travailler dans l’informatique ou le numérique'
+  }
   const reviewedJob = { ...evidence, title: 'Développeur web', training: 'Licence informatique', skills: ['Programmation', 'Tests', 'Algorithmique'] }
   const scenarios = [
     { name: 'reviewed', viewport: { width: 320, height: 568 }, populated: true, noPartners: true, formationPreferences: ['licence'], jobRecommendations: [reviewedJob] },
@@ -1304,7 +1312,7 @@ try {
       }))
       // Prevent the optional CDN Tailwind script from being needed by this test.
       window.tailwind = { config: {} }
-    }, { savedAnswers: reviewed ? { ...unknownAnswers, 807: 'Carrément' } : savedAnswers, formationPreferences: scenario.formationPreferences || ['bts'], reviewed })
+    }, { savedAnswers: reviewed ? { ...unknownAnswers, 802: 'Carrément' } : savedAnswers, formationPreferences: scenario.formationPreferences || ['bts'], reviewed })
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
       if (url.hostname === 'api.dicebear.com') return route.fulfill({ contentType: 'image/svg+xml', body: avatarFixture })

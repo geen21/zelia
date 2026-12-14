@@ -426,7 +426,7 @@ try {
     assert.ok(isComparativeQuestion(question))
     assert.deepEqual([question.options[0].value, question.options[0].alternative].sort(), [...axis.poles].sort())
   }
-  const labels = ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout', 'Je ne sais pas']
+  const labels = ['Carrément', 'Plutôt oui', 'Je ne sais pas', 'Plutôt pas', 'Pas du tout']
   for (const question of v7) {
     assert.ok(question.content.endsWith(' ?'), question.content)
     if (question.category === 'interest') {
@@ -441,18 +441,20 @@ try {
     assert.deepEqual(getAnswerChoices(shuffled).map(({ label }) => label), labels)
     for (const [index, response] of labels.entries()) {
       assert.equal(getAnswerChoiceIndex(question, response), index)
-      assert.equal(parseAnswer(shuffled, response)?.signed, [2, 1, -1, -2, undefined][index])
+      assert.equal(parseAnswer(shuffled, response)?.signed, [2, 1, undefined, -1, -2][index])
       const result = buildOrientationQuestionnaireContext([{ question_id: question.id, questions: question, response }])
       const positiveInterest = question.category === 'interest' && index < 2
       assert.equal(hasDeclaredInterest([question], { [question.id]: response }), positiveInterest)
       if (question.category === 'interest') {
-        assert.deepEqual(result.observations, index === 4 ? [] : [question.interpretations[response]])
+        assert.deepEqual(result.observations, index === 2 ? [] : [question.interpretations[response]])
         assert.deepEqual(result.strengths, [])
         assert.equal(result.requiresCareerDomain, !positiveInterest)
-        assert.deepEqual(result.signals, positiveInterest ? { [`r${question.id}`]: question.options[3].activity } : {})
+        assert.deepEqual(result.signals, positiveInterest
+          ? { [`r${question.id}`]: question.options.find((option) => option.level === 3).activity }
+          : {})
       } else {
-        assert.equal(result.observations.length, index === 4 ? 0 : 1)
-        assert.match(result.observations[0] || '', index === 4 ? /^$/ : /préférence/)
+        assert.equal(result.observations.length, index === 2 ? 0 : 1)
+        assert.match(result.observations[0] || '', index === 2 ? /^$/ : /préférence/)
         assert.deepEqual(result.strengths, [])
       }
     }
@@ -475,10 +477,11 @@ try {
   assert.deepEqual(computePersonaFromAnswers(v7, { ...unknown, 804: 'Carrément' }).interests, {})
   for (const axis of AXES) {
     const question = v7.find((candidate) => candidate.category === axis.id)
+    const strongest = question.options.find((option) => option.level === 3)
     const first = computePersonaFromAnswers(v7, { ...unknown, [question.id]: 'Carrément' })
     const second = computePersonaFromAnswers(v7, { ...unknown, [question.id]: 'Pas du tout' })
-    assert.equal(first.profile[axis.id], question.options[3].value)
-    assert.equal(second.profile[axis.id], question.options[3].alternative)
+    assert.equal(first.profile[axis.id], strongest.value)
+    assert.equal(second.profile[axis.id], strongest.alternative)
   }
   for (const persona of PERSONAS) {
     const answers = Object.fromEntries(v7.map((q) => [q.id, q.category === 'interest' ? 'Je ne sais pas'
@@ -487,6 +490,15 @@ try {
   }
   await db.query('INSERT INTO public.user_responses VALUES ($1, $2)', [803, 'Je ne sais pas'])
   const withV7Responses = (await db.query('SELECT * FROM public.user_responses ORDER BY question_id')).rows
+  await db.exec(`UPDATE public.questions SET options = (
+    SELECT jsonb_agg(option_value ORDER BY
+      CASE option_value ->> 'label'
+        WHEN 'Pas du tout' THEN 0 WHEN 'Plutôt pas' THEN 1
+        WHEN 'Plutôt oui' THEN 2 WHEN 'Carrément' THEN 3
+        ELSE 4
+      END)
+    FROM jsonb_array_elements(options) existing(option_value)
+  ) WHERE questionnaire_type = 'inscription_v7'`)
   await db.exec(v7Migration)
   assert.deepEqual((await db.query(v7Query)).rows, v7)
   assert.deepEqual((await db.query('SELECT * FROM public.questions WHERE id < 800 ORDER BY id')).rows, beforeV7)

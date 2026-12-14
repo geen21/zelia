@@ -59,9 +59,10 @@ message text, activity family or copy-selection signal is sent.
 | `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
 
 `orientation_answer_position` is the displayed position, not the scoring value.
-For `orientation_question_format: agreement`, positions 1-4 are "Carrement",
-"Plutot oui", "Plutot pas", "Pas du tout". In v7, `orientation_answer_count: 5`
-includes "Je ne sais pas" at position 5. This advances the test without a score.
+For `orientation_question_format: agreement`, positions 1, 2, 4 and 5 are
+"Carrement", "Plutot oui", "Plutot pas" and "Pas du tout". In v7,
+`orientation_answer_count: 5` includes "Je ne sais pas" at position 3, between
+the positive and negative answers. This advances the test without a score.
 For v7 work-style comparisons only, disagreement selects the stated alternative;
 for activity questions it does not imply any other preference. Dilemma/legacy questions have two
 choices, identified by `orientation_answer_count: 2` and format `dilemma` or

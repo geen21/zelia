@@ -61,8 +61,13 @@ BEGIN
    'interest', 'E', 'Travailler dans le droit, la justice ou la sécurité', NULL, NULL),
       (819, 'Tu aimerais un métier physique ou lié au sport ?',
        'interest', 'R', 'Exercer un métier physique ou lié au sport', NULL, NULL)
-    ), levels (label, level) AS (
-      VALUES ('Pas du tout', 0), ('Plutôt pas', 1), ('Plutôt oui', 2), ('Carrément', 3), ('Je ne sais pas', NULL)
+    ), levels (label, level, display_order) AS (
+      VALUES
+        ('Carrément', 3, 0),
+        ('Plutôt oui', 2, 1),
+        ('Je ne sais pas', NULL, 2),
+        ('Plutôt pas', 1, 3),
+        ('Pas du tout', 0, 4)
     )
     SELECT statements.id, statements.content, statements.category,
       (SELECT jsonb_agg(jsonb_build_object(
@@ -73,7 +78,7 @@ BEGIN
           WHEN level >= 2 THEN activity
           WHEN level IS NOT NULL AND opposite_activity IS NOT NULL THEN opposite_activity
         END
-      ) ORDER BY level NULLS LAST) FROM levels) AS options,
+      ) ORDER BY display_order) FROM levels) AS options,
       (SELECT jsonb_object_agg(label, CASE
         WHEN level = 3 THEN 'Envie nette : ' || activity || '.'
         WHEN level = 2 THEN 'Envie modérée : ' || activity || '.'
@@ -93,8 +98,17 @@ BEGIN
       FROM public.user_responses response
       JOIN public.questions question ON question.id = response.question_id
       WHERE response.question_id = desired.id
-        AND (question.content, question.category, question.options, question.interpretations)
-          IS DISTINCT FROM (desired.content, desired.category, desired.options, desired.interpretations)
+        AND (
+          (question.content, question.category, question.interpretations)
+            IS DISTINCT FROM (desired.content, desired.category, desired.interpretations)
+          OR (
+            SELECT jsonb_agg(option_value ORDER BY option_value ->> 'label')
+            FROM jsonb_array_elements(question.options) existing(option_value)
+          ) IS DISTINCT FROM (
+            SELECT jsonb_agg(option_value ORDER BY option_value ->> 'label')
+            FROM jsonb_array_elements(desired.options) incoming(option_value)
+          )
+        )
     ) THEN
       RAISE EXCEPTION 'inscription_v7 already has answers; create a new questionnaire version before changing its definitions';
     END IF;

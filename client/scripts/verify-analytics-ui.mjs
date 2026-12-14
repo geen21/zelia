@@ -162,7 +162,7 @@ try {
     await page.clock.install()
     for (let index = 0; index < questions.length; index += 1) {
       await expect(page.locator('.flow-step-label')).toHaveText(`Question ${index + 1} / 20`)
-      await page.locator('.scale-choice').nth(index === 19 ? 4 : 0).evaluate((button) => { button.click(); button.click() })
+      await page.locator('.scale-choice').nth(index === 19 ? 2 : 0).evaluate((button) => { button.click(); button.click() })
       await page.clock.runFor(160)
     }
     await expect(page.locator('.choice-card')).toBeVisible()
@@ -180,7 +180,7 @@ try {
     assert.deepEqual(state.events.filter((event) => event.event === 'orientation_micro_step_completed')
       .map((event) => event.orientation_micro_step),
     ['school_level', 'strong_subjects', 'grade_confidence', 'formation_preferences', 'study_location', 'career_domains'])
-    assert.equal(last(state, 'orientation_question_answered').orientation_answer_position, 5)
+    assert.equal(last(state, 'orientation_question_answered').orientation_answer_position, 3)
     assert.equal(last(state, 'orientation_question_answered').orientation_answer_count, 5)
     assert.equal(last(state, 'orientation_question_answered').orientation_questionnaire, 'inscription_v7')
     await page.getByLabel('Prénom', { exact: true }).fill('Camille')

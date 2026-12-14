@@ -102,7 +102,8 @@ export function isDilemmaQuestion(question) {
 }
 
 // Ordered choices shown to the student (left to right / top to bottom).
-// Agreement levels remain 0..3 for scoring, but are displayed strongest first.
+// Agreement levels remain 0..3 for scoring; positives come first, uncertainty sits
+// in the middle, then negatives. Legacy questionnaires keep their original order.
 // `level` 0..3 drives the colour; legacy two-option questions use levels 0 and 3.
 export function getAnswerChoices(question) {
   const options = getLabelledOptions(question)
@@ -126,7 +127,10 @@ export function getAnswerChoices(question) {
       }
     })
     if (hasUnknownAnswer(question)) {
-      choices.push({ index: choices.length, answer: UNKNOWN_ANSWER, label: UNKNOWN_ANSWER, value: null, level: null })
+      choices.splice(2, 0, {
+        index: 2, answer: UNKNOWN_ANSWER, label: UNKNOWN_ANSWER, value: null, level: null
+      })
+      return choices.map((choice, index) => ({ ...choice, index }))
     }
     return choices
   }

@@ -15,7 +15,7 @@ const output = join(tmpdir(), 'zelia-orientation-tests')
 await mkdir(output, { recursive: true })
 const firstStatement = questions[0].contenu
 const longStatement = questions[1].contenu
-const answerLabels = ['Carrément', 'Plutôt oui', 'Plutôt pas', 'Pas du tout', 'Je ne sais pas']
+const answerLabels = ['Carrément', 'Plutôt oui', 'Je ne sais pas', 'Plutôt pas', 'Pas du tout']
 const savedAnswers = Object.fromEntries(questions.map((q) => [q.id, getAnswerChoices(q)[0].answer]))
 const unknownAnswers = Object.fromEntries(questions.map((q) => [q.id, 'Je ne sais pas']))
 const journeyAnalysis = { personalityAnalysis: 'Profil concret.', skillsAssessment: 'Précision.', jobRecommendations: [], studyRecommendations: [] }
@@ -567,7 +567,7 @@ async function verifyMilestones() {
         await expect(step).toHaveText(`Question ${n} / 20`)
         await expect(page.locator('.scale-choice')).toHaveText(answerLabels)
         await page.clock.runFor(160) // Ordinary repeat-tap guard; independent of the milestone animation.
-        await page.keyboard.press(neutral ? '5' : n === 2 ? '4' : '1')
+        await page.keyboard.press(neutral ? '3' : n === 2 ? '4' : '1')
         if (n === 20) break
         await expect(step).toHaveText(`Question ${n + 1} / 20`)
         const nextHeading = page.getByRole('heading', { level: 1, name: questions[n].contenu, exact: true })
@@ -856,7 +856,7 @@ async function verifyQuestionnaire() {
       await expect(stepLabel).toHaveText('Question 3 / 20')
       await expect(page.locator('.scale-choice').first()).toBeEnabled()
       await expect(page.locator('.scale-choice').first()).toHaveAttribute('aria-pressed', 'true')
-      const changedChoice = await page.locator('.scale-choice').last().boundingBox()
+      const changedChoice = await page.locator('.scale-choice').nth(2).boundingBox()
       await page.touchscreen.tap(changedChoice.x + changedChoice.width / 2, changedChoice.y + changedChoice.height / 2)
       await page.clock.runFor(250)
       await expect(stepLabel).toHaveText('Question 4 / 20')
@@ -948,7 +948,7 @@ async function verifyQuestionnaire() {
       }
       await assertStageLayout(page, questionLayout)
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('answers_progress')).answers[800]), 'Pas du tout')
-      assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 4)
+      assert.equal(await page.evaluate(() => window.dataLayer.filter((item) => item?.event === 'orientation_question_answered').at(-1).orientation_answer_position), 5)
       await page.getByRole('button', { name: 'Revenir en arrière' }).click()
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
       await expect(page.locator('.question-prompt')).toHaveCount(0)

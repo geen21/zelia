@@ -26,17 +26,6 @@ async function prepare(viewport, { cached = false, consent = false, reducedMotio
   await context.addInitScript(({ cached, consent, answers, origin }) => {
     if (window !== window.top || location.origin !== origin) return
     window.tailwind = { config: {} }
-    const turnstileWidgets = new Map()
-    window.turnstile = {
-      render(_container, options) {
-        const id = turnstileWidgets.size + 1
-        turnstileWidgets.set(id, options)
-        queueMicrotask(() => options.callback('fixture-turnstile-token'))
-        return id
-      },
-      reset(id) { turnstileWidgets.get(id)?.callback('fixture-turnstile-token') },
-      remove(id) { turnstileWidgets.delete(id) }
-    }
     if (cached) {
       localStorage.setItem('answers_cache', JSON.stringify({ answers }))
       localStorage.setItem('answers_progress', JSON.stringify({ version: 'orientation-flow-v7-20', answers: { 800: 'Je ne sais pas' } }))

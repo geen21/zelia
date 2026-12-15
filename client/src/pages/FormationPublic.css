@@ -851,6 +851,31 @@
   cursor: pointer;
 }
 
+.fp-pagination {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.fp-pagination a,
+.fp-pagination span {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink);
+  font-weight: 700;
+}
+
+.fp-pagination a:hover,
+.fp-pagination [aria-current] {
+  background: var(--ui-lime);
+}
+
 @media (max-width: 960px) {
   .fp-grid {
     grid-template-columns: minmax(0, 1fr);

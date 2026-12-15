@@ -10,15 +10,18 @@ import { withZeliaUtm } from '../../lib/outboundUrl.js'
 import Chart from 'react-apexcharts'
 import chartLocale from 'apexcharts/dist/locales/fr.json'
 import AdminSchoolAccess, { PartnerDashboardLink, SchoolDashboardActions } from './AdminSchoolAccess'
-import { DEPARTMENTS, getDepartmentCode } from '../../lib/departments.js'
+import { DEPARTMENTS, getDepartmentCodes } from '../../lib/departments.js'
 import { ORIENTATION_FEEDBACK_QUESTION_ID, orientationFeedbackLabel, parseOrientationFeedback } from '../../lib/orientationFeedback.js'
 
 export const dateLabel = (value) => value ? new Date(value).toLocaleDateString('fr-FR') : '—'
 export const nameLabel = (row) => [row.first_name,row.last_name].filter(Boolean).join(' ') || row.email || 'Sans nom'
 const departmentLabel = (value) => {
-  const code = getDepartmentCode(value)
-  const entry = code ? DEPARTMENTS.find(([item]) => item === code) : null
-  return entry ? `${entry[0]} — ${entry[1]}` : value || '—'
+  const codes = getDepartmentCodes(value)
+  if (!codes.length) return Array.isArray(value) ? '—' : value || '—'
+  return codes.map((code) => {
+    const entry = DEPARTMENTS.find(([item]) => item === code)
+    return entry ? `${entry[0]} — ${entry[1]}` : code
+  }).join(' · ')
 }
 
 function uiToken(name) {
@@ -257,7 +260,7 @@ export function AdminUsers() {
   const [activity,setActivity] = useState('all')
   const [selected,setSelected] = useState(null)
   const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
-  return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => row.account_type === 'school' ? '—' : <Badge active={Boolean(row.is_active_student)}>{row.is_active_student ? 'Actif' : 'Non actif'}</Badge> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
+  return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_codes?.length ? row.department_codes : row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => row.account_type === 'school' ? '—' : <Badge active={Boolean(row.is_active_student)}>{row.is_active_student ? 'Actif' : 'Non actif'}</Badge> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
     {selected && <RecordPanel key={selected.row.id} title={nameLabel(selected.row)} path={`/users/${selected.row.id}`} onClose={() => setSelected(null)}>{(data,refresh) => <>
       <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : data.user.is_active_student ? 'Actif (≥ 1 formation validée)' : 'Non actif'}</dd><dt>Autorisation générale de partage</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd>
       </dl>

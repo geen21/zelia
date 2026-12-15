@@ -6,6 +6,7 @@ import { createPartnerDashboardRouter, createPartnerManagementRouter } from './p
 import { partnerPortalMessages } from '../utils/schoolDashboard.js'
 import { waitForSelectionActivity } from '../utils/selectionActivity.js'
 import { getDepartmentCode } from '../../client/src/lib/departments.js'
+import { createAdminEmailRouter } from '../email/routes.js'
 
 const profileFields = ['first_name','last_name','age','department','school','phone_number']
 const schoolFields = ['name','email','contact_first_name','contact_last_name']
@@ -42,7 +43,7 @@ function validatePartnerPatch(body, required = []) {
   return patch
 }
 
-export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin, isProtectedAdmin }) {
+export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin, isProtectedAdmin, emailOptions }) {
   const router = express.Router()
   router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   router.use(authenticateToken, requirePlatformAdmin)
@@ -50,6 +51,7 @@ export function createAdminRouter({ db, authenticateToken, requirePlatformAdmin,
     if (!db) return res.status(503).json({ error: 'ADMIN_SERVICE_UNAVAILABLE', message: 'Service administrateur indisponible.' })
     next()
   })
+  router.use('/email', createAdminEmailRouter({ db, ...emailOptions }))
   router.use('/schools/:companyId/dashboard', createPartnerDashboardRouter({ db, authenticateToken, admin: true }))
   router.use('/portal', createPartnerManagementRouter({ db, clientUrl: process.env.CLIENT_URL }))
 

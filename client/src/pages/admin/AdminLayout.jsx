@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { PiSquaresFour, PiUsers, PiBuildings, PiGraduationCap, PiHandshake, PiEnvelope, PiBookOpenText, PiChartBar, PiClockCounterClockwise, PiSignOut, PiList, PiX } from 'react-icons/pi'
+import { PiSquaresFour, PiUsers, PiBuildings, PiGraduationCap, PiHandshake, PiEnvelope, PiBookOpenText, PiChartBar, PiClockCounterClockwise, PiSignOut, PiList, PiX, PiFlowArrow } from 'react-icons/pi'
 import { adminSupabase } from '../../lib/adminSupabase'
 import { adminApi, adminError } from '../../lib/adminApi'
 import './Admin.css'
@@ -11,6 +11,7 @@ const sections = [
   ['ecoles', 'Écoles', PiBuildings], ['inscriptions-ecoles', 'Inscriptions écoles', PiEnvelope],
   ['kit-parents', 'Kit parents', PiBookOpenText],
   ['formations', 'Formations', PiGraduationCap],
+  ['automatisations-email', 'Studio emails', PiFlowArrow],
   ['demandes-informations', 'Demandes d’informations', PiEnvelope],
   ['partenaires', 'Partenaires', PiHandshake], ['resultats', 'Résultats', PiChartBar],
   ['rendez-vous', 'Rendez-vous conseillers', PiClockCounterClockwise],

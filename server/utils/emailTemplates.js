@@ -4,8 +4,10 @@ const colors = { ink: '#15151b', muted: '#505663', cream: '#fffbf7', lime: '#c1f
 export const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
-function layout({ preheader, body, footerNote }) {
-  const footer = footerNote || 'Vous recevez cet email car un accès à l’espace écoles Zélia a été créé pour cette adresse.'
+export function emailLayout({ preheader, body, footerNote }) {
+  const footer = footerNote === undefined || footerNote === null
+    ? 'Vous recevez cet email car un accès à l’espace écoles Zélia a été créé pour cette adresse.'
+    : String(footerNote)
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -39,13 +41,15 @@ ${escapeHtml(footer)}
 </html>`
 }
 
-function button(href, label) {
+export function emailButton(href, label) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">
 <tr><td style="background:${colors.lime};border:2px solid ${colors.ink};border-radius:999px;">
 <a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:${colors.ink};text-decoration:none;">${escapeHtml(label)}</a>
 </td></tr>
 </table>`
 }
+
+export const emailColors = colors
 
 export function schoolInvitationEmail({ actionLink, schoolName, role, validityDays = 7 }) {
   const school = schoolName ? `<strong>${escapeHtml(schoolName)}</strong>` : 'votre établissement'
@@ -60,12 +64,12 @@ export function schoolInvitationEmail({ actionLink, schoolName, role, validityDa
 <h1 style="margin:20px 0 12px 0;font-size:26px;line-height:32px;font-weight:800;color:${colors.ink};">Bienvenue sur Zélia 👋</h1>
 <p style="margin:0 0 12px 0;font-size:16px;line-height:24px;color:${colors.ink};">${intro}</p>
 <p style="margin:0;font-size:16px;line-height:24px;color:${colors.muted};">Vous pourrez y suivre les élèves intéressés par vos formations, gérer vos demandes et inviter votre équipe.</p>
-${button(actionLink, 'Activer mon accès')}
+${emailButton(actionLink, 'Activer mon accès')}
 <p style="margin:0 0 8px 0;font-size:14px;line-height:21px;color:${colors.muted};">Vous choisirez votre mot de passe à l’étape suivante. ${validityNotice}</p>
 <p style="margin:20px 0 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;line-height:18px;color:${colors.muted};">Le lien a expiré ? Demandez un nouvel email depuis la page de connexion de l’espace écoles (« Recevoir un nouveau lien »).</p>`
   return {
     subject: 'Votre accès à l’espace écoles Zélia',
-    html: layout({ preheader: 'Activez votre accès à l’espace écoles Zélia.', body })
+    html: emailLayout({ preheader: 'Activez votre accès à l’espace écoles Zélia.', body })
   }
 }
 
@@ -76,11 +80,11 @@ export function parentKitEmail({ firstName, downloadUrl }) {
 <h1 style="margin:20px 0 12px 0;font-size:26px;line-height:32px;font-weight:800;color:${colors.ink};">Votre kit de l’allié orientation est prêt</h1>
 <p style="margin:0 0 12px 0;font-size:16px;line-height:24px;color:${colors.ink};">${greeting}</p>
 <p style="margin:0 0 12px 0;font-size:16px;line-height:24px;color:${colors.muted};">Merci pour votre demande ! Retrouvez ci-dessous vos 7 fiches pratiques, les 8 dates clés Parcoursup 2027 et les 3 prompts IA prêts à copier pour accompagner votre ado sans conflit.</p>
-${button(downloadUrl, 'Télécharger le kit (PDF)')}
+${emailButton(downloadUrl, 'Télécharger le kit (PDF)')}
 <p style="margin:0;font-size:14px;line-height:21px;color:${colors.muted};">Besoin d’aller plus loin avec une session d’une heure en direct ? Répondez simplement à cet email ou écrivez à <a href="mailto:nicolas.wiegele@zelia.io" style="color:${colors.ink};font-weight:700;">nicolas.wiegele@zelia.io</a>.</p>`
   return {
     subject: 'Votre kit gratuit Zélia — Le kit de l’allié orientation (PDF)',
-    html: layout({
+    html: emailLayout({
       preheader: 'Téléchargez votre PDF : 7 fiches pratiques, 8 dates Parcoursup 2027 et 3 prompts IA.',
       body,
       footerNote: 'Vous recevez cet email suite à votre demande du kit parents sur zelia.io. Pour vous désinscrire, répondez simplement « STOP ».'
@@ -112,7 +116,7 @@ ${detailsHtml}
 <p style="margin:0;font-size:13px;line-height:20px;color:${colors.muted};">Vous pouvez répondre directement à cet email pour contacter ${escapeHtml(fullName || email)}.</p>`
   return {
     subject: `[Zélia Écoles] Demande de démo — ${schoolName}`,
-    html: layout({
+    html: emailLayout({
       preheader: `${fullName || email} (${schoolName}) souhaite une démo de l'espace écoles Zélia.`,
       body,
       footerNote: 'Notification automatique envoyée depuis la page Écoles sur zelia.io.'

@@ -363,6 +363,7 @@ try {
   assert.equal((await db.query("SELECT public.backoffice_normalize_department('6') AS code")).rows[0].code,'06')
   assert.equal((await db.query("SELECT public.backoffice_normalize_department('2a') AS code")).rows[0].code,'2A')
   assert.equal((await db.query("SELECT public.backoffice_normalize_department('inconnu') AS code")).rows[0].code,null)
+  assert.deepEqual((await db.query(`SELECT public.backoffice_normalize_departments('["75","06","75"]') AS codes`)).rows[0].codes,['75','06'])
   await db.exec(`
     INSERT INTO public.profiles(id,first_name,department) VALUES
       ('55555555-5555-4555-8555-555555555555','Older','75'),
@@ -370,6 +371,8 @@ try {
     ON CONFLICT (id) DO UPDATE SET department = EXCLUDED.department;
     INSERT INTO public.informations_complementaires(user_id,question_id,answer_text,created_at) VALUES
       ('77777777-7777-4777-8777-777777777777','orientation_department_name','Rhône',now()),
+      ('77777777-7777-4777-8777-777777777777','orientation_study_location','near_home',now()),
+      ('77777777-7777-4777-8777-777777777777','orientation_study_department','["69","06"]',now()),
       ('66666666-6666-4666-8666-666666666666','orientation_final_selection','[{"id":"f1","type":"formation","title":"BTS","requestMoreInformation":true}]',now()),
       ('55555555-5555-4555-8555-555555555555','orientation_final_selection','[{"id":"f2","type":"formation","title":"Ignored","requestMoreInformation":false}]',now()),
       ('55555555-5555-4555-8555-555555555555','orientation_recommendations','[{"id":"f3","type":"formation","title":"Reco only"}]',now()),
@@ -400,6 +403,8 @@ try {
   assert.equal(parisInactive.newStudents,0)
   const rhoneActive = await rpc("SELECT public.backoffice_student_growth(30,'69','active') AS result")
   assert.equal(rhoneActive.totalStudents,1,'contact_submitted marks a student active even when orientation_final_selection is empty')
+  const alpesMaritimesActive = await rpc("SELECT public.backoffice_student_growth(30,'06','active') AS result")
+  assert.equal(alpesMaritimesActive.totalStudents,1,'the selected near-home departments are included in growth filters')
   await assert.rejects(db.query("SELECT public.backoffice_student_growth(30,'99','all')"),/INVALID_DEPARTMENT/)
   await assert.rejects(db.query("SELECT public.backoffice_student_growth(30,'','bogus')"),/INVALID_ACTIVITY/)
   await assert.rejects(asStudent("SELECT public.backoffice_student_growth(30,'75','active')"),/permission denied/)
@@ -414,6 +419,10 @@ try {
   assert.equal(parisUsersInactive.total,1)
   assert.equal(parisUsersInactive.items[0].email,'older@example.com')
   assert.equal(parisUsersInactive.items[0].is_active_student,false)
+  const alpesMaritimesUsers = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'06','active') AS result")
+  assert.equal(alpesMaritimesUsers.total,1)
+  assert.deepEqual(alpesMaritimesUsers.items[0].department_codes,['69','06'])
+  assert.equal(alpesMaritimesUsers.items[0].department_code,'69')
   const allInactiveUsers = await rpc("SELECT public.backoffice_users('','all','all',50,0,NULL,'','inactive') AS result")
   assert.equal(allInactiveUsers.items.some((item) => item.account_type === 'school' || ['joris.geerdes@21datas.ch','nicolas.wiegele@zelia.io'].includes(item.email)),false)
   await assert.rejects(db.query("SELECT public.backoffice_users('','all','all',50,0,NULL,'99','all')"),/INVALID_DEPARTMENT/)

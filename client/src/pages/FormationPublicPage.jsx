@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { Container } from '../ui/Primitives.jsx'
 import FormationInfoForm from '../components/FormationInfoForm.jsx'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
+import { formationSeo } from '../lib/formationSeo.js'
 import './FormationPublic.css'
 import {
   getFormationTitle,
@@ -103,6 +104,7 @@ function RelatedCard({ formation }) {
 
 export default function FormationPublicPage() {
   const { slug } = useParams()
+  const navigate = useNavigate()
   const id = useMemo(() => parseFormationIdFromParam(slug), [slug])
   const bootstrap = useMemo(() => readInitialFormationBootstrap(id), [id])
 
@@ -144,10 +146,15 @@ export default function FormationPublicPage() {
         if (!mounted) return
         if (!data?.formation) {
           setNotFound(true)
+        } else if (data.formation.canonical_id && String(data.formation.canonical_id) !== String(id)) {
+          const { search, hash } = window.location
+          navigate({ pathname: `/formations/${getFormationSlug(data.formation)}`, search, hash }, { replace: true })
+          return
         } else {
           setFormation(data.formation)
           trackSiteEvent('formation_detail_viewed', { formation_source: 'national' })
         }
+        setLoading(false)
       })
       .catch((err) => {
         if (!mounted) return
@@ -156,13 +163,11 @@ export default function FormationPublicPage() {
         } else {
           setLoadError(true)
         }
-      })
-      .finally(() => {
-        if (mounted) setLoading(false)
+        setLoading(false)
       })
 
     return () => { mounted = false }
-  }, [id, bootstrap, retryToken])
+  }, [id, bootstrap, retryToken, navigate])
 
   useEffect(() => {
     if (!formation?.etab_nom) return undefined
@@ -223,8 +228,6 @@ export default function FormationPublicPage() {
   }
 
   const title = getFormationTitle(formation)
-  const slugUrl = getFormationSlug(formation)
-  const canonicalUrl = `${ORIGIN}/formations/${slugUrl}`
   const statusLabel = getStatusLabel(formation.tc)
   const diplomaFamily = getDiplomaFamily(formation)
   const location = [formation.commune, formation.departement].filter(Boolean).join(', ')
@@ -244,51 +247,13 @@ export default function FormationPublicPage() {
   const imageUrl = normalizeExternalHttpUrl(formation.image)
   const validEmail = formation.email && EMAIL_PATTERN.test(formation.email) ? formation.email : ''
 
-  const description = [
-    title,
-    formation.etab_nom ? `proposé par ${formation.etab_nom}` : '',
-    location ? `à ${location}` : ''
-  ].filter(Boolean).join(' ').slice(0, 155)
-
-  const schema = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Course',
-        name: title,
-        description: description || title,
-        url: canonicalUrl,
-        provider: {
-          '@type': 'EducationalOrganization',
-          name: formation.etab_nom || 'Établissement',
-          ...(etabUrl ? { sameAs: etabUrl } : {})
-        }
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${ORIGIN}/` },
-          { '@type': 'ListItem', position: 2, name: 'Formations', item: `${ORIGIN}/formations` },
-          { '@type': 'ListItem', position: 3, name: title, item: canonicalUrl }
-        ]
-      }
-    ]
-  }
-
   const hasContactCard = Boolean(
     imageUrl || formation.telephone || validEmail || facebookUrl || linkedinUrl || youtubeUrl
   )
 
   return (
     <div className="fp-page">
-      <SEO
-        title={`${title} - ${formation.etab_nom || 'Zelia'}`}
-        description={description || `Découvre ${title} sur Zelia.`}
-        url={canonicalUrl}
-        type="article"
-        image={imageUrl || undefined}
-        schema={schema}
-      />
+      <SEO {...formationSeo(formation)} image={imageUrl || undefined} imageAlt={formation.etab_nom || title} />
 
       <header className="fp-hero">
         <Container className="container ui-enter">

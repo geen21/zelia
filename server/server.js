@@ -33,11 +33,13 @@ import { createFormationSsrRouter } from './utils/formationSsr.js'
 import { createAdminRouter } from './routes/admin.js'
 import { createOrientationCallbacksRouter } from './routes/orientationCallbacks.js'
 import { authenticateToken } from './middleware/auth.js'
-import { createApiRateLimiters } from './middleware/rateLimit.js'
+import { createApiRateLimiters, createEmailWebhookRateLimiter } from './middleware/rateLimit.js'
 import { requirePlatformAdmin } from './middleware/admin.js'
 import { isProtectedAdmin } from './config/backoffice.js'
 import { supabase, supabaseAdmin } from './config/supabase.js'
 import { startSchoolCrmWorker } from './utils/schoolCrm.js'
+import { createEmailPublicRouter, createEmailWebhookTokenGuard } from './email/tracking.js'
+import { startEmailAutomationWorker } from './email/worker.js'
 
 // Load environment variables
 dotenv.config()
@@ -76,7 +78,14 @@ app.use(helmet({
 }))
 
 // Log rejected requests too, so rate limits are visible in the API logs.
-morgan.token('url', (req) => req.originalUrl.startsWith('/api/admin') ? req.originalUrl.split('?')[0] : req.originalUrl)
+morgan.token('url', (req) => {
+  const original = req.originalUrl
+  if (original.startsWith('/api/admin')) return original.split('?')[0]
+  return original
+    .replace(/^\/api\/email\/c\/[^/?]+/, '/api/email/c/[redacted]')
+    .replace(/^\/api\/email\/unsubscribe\/[^/?]+/, '/api/email/unsubscribe/[redacted]')
+    .replace(/^\/api\/email\/webhooks\/brevo\/[^/?]+/, '/api/email/webhooks/brevo/[redacted]')
+})
 app.use(morgan('combined'))
 
 // CORS configuration
@@ -120,6 +129,12 @@ const corsOptions = {
 }
 
 app.use(cors(corsOptions))
+app.use(
+  '/api/email/webhooks/brevo/:token',
+  createEmailWebhookTokenGuard(),
+  createEmailWebhookRateLimiter(),
+  express.json({ limit: '256kb' })
+)
 app.use('/api', createApiRateLimiters())
 
 // Stripe webhook (must be registered before JSON body parsing)
@@ -176,6 +191,7 @@ app.use('/api/users/school-sharing', createSchoolSharingRouter({ db: supabaseAdm
 app.use('/api/school-portal', createPartnerDashboardRouter({ db: supabaseAdmin, authenticateToken }))
 app.use('/api/school-portal', schoolPortalRoutes)
 app.use('/api/admin', createAdminRouter({ db: supabaseAdmin, authenticateToken, requirePlatformAdmin, isProtectedAdmin }))
+app.use('/api/email', createEmailPublicRouter({ db: supabaseAdmin }))
 app.use('/api', createSitemapRouter({ db: supabase, seoIndex: formationSeoIndex }))
 app.use('/', createFormationSsrRouter({ db: supabase, seoIndex: formationSeoIndex }))
 
@@ -277,6 +293,7 @@ app.use((error, req, res, next) => {
 })
 
 let crmWorker
+let emailWorker
 const server = app.listen(PORT, HOST, () => {
   const displayHost = HOST === '0.0.0.0' ? 'all interfaces (0.0.0.0)' : HOST
   console.log(`🚀 Server is running on ${displayHost}:${PORT}`)
@@ -290,6 +307,10 @@ const server = app.listen(PORT, HOST, () => {
     crmWorker = startSchoolCrmWorker(supabaseAdmin)
   } else {
     console.warn('CRM connector worker disabled: configure SUPABASE_SERVICE_ROLE_KEY and CRM_CONNECTOR_ENCRYPTION_KEY before enabling Grimp.')
+  }
+  emailWorker = startEmailAutomationWorker(supabaseAdmin)
+  if (!emailWorker.started) {
+    console.warn('Email automation worker disabled:', emailWorker.reason, emailWorker.missing?.join(',') || '')
   }
 })
 
@@ -305,6 +326,7 @@ server.on('error', (error) => {
 function shutdown(signal, done = () => process.exit(0)) {
   console.log(`${signal} received, shutting down gracefully`)
   crmWorker?.stop()
+  emailWorker?.stop()
   server.close((error) => {
     if (error) {
       console.error('Error while closing server:', error)

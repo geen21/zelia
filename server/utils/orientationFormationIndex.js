@@ -7,36 +7,32 @@ import {
   matchesNationalStudy, nationalSearchNotice, prepareNationalStudy
 } from '../../client/src/lib/nationalFormationMatching.js'
 import { requireFormationCanonicals } from './formationCanonical.js'
-import { fetchCanonicalFormationRows } from './formationSeoIndex.js'
+import { fetchCanonicalFormationRows, getFormationDirectoryRows } from './formationSeoIndex.js'
 
-const INDEX_COLUMNS = 'id,nmc,nm,fl,app,code_departement,departement,etab_uai,etab_nom,commune,annee'
-const RESULT_COLUMNS = `${INDEX_COLUMNS},gta,tc,tf,fiche,etab_url,region,email`
+const RESULT_COLUMNS = 'id,nmc,nm,fl,app,code_departement,departement,etab_uai,etab_nom,commune,annee,gta,tc,tf,fiche,etab_url,region,email'
 const programmeKey = (row) => JSON.stringify([row.nmc, row.nm, row.fl, row.app])
 const departmentOf = (row) => getDepartmentCode(row.code_departement || row.departement)
 
-async function loadProgrammes(db, { directoryIds }) {
+async function loadProgrammes(db, snapshot) {
   // directoryIds is newest first, with one canonical id per establishment and Parcoursup offer.
   const programmes = new Map()
   const newest = new Map()
-  for (let start = 0; start < directoryIds.length; start += 2000) {
-    const ids = directoryIds.slice(start, start + 2000)
-    const rows = await fetchCanonicalFormationRows(db, ids, INDEX_COLUMNS, AbortSignal.timeout(10000))
-    for (const [index, row] of rows.entries()) {
-      if ((row.etab_uai || row.etab_nom) && row.nmc) {
-        const campus = JSON.stringify([row.etab_uai || row.etab_nom, row.commune, row.nmc])
-        if (newest.has(campus) && newest.get(campus) !== row.annee) continue
-        newest.set(campus, row.annee)
-      }
-      const key = programmeKey(row)
-      if (!programmes.has(key)) {
-        programmes.set(key, {
-          study: prepareNationalStudy(row),
-          subject: prepareFormationRelevance({ raw: row, title: getNationalFormationTitle(row) }),
-          offers: []
-        })
-      }
-      programmes.get(key).offers.push({ id: row.id, order: start + index, department: departmentOf(row) })
+  const rows = await getFormationDirectoryRows(db, snapshot)
+  for (const [order, row] of rows.entries()) {
+    if ((row.etab_uai || row.etab_nom) && row.nmc) {
+      const campus = JSON.stringify([row.etab_uai || row.etab_nom, row.commune, row.nmc])
+      if (newest.has(campus) && newest.get(campus) !== row.annee) continue
+      newest.set(campus, row.annee)
     }
+    const key = programmeKey(row)
+    if (!programmes.has(key)) {
+      programmes.set(key, {
+        study: prepareNationalStudy(row),
+        subject: prepareFormationRelevance({ raw: row, title: getNationalFormationTitle(row) }),
+        offers: []
+      })
+    }
+    programmes.get(key).offers.push({ id: row.id, order, department: departmentOf(row) })
   }
   return programmes
 }

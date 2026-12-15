@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { Container } from '../ui/Primitives.jsx'
 import { formationsAPI } from '../lib/api'
 import { trackSiteEvent } from '../lib/analytics.js'
+import NotFound from './NotFound.jsx'
 import './FormationPublic.css'
 import {
   getFormationTitle,
@@ -12,9 +13,10 @@ import {
   getStatusLabel,
   getInitials
 } from '../lib/formationDisplay'
-
-const ORIGIN = 'https://zelia.io'
-const PAGE_SIZE = 24
+import {
+  DIRECTORY_PAGE_SIZE, directoryCountLabel, directoryPage, directoryPages,
+  directoryPath, directorySeo, directorySessionLabel
+} from '../lib/formationSeo.js'
 
 function FormationCard({ formation }) {
   const title = getFormationTitle(formation)
@@ -44,70 +46,91 @@ function FormationCard({ formation }) {
 }
 
 export default function FormationsDirectory() {
+  const { search } = useLocation()
+  const page = directoryPage(search)
+  if (!page) return <NotFound />
+  return <DirectoryResults key={page} page={page} />
+}
+
+function DirectoryResults({ page }) {
+  const pageOffset = (page - 1) * DIRECTORY_PAGE_SIZE
+  const [initial] = useState(() => {
+    const payload = document.getElementById('zelia-directory-data')
+    if (!payload) return null
+    const data = JSON.parse(payload.textContent)
+    return data.offset === pageOffset ? data : null
+  })
   const [q, setQ] = useState('')
   const [region, setRegion] = useState('')
   const [department, setDepartment] = useState('')
-  const [items, setItems] = useState([])
-  const [total, setTotal] = useState(null)
-  const [offset, setOffset] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState(initial?.formations || [])
+  const [total, setTotal] = useState(initial?.total ?? null)
+  const [sessionCount, setSessionCount] = useState(initial?.sessionCount)
+  const [offset, setOffset] = useState(pageOffset + (initial?.formations.length || 0))
+  const [loading, setLoading] = useState(!initial)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   const requestId = useRef(0)
+  const filtered = Boolean(q || region || department)
+  const start = filtered ? 0 : pageOffset
 
-  const runSearch = useCallback((nextOffset = 0, append = false) => {
+  const runSearch = useCallback(async (nextOffset, append = false) => {
     const currentRequest = ++requestId.current
     if (append) setLoadingMore(true)
     else setLoading(true)
     setError('')
 
-    formationsAPI.getAll({
-      q: q || undefined,
-      region: region || undefined,
-      department: department || undefined,
-      limit: PAGE_SIZE,
-      offset: nextOffset
-    })
-      .then(({ data }) => {
-        if (currentRequest !== requestId.current) return
-        const newItems = data?.formations || []
-        trackSiteEvent('formation_results_viewed', {
-          formation_source: 'national', result_count: newItems.length,
-          has_query: Boolean(q.trim()), has_location: Boolean(region.trim() || department.trim()),
-          action: append ? 'load_more' : 'search'
-        })
-        setItems((prev) => (append ? [...prev, ...newItems] : newItems))
-        setTotal(typeof data?.total === 'number' ? data.total : null)
-        setOffset(nextOffset + newItems.length)
-      })
-      .catch(() => {
+    let data = initial
+    if (filtered || append || !initial) {
+      const response = await formationsAPI.getAll({
+        q: q || undefined,
+        region: region || undefined,
+        department: department || undefined,
+        limit: DIRECTORY_PAGE_SIZE,
+        offset: nextOffset
+      }).catch(() => {
         if (currentRequest !== requestId.current) return
         trackSiteEvent('formation_search_failed', { formation_source: 'national', error_stage: 'search' })
         setError("La recherche n'a pas abouti. Réessaie avec d'autres critères.")
-        if (!append) setItems([])
-      })
-      .finally(() => {
-        if (currentRequest !== requestId.current) return
+        if (!append) {
+          setItems([])
+          setTotal(null)
+          setSessionCount(null)
+        }
         setLoading(false)
         setLoadingMore(false)
       })
-  }, [q, region, department])
+      if (!response || currentRequest !== requestId.current) return
+      data = response.data
+    }
+    trackSiteEvent('formation_results_viewed', {
+      formation_source: 'national', result_count: data.formations.length,
+      has_query: Boolean(q.trim()), has_location: Boolean(region.trim() || department.trim()),
+      action: append ? 'load_more' : 'search'
+    })
+    setItems((prev) => (append ? [...prev, ...data.formations] : data.formations))
+    setTotal(data.total)
+    setSessionCount(data.sessionCount)
+    setOffset(nextOffset + data.formations.length)
+    setLoading(false)
+    setLoadingMore(false)
+  }, [q, region, department, filtered, initial])
 
   useEffect(() => {
-    const timer = setTimeout(() => runSearch(0, false), 450)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, region, department])
+    const timer = setTimeout(() => runSearch(start), filtered ? 450 : 0)
+    return () => {
+      clearTimeout(timer)
+      requestId.current++
+    }
+  }, [runSearch, start, filtered])
 
   const hasMore = total != null && offset < total
+  const pages = filtered ? [] : directoryPages(page, total)
+  if (!filtered && !loading && total != null && page > 1 && !items.length) return <NotFound />
 
   return (
     <div className="fp-page">
-      <SEO
-        title="Formations en France - Toutes les formations post-bac | Zelia"
-        description="Explore des dizaines de milliers de formations en France : BTS, BUT, licences, écoles d'ingénieurs et plus. Trouve la formation qui te correspond avec Zelia."
-        url={`${ORIGIN}/formations`}
-      />
+      <SEO {...directorySeo(page)} />
 
       <header className="fp-hero fp-directory-hero">
         <Container className="container ui-enter">
@@ -118,8 +141,9 @@ export default function FormationsDirectory() {
                 <span className="sep">/</span>
                 <span className="current">Formations</span>
               </nav>
-              <h1>{total != null ? `${total.toLocaleString('fr-FR')} formations` : 'Des formations'} <span className="fp-directory-title-mark">en France.</span></h1>
+              <h1>{directoryCountLabel(total)} <span className="fp-directory-title-mark">en France.</span></h1>
               <p>BTS, BUT, licences, écoles d&apos;ingénieurs, CPGE... Explore le catalogue complet des formations post-bac et trouve celle qui te correspond.</p>
+              {!filtered && sessionCount > 0 && <p>{directorySessionLabel(sessionCount)}</p>}
             </div>
             <div className="fp-directory-art" aria-hidden="true">
               <span className="fp-directory-orbit" />
@@ -152,7 +176,7 @@ export default function FormationsDirectory() {
               onChange={(e) => setDepartment(e.target.value)}
               aria-label="Département"
             />
-            <button type="button" onClick={() => runSearch(0, false)} disabled={loading}>
+            <button type="button" onClick={() => runSearch(start)} disabled={loading}>
               {loading ? <i className="ph ph-circle-notch fp-spin" aria-hidden="true"></i> : 'Rechercher'}
             </button>
           </div>
@@ -169,14 +193,19 @@ export default function FormationsDirectory() {
 
           {loading ? (
             <div className="fp-skeleton-page" style={{ minHeight: '30vh' }}><div className="fp-spinner" /></div>
-          ) : items.length === 0 ? (
+          ) : !items.length && error ? null : items.length === 0 ? (
             <div className="fp-empty" style={{ margin: '40px auto' }}>
-              <h1>Aucune formation trouvée</h1>
+              <h2>Aucune formation trouvée</h2>
               <p>Essaie d&apos;élargir ta recherche ou de modifier tes filtres.</p>
             </div>
           ) : (
             <>
-              {total != null && <p className="fp-directory-count">{total.toLocaleString('fr-FR')} résultats</p>}
+              {total != null && (
+                <p className="fp-directory-count">
+                  {total.toLocaleString('fr-FR')} résultat{total === 1 ? '' : 's'}
+                  {pages.length > 0 && ` · Page ${page} sur ${Math.ceil(total / DIRECTORY_PAGE_SIZE)}`}
+                </p>
+              )}
               <div className="fp-directory-grid">
                 {items.map((item) => <FormationCard key={item.id} formation={item} />)}
               </div>
@@ -186,6 +215,14 @@ export default function FormationsDirectory() {
                     {loadingMore ? 'Chargement...' : 'Charger plus de formations'}
                   </button>
                 </div>
+              )}
+              {pages.length > 0 && (
+                <nav className="fp-pagination" aria-label="Pages de formations">
+                  {pages.map((n) => n === page
+                    ? <span key={n} aria-current="page">{n}</span>
+                    : <Link key={n} reloadDocument to={directoryPath(n)} aria-label={`Page ${n}`}>{n}</Link>
+                  )}
+                </nav>
               )}
             </>
           )}

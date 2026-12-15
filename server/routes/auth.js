@@ -2,11 +2,12 @@ import express from 'express'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { assertAccountActive } from '../utils/accountStatus.js'
 import { createRegisterHandler } from '../utils/userRegistration.js'
+import { enqueueWelcomeRun } from '../email/queue.js'
 
 const router = express.Router()
 
 // Register user
-router.post('/register', createRegisterHandler({ supabase, supabaseAdmin }))
+router.post('/register', createRegisterHandler({ supabase, supabaseAdmin, enqueueWelcome: enqueueWelcomeRun }))
 
 // Login user
 router.post('/login', async (req, res) => {

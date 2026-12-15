@@ -82,6 +82,12 @@ async function prepare(viewport, options = {}) {
     }
     else if (path === '/formations/1') data = { formation: state.canonicalSlug ? { ...rows[0], canonical_slug: state.canonicalSlug } : rows[0] }
     else if (path === '/formations/2') data = { formation: rows[1] }
+    else if (path === '/formations/99') data = { formation: { id: 99, canonical_id: '1', canonical_slug: state.canonicalSlug, nm: ['Ancienne session'] } }
+    else if (path === '/formations' && state.directory) {
+      const offset = Number(url.searchParams.get('offset'))
+      const items = url.searchParams.get('q') ? [rows[1]] : discoveredRows
+      data = { formations: items.slice(offset, offset + 24), total: items.length, sessionCount: 50 }
+    }
     else if (path === '/formations') data = { formations: [] }
     else if (path === '/ecoles/partenaires') data = { formations: state.longTitle
       ? partners.map((p, index) => index ? p : { ...p, formation_name: `${p.formation_name} ${'parcours cybersécurité et administration des infrastructures '.repeat(8)}` })
@@ -150,6 +156,26 @@ async function showAllLoaded(page) {
 
 try {
   {
+    const { context, page, errors } = await prepare({ width: 390, height: 844 }, { directory: true })
+    try {
+      await page.goto(`${base}/formations`)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('36 formations en France.')
+      await expect(page.getByText(/50 fiches Parcoursup/)).toBeVisible()
+      const next = page.getByRole('link', { name: 'Page 2', exact: true })
+      await expect(next).toHaveAttribute('href', '/formations?page=2')
+      await next.click()
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zelia.io/formations?page=2')
+      await expect(page.locator('.fp-result-card')).toHaveCount(12)
+      await expect(page.locator('.fp-result-card').first()).toContainText('Lycée national 25')
+      await noOverflow(page)
+      await page.getByLabel('Rechercher une formation').fill('Tourisme')
+      await expect(page.locator('.fp-result-card')).toHaveCount(1)
+      await expect(page.locator('.fp-result-card')).toContainText('BTS Tourisme')
+      await expect(page.getByRole('navigation', { name: 'Pages de formations' })).toHaveCount(0)
+      assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  }
+  {
     const historicalSlug = 'ancienne-formation-informatique-1'
     const { context, page, errors } = await prepare({ width: 390, height: 844 }, { canonicalSlug: historicalSlug })
     try {
@@ -161,6 +187,9 @@ try {
         const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())['@graph']
         assert.equal(graph.find((item) => item['@type'] === 'Course').url, `https://zelia.io/formations/${historicalSlug}`)
       }
+      await page.goto(`${base}/formations/ancienne-session-99?source=catalogue#demande-informations`)
+      await expect(page).toHaveURL(`${base}/formations/${historicalSlug}?source=catalogue#demande-informations`)
+      await expect(page.getByRole('heading', { name: rows[0].nm[0], exact: true, level: 1 })).toBeVisible()
       assert.deepEqual(errors, [])
     } finally { await context.close() }
   }

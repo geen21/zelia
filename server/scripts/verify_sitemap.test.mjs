@@ -358,14 +358,16 @@ test('directory paginates active IDs and a former session links to the active sl
   const { supabase } = await import('../config/supabase.js')
   const { default: router, setFormationsSeoIndex } = await import('../routes/formations.js')
   const dataset = [
-    { id: 1, etab_uai: 'A', gta: '10', annee: '2020', nm: ['Ancienne session'] },
-    { id: 2, etab_uai: 'B', gta: '20', annee: '2023', nm: ['Licence'] },
-    { id: 3, etab_uai: 'A', gta: '10', annee: '2025', nm: ['BTS enrichi'] },
-    { id: 4, etab_uai: 'C', gta: '30', annee: '2020', nm: ['Master'] }
+    { id: 1, etab_uai: 'A', gta: '10', annee: '2020', region: 'Île-de-France', nm: ['Ancienne session'] },
+    { id: 2, etab_uai: 'B', gta: '20', annee: '2023', region: 'Île-de-France', nm: ['Licence'] },
+    { id: 3, etab_uai: 'A', gta: '10', annee: '2025', region: 'Île-de-France', nm: ['BTS enrichi'] },
+    { id: 4, etab_uai: 'C', gta: '30', annee: '2020', region: 'Bretagne', nm: ['Master'] },
+    { id: 5, etab_uai: 'A', gta: '10', annee: '2020', region: 'Île-de-France', nm: ['Ancienne session'] }
   ]
   const snapshot = buildCanonicalIndexFromRows(dataset)
   setFormationsSeoIndex({
     getSnapshot: async () => snapshot,
+    peekSnapshot: () => snapshot,
     resolveCanonicalIdForRow: async (row) => snapshot.canonicalByRowId.get(String(row.id))
   })
   t.after(() => setFormationsSeoIndex(null))
@@ -376,7 +378,12 @@ test('directory paginates active IDs and a former session links to the active sl
         : dataset
       return {
         eq: (_, id) => ({ single: async () => ({ data: source.find((row) => String(row.id) === String(id)) }) }),
-        in: (_, ids) => ({ order: async () => ({ data: source.filter((row) => ids.includes(String(row.id))) }) })
+        in: (_, ids) => ({
+          order: () => ({
+            data: source.filter((row) => ids.includes(String(row.id))),
+            abortSignal() { return this }
+          })
+        })
       }
     }
   }))
@@ -387,22 +394,78 @@ test('directory paginates active IDs and a former session links to the active sl
   const first = await (await fetch(`${base}?limit=2`)).json()
   const last = await (await fetch(`${base}?limit=2&offset=2`)).json()
   assert.equal(first.total, 3)
+  assert.equal(first.sessionCount, 4, 'Count different sessions but not repeated imports')
   assert.deepEqual([...first.formations, ...last.formations].map((row) => row.id), [3, 2, 4])
+  for (const [offset, expectedIds] of [[0, [3]], [1, [2]], [2, []]]) {
+    const result = await (await fetch(`${base}?region=France&limit=1&offset=${offset}`)).json()
+    assert.equal(result.total, 2)
+    assert.deepEqual(result.formations.map((row) => row.id), expectedIds)
+  }
+  assert.equal((await (await fetch(`${base}?q=Ancienne`)).json()).total, 0)
+  assert.equal((await (await fetch(`${base}?q=enrichi&region=ile-de-france`)).json()).total, 1)
 
   for (const [enabled, slug] of [['false', 'bts-enrichi-3'], ['true', 'historique-3']]) {
     process.env.FORMATION_CANONICAL_URLS_ENABLED = enabled
     const { formation } = await (await fetch(`${base}/1`)).json()
     assert.equal(formation.id, 1)
     assert.equal(formation.canonical_id, '3')
+    assert.deepEqual(formation.session_years, ['2025', '2020'])
     assert.equal(getFormationSlug(formation), slug)
     assert.throws(() => getFormationSlug({ ...formation, canonical_id: '4' }), /Invalid persisted/)
   }
 })
 
+test('the HTML directory links to every canonical offer without JavaScript, including later pages', async (t) => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    id: i + 1, etab_uai: `Campus${i}`, gta: String(i + 1), annee: '2025',
+    nm: ['BTS Gestion'], etab_nom: 'Lycée A & B', commune: `Ville ${i}`
+  }))
+  const snapshot = buildCanonicalIndexFromRows([...rows, { ...rows[0], id: 99, annee: '2023' }])
+  const db = { from: () => ({ select: () => ({ in: (_, ids) => ({
+    order: () => ({ data: rows.filter((r) => ids.includes(String(r.id))).reverse() })
+  }) }) }) }
+  const router = createFormationSsrRouter({
+    db, seoIndex: { getSnapshot: async () => snapshot },
+    templateHtml: '<html><head><title>Default</title></head><body><div id="root"></div></body></html>'
+  })
+  const server = express().use(router).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const base = `http://127.0.0.1:${server.address().port}/formations`
+  const links = []
+  for (const suffix of ['', '?page=2', '?page=3']) {
+    const response = await fetch(`${base}${suffix}`, { redirect: 'manual' })
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.ok(html.includes(`rel="canonical" href="https://zelia.io/formations${suffix}"`))
+    assert.doesNotMatch(html, /noindex/)
+    assert.match(html, /Lycée A &amp; B/)
+    if (suffix !== '?page=3') assert.ok(html.includes(`href="/formations?page=${suffix ? 3 : 2}"`))
+    const hrefs = [...html.matchAll(/href="\/formations\/([^"]+)"/g)].map((m) => m[1])
+    const bootstrap = JSON.parse(html.match(/id="zelia-directory-data">(.+?)<\/script>/)[1])
+    assert.deepEqual(bootstrap.formations.map(getFormationSlug), hrefs)
+    links.push(...hrefs)
+  }
+  assert.deepEqual(links, rows.map(buildFormationSlug))
+  const alias = await fetch(`${base}?page=1`, { redirect: 'manual' })
+  assert.equal(alias.status, 301)
+  assert.equal(alias.headers.get('location'), 'https://zelia.io/formations')
+  for (const page of ['0', '2abc', '4', '2&page=3']) {
+    assert.equal((await fetch(`${base}?page=${page}`)).status, 404)
+  }
+  rows.pop()
+  t.mock.method(console, 'error', () => {})
+  const incomplete = await fetch(`${base}?page=3`)
+  assert.equal(incomplete.status, 503)
+  assert.equal(incomplete.headers.get('retry-after'), '60')
+  assert.doesNotMatch(await incomplete.text(), /noindex/)
+})
+
 test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, returns 404 on missing and 503 on DB outages', async (t) => {
   const dataset = [
     { id: 90668, etab_uai: '0763117A', gta: '30478', annee: '2020', nm: ['BTS Maintenance'], etab_nom: 'UFA Schuman', commune: 'Le Havre', departement: 'Seine-Maritime', etab_url: 'http:/ifsi.ch-roubaix.fr' },
-    { id: 111921, etab_uai: '0763117A', gta: '30478', annee: '2020', nm: ['BTS Maintenance'], etab_nom: 'UFA Schuman', commune: 'Le Havre', departement: 'Seine-Maritime', etab_url: 'http:/ifsi.ch-roubaix.fr' }
+    { id: 111921, etab_uai: '0763117A', gta: '30478', annee: '2020', nm: ['BTS Maintenance'], etab_nom: 'UFA Schuman', commune: 'Le Havre', departement: 'Seine-Maritime', etab_url: 'http:/ifsi.ch-roubaix.fr' },
+    { id: 12, etab_uai: '0121440A', gta: '2515', annee: '2025', nm: ['BTS Maintenance'], etab_nom: 'UFA Schuman', commune: 'Rodez', amg: ['Enseignement en présentiel'] }
   ]
   const snapshot = buildCanonicalIndexFromRows(dataset)
   let simulateOutage = false
@@ -464,6 +527,19 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   assert.match(html, /<form[^>]+method="post" action="\/api\/formations\/\d+\/request-info"/)
   assert.match(html, /name="email" type="email" required/)
 
+  const other = await fetch(`${base}/formations/${buildFormationSlug(dataset[2])}`, { redirect: 'manual' })
+  assert.equal(other.status, 200, 'A different campus is not a historical session')
+  const otherHtml = await other.text()
+  assert.match(html, /<title>[^<]*Le Havre/)
+  assert.match(otherHtml, /<title>[^<]*Rodez/)
+  assert.match(otherHtml, /<meta name="description" content="[^"]*Rodez/)
+  assert.match(otherHtml, /Enseignement en présentiel/)
+  assert.match(otherHtml, /fiche Parcoursup n° 2515/)
+  const [course] = JSON.parse(otherHtml.match(/type="application\/ld\+json"[^>]*>(.+?)<\/script>/)[1])['@graph']
+  assert.equal(course.identifier.value, '2515')
+  assert.equal(course.provider.identifier.value, '0121440A')
+  assert.equal(course.provider.address.addressLocality, 'Rodez')
+
   // 2. Duplicate ID (111921) 301-redirects to canonical (90668)
   const errors = t.mock.method(console, 'error', () => {})
   missingWinner = true
@@ -475,6 +551,9 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
   const dupRes = await fetch(`${base}/formations/${buildFormationSlug(dataset[1])}`, { redirect: 'manual' })
   assert.equal(dupRes.status, 301)
   assert.equal(dupRes.headers.get('location'), `https://zelia.io/formations/${canonicalSlug}`)
+  const trailing = await fetch(`${base}/formations/ancien-111921/`, { redirect: 'manual' })
+  assert.equal(trailing.status, 301)
+  assert.equal(trailing.headers.get('location'), dupRes.headers.get('location'))
 
   // 3. Old/non-canonical slug for 90668 301-redirects to canonical slug
   const aliasRes = await fetch(`${base}/formations/ancien-slug-90668`, { redirect: 'manual' })

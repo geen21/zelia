@@ -61,6 +61,7 @@ const AdminResults = adminPage('AdminResults')
 const AdminOrientationCallbacks = adminPage('AdminOrientationCallbacks')
 const AdminFormationRequests = adminPage('AdminFormationRequests')
 const AdminAudit = adminPage('AdminAudit')
+const AdminEmailAutomations = lazy(() => import('./pages/admin/email/AdminEmailAutomations.jsx'))
 
 // Boîte à outils : les anciens composants restent internes, exposés via des URLs fonctionnelles.
 const toolModules = import.meta.glob([
@@ -214,6 +215,7 @@ function App() {
           <Route path="inscriptions-ecoles" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminSchoolRegistrations /></Suspense>} />
           <Route path="kit-parents" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminParentKitLeads /></Suspense>} />
           <Route path="formations" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminFormations /></Suspense>} />
+          <Route path="automatisations-email" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminEmailAutomations /></Suspense>} />
           <Route path="partenaires" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminPartners /></Suspense>} />
           <Route path="resultats" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminResults /></Suspense>} />
           <Route path="rendez-vous" element={<Suspense fallback={<div role="status">Chargement…</div>}><AdminOrientationCallbacks /></Suspense>} />

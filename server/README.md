@@ -420,6 +420,44 @@ Verification locale sans donnees de production : `npm run verify:admin` (identit
 
 Apres migration et verification de la maitrise des deux comptes, `node scripts/configure_backoffice.mjs` configure automatiquement leurs UUID depuis Supabase Auth en conservant le reste du fichier d'environnement. Le script refuse une migration manquante ou une configuration contradictoire, sauvegarde l'environnement original avec permissions privees et n'affiche pas les secrets. Utiliser `--check` pour verifier sans ecriture. Voir [la commande VPS](../DEPLOYMENT.md#configuration-automatique-des-uuid).
 
+### Automatisations email admin
+
+Appliquer [migration_email_automations.sql](database/migration_email_automations.sql), puis [migration_email_studio.sql](database/migration_email_studio.sql), apres les migrations du dashboard partenaires, `migration_remove_partner_recontact_phone.sql` et les migrations back-office. La premiere cree l'outbox privee, les runs idempotents, les livraisons, preferences, liens et RPC service. La seconde ouvre le studio : `email_templates`, workflows creables, types de declencheur, envois manuels et liaison des trois automatisations historiques aux quatre modeles initiaux. Toutes restent desactivees. Les roles `anon` et `authenticated` ne peuvent lire aucune table email.
+
+L'onglet `/admin/automatisations-email` est organise comme un studio :
+
+- **Studio** : creer des workflows, choisir un declencheur (`inscription`, `selection`, `ecole` ou `manuel`), le delai, la fenetre et le modele, puis activer/mettre en pause ;
+- **Mails** : creer et modifier une bibliotheque de modeles reutilisables, avec apercu cote a cote ;
+- **Envois** : consulter les livraisons et creer un envoi manuel confirme ;
+- **Desabonnements** : suivre les adresses bloquees.
+
+Les trois scenarios Zelia restent disponibles comme workflows initiaux : bienvenue, recapitulatif avec partenaires et notification ecole nationale. Ils utilisent les memes tables, mais peuvent chacun pointer vers le modele de ton choix.
+
+Les blocs Déclencheur, Attente et Email ouvrent leurs réglages ; Suivi ouvre les envois du flux. Pas de graphe JSON à synchroniser. Les textes V1 sont importés dans les modèles à la première installation. Les aperçus se mettent à jour pendant la saisie, même avant de nommer le modèle.
+
+**Envois → Envois programmés** affiche les tâches avant leur traitement : reprogrammer ou annuler avec motif. Les dates sont saisies dans le fuseau du navigateur et affichées en heure de Paris. La plage du flux reste applicable. Une pause bloque également les départs manuels jusqu’à réactivation, sans rappeler un message déjà remis au transport. L’archivage annule les tâches en attente.
+
+Le modèle est figé à la programmation ; les choix et désinscriptions sont toujours revérifiés. Si le modèle manuel a changé depuis l’aperçu, rouvrir le formulaire. Pour changer le contenu d’un départ manuel déjà programmé, l’annuler et en créer un nouveau.
+
+Chaque modele expose le sujet, le preheader, l'introduction, le libelle du bouton, le titre principal, les badges, les textes de blocs, les notes de fin et le pied d'email. La variable `{{schoolName}}` reste disponible dans le titre des emails ecoles. Les valeurs sont du texte echappe ; aucun HTML arbitraire ni style ne peut etre saisi. L'apercu et le test utilisent exactement les valeurs non enregistrees du formulaire.
+
+Le `PUT` des likes n'envoie rien. Seul le `POST` de confirmation modifie l'outbox dans la meme transaction que la selection. Un run regroupe les etablissements concernes, mais Brevo recoit un message prive par adresse ; il n'y a jamais de BCC. Les etablissements deja rattaches a un espace Zelia ne recoivent pas d'invitation redondante. Un email absent ou invalide est conserve comme cible ignoree et visible dans l'historique.
+
+Le worker est demarre avec Express seulement si la migration, `SUPABASE_SERVICE_ROLE_KEY`, l'expediteur Brevo et le token webhook sont disponibles. Il utilise des verrous `FOR UPDATE SKIP LOCKED`, applique a nouveau la plage Paris aux retards, relance uniquement les erreurs temporaires explicitement repondues par Brevo et revalide la selection ainsi que la desinscription avant l'envoi. Un timeout reseau passe en **A verifier dans Brevo** avant l'appel : il ne sera jamais relance automatiquement et l'administrateur doit soit confirmer l'envoi, soit le relancer apres controle. Les liens de clic et de desinscription sont des jetons opaques stockes en base ; les webhooks de statuts arrivent sous `/api/email/webhooks/brevo/<token>`, avec token verifie avant lecture du corps, quota dedie et journal Nginx desactive sur cette route.
+
+Variables serveur :
+
+```env
+BREVO_API_KEY=<secret-rota-si-deja-expose>
+BREVO_SENDER_EMAIL=orientation@zelia.io
+BREVO_SENDER_NAME=Zélia
+BREVO_WEBHOOK_TOKEN=<long-token-aleatoire>
+```
+
+Ne jamais exposer la clé Brevo. Les flux sont créés en pause. Changer le délai du flux ne déplace pas les tâches existantes.
+
+Verification locale sans appel Brevo : depuis `server`, `npm run verify:email-automation`. Depuis `client`, `npm run verify:email-admin-ui` avec le serveur Vite habituel du back-office. Ces suites couvrent SQL/RLS, outbox, audit, idempotence, worker, templates, API privee, flux visuel, tableau, test, relance et mobile.
+
 ### Resultats formations et partenaires
 
 Appliquer [migration_backoffice_partner_results.sql](database/migration_backoffice_partner_results.sql) apres la migration principale, avant de deployer cette version. Elle ajoute trois champs a `ecoles_partenaires` et conserve les permissions de la fonction d'edition : `show_in_results`, `highlight_in_results` et `results_priority` (entier de 0 a 100). Le script de configuration verifie aussi la presence de ces colonnes.
@@ -613,6 +651,10 @@ CREATE TABLE questionnaire_responses (
 - `SMTP_USER` - SMTP username
 - `SMTP_PASSWORD` - SMTP password
 - `EMAIL_FROM` - Adresse e-mail d’expédition utilisée pour les partages (ex: `Zélia <orientation@zelia.io>`)
+- `BREVO_API_KEY` - clé serveur des emails transactionnels automatiques
+- `BREVO_SENDER_EMAIL` - adresse expéditrice Brevo validée par SPF/DKIM
+- `BREVO_SENDER_NAME` - nom affiché de l’expéditeur
+- `BREVO_WEBHOOK_TOKEN` - jeton de route protégeant les webhooks Brevo
 
 ## Security Features
 

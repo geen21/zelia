@@ -18,6 +18,7 @@
     "verify:unified-ui": "node scripts/verify-unified-ui.mjs",
     "verify:web-vitals": "node scripts/verify-web-vitals.mjs",
     "verify:admin-ui": "node scripts/verify-backoffice.mjs",
+    "verify:email-admin-ui": "node scripts/verify-email-admin-ui.mjs",
     "verify:parents-ui": "node scripts/verify-parents.mjs",
     "verify:profile-ui": "node scripts/verify-profile-ui.mjs",
     "verify:dashboard-ui": "node scripts/verify-dashboard-ui.mjs",

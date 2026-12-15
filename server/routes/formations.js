@@ -2,90 +2,50 @@ import express from 'express'
 import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken, optionalAuth } from '../middleware/auth.js'
 import { withFormationDisplayFields } from '../utils/slug.js'
-import { canonicalFormationColumns } from '../utils/formationCanonical.js'
+import { normalizeRelevanceText } from '../../client/src/lib/orientationEvidence.js'
 import {
-  PUBLIC_FORMATION_COLUMNS,
-  deduplicateFormationRows,
   fetchCanonicalFormationRows,
   fetchPublicFormation,
-  queryWithRetry
+  getFormationDirectoryRows
 } from '../utils/formationSeoIndex.js'
 import { createFormationRequestRouter } from './formationRequests.js'
 
 const router = express.Router()
 let sharedSeoIndex = null
+const searchRows = new WeakMap()
 
 export function setFormationsSeoIndex(seoIndex) {
   sharedSeoIndex = seoIndex
 }
 
-// Builds (and can rebuild, for retries) the filtered formations list query.
-function buildFormationsListQuery({ region, department, type, etabNom, q, parsedOffset, parsedLimit }) {
-  let query = supabase
-    .from('formation_france')
-    .select(canonicalFormationColumns(PUBLIC_FORMATION_COLUMNS), { count: 'exact' })
-    .range(parsedOffset, parsedOffset + parsedLimit - 1)
-    .order('annee', { ascending: false })
-    .order('id', { ascending: true })
-
-  if (region) {
-    query = query.ilike('region', `%${region}%`)
+async function filteredDirectoryIds(snapshot, { q, region, department, type, etab_nom: school }) {
+  const rows = await getFormationDirectoryRows(supabase, snapshot)
+  if (!searchRows.has(snapshot)) {
+    searchRows.set(snapshot, rows.map((row) => ({
+      id: String(row.id),
+      school: row.etab_nom,
+      region: normalizeRelevanceText(row.region),
+      department: normalizeRelevanceText(row.departement),
+      departmentCode: row.code_departement,
+      type: normalizeRelevanceText(row.tc),
+      text: normalizeRelevanceText([
+        row.nmc, row.nm, row.fl, row.code_formation, row.gta, row.etab_nom,
+        row.commune, row.departement, row.region, row.tc
+      ].join(' '))
+    })))
   }
 
-  if (department) {
-    query = query.ilike('departement', `%${department}%`)
-  }
-
-  if (type) {
-    query = query.ilike('tc', `%${type}%`)
-  }
-
-  // Exact match on the establishment name, used for "other formations at
-  // this school" lookups — avoids the fuzzy multi-column q search below,
-  // which over-matches on common substrings (e.g. a standalone "-").
-  if (etabNom) {
-    query = query.eq('etab_nom', etabNom)
-  }
-
-  if (q) {
-    const rawWords = q
-      .split(/[\s,;:/]+/)
-      .map((word) => word.trim())
-      .filter(Boolean)
-
-    const sanitizedWords = Array.from(new Set(rawWords.map((word) =>
-      word
-        .replace(/'/g, "''")
-        .replace(/,/g, '\\,')
-    ).filter(Boolean)))
-
-    const targetColumns = ['nmc', 'etab_nom', 'commune', 'departement', 'region', 'tc']
-
-    const orFilters = []
-    sanitizedWords.slice(0, 6).forEach((word) => {
-      targetColumns.forEach((column) => {
-        orFilters.push(`${column}.ilike.%${word}%`)
-      })
-    })
-
-    if (orFilters.length === 0) {
-      const fallback = q
-        .trim()
-        .replace(/'/g, "''")
-        .replace(/,/g, '\\,')
-      if (fallback) {
-        targetColumns.forEach((column) => {
-          orFilters.push(`${column}.ilike.%${fallback}%`)
-        })
-      }
-    }
-
-    if (orFilters.length > 0) {
-      query = query.or(orFilters.join(','))
-    }
-  }
-
-  return query
+  const words = String(q || '').split(/[\s,;:/]+/).map(normalizeRelevanceText).filter(Boolean).slice(0, 6)
+  const area = normalizeRelevanceText(region)
+  const dept = normalizeRelevanceText(department)
+  const status = normalizeRelevanceText(type)
+  return searchRows.get(snapshot).filter((row) =>
+    (!school || row.school === school) &&
+    (!area || row.region.includes(area)) &&
+    (!dept || row.departmentCode === dept.toUpperCase() || row.department.includes(dept)) &&
+    (!status || row.type.includes(status)) &&
+    (!words.length || words.some((word) => row.text.includes(word)))
+  ).map((row) => row.id)
 }
 
 // Get all formations/courses
@@ -103,45 +63,22 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const parsedLimit = Math.max(1, Math.min(Number.parseInt(limit, 10) || 25, 100))
     const parsedOffset = Math.max(Number.parseInt(offset, 10) || 0, 0)
-    if (sharedSeoIndex && !q && !region && !department && !type && !etabNom) {
-      const { directoryIds } = await sharedSeoIndex.getSnapshot()
-      const ids = directoryIds.slice(parsedOffset, parsedOffset + parsedLimit)
-      const rows = await fetchCanonicalFormationRows(supabase, ids)
-      return res.json({
-        formations: rows.map(withFormationDisplayFields),
-        total: directoryIds.length,
-        limit: parsedLimit,
-        offset: parsedOffset
-      })
-    }
-
-    const fetchLimit = etabNom ? Math.min(Math.max(parsedLimit * 4, 40), 100) : Math.min(parsedLimit * 2, 100)
-    const queryParams = { region, department, type, etabNom, q, parsedOffset, parsedLimit: fetchLimit }
-
-    const { data, error, count } = await queryWithRetry(() => buildFormationsListQuery(queryParams))
-
-    if (error) {
-      return res.status(400).json({ error: error.message })
-    }
-
-    let deduplicated = deduplicateFormationRows(data ?? [])
-    const warm = sharedSeoIndex?.peekSnapshot()
-    if (warm) {
-      const onlyCanonical = deduplicated.filter((row) => warm.canonicalIdSet.has(String(row.id)))
-      if (onlyCanonical.length > 0 || (data ?? []).every((row) => warm.canonicalByRowId.has(String(row.id)))) {
-        deduplicated = onlyCanonical
-      }
-    }
+    const snapshot = await sharedSeoIndex.getSnapshot()
+    const filtered = q || region || department || type || etabNom
+    const ids = filtered ? await filteredDirectoryIds(snapshot, req.query) : snapshot.directoryIds
+    const rows = await fetchCanonicalFormationRows(supabase, ids.slice(parsedOffset, parsedOffset + parsedLimit))
 
     res.json({
-      formations: deduplicated.slice(0, parsedLimit).map(withFormationDisplayFields),
-      total: count ?? 0,
+      formations: rows.map(withFormationDisplayFields),
+      total: ids.length,
+      sessionCount: filtered ? undefined : snapshot.sessionCount,
       limit: parsedLimit,
       offset: parsedOffset
     })
   } catch (error) {
     console.error('Formations fetch error:', error)
-    res.status(500).json({ error: 'Internal server error' })
+    res.set('Retry-After', '60')
+    res.status(503).json({ error: 'Service temporarily unavailable' })
   }
 })
 
@@ -164,6 +101,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
       formation: {
         ...withFormationDisplayFields(requested),
         canonical_id: String(canonical.id),
+        session_years: result.sessionYears,
         ...(canonicalSlug ? { canonical_slug: canonicalSlug, slug: canonicalSlug } : {})
       }
     })

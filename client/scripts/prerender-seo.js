@@ -17,6 +17,7 @@ import { createServer } from 'vite'
 import { blogPosts } from '../src/pages/blog/posts.js'
 import { blogImageUrl, blogPageTitle, buildBlogSchema, buildBlogIndexSchema } from '../src/pages/blog/blogSeo.js'
 import { prerenderMetiers } from './prerender-metiers.mjs'
+import { directorySeo } from '../src/lib/formationSeo.js'
 import { HOME_SEO_DESCRIPTION, HOME_SEO_TITLE, ZELIA_HERO_MASCOT_MOBILE_SRC, ZELIA_HERO_MASCOT_SRC } from '../src/lib/brandAssets.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -80,9 +81,7 @@ const staticPublicPages = [
   },
   {
     outputFile: ['formations', 'index.html'],
-    title: 'Formations en France - Toutes les formations post-bac | Zelia',
-    description: "Explore des dizaines de milliers de formations en France : BTS, BUT, licences, écoles d'ingénieurs et plus. Trouve la formation qui te correspond avec Zelia.",
-    url: `${ORIGIN}/formations`
+    ...directorySeo(1)
   },
   {
     outputFile: ['login', 'index.html'],

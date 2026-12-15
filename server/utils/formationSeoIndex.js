@@ -21,7 +21,10 @@ const SCAN_WORKERS = 12
 export const PUBLIC_FORMATION_COLUMNS = `id, nm, nmc, fl, etab_nom, etab_uai,
   region, departement, commune, tc, tf, fiche, etab_url, annee, dataviz,
   gti, gta, code_formation, image, email, telephone, facebook, linkedin,
-  youtube, app, "int", aut`
+  youtube, app, "int", amg, aut`
+
+const DIRECTORY_COLUMNS = 'id,nmc,nm,fl,app,code_departement,departement,etab_uai,etab_nom,commune,annee,tc,region,code_formation,gta'
+const directoryLoads = new WeakMap()
 
 function isStatementTimeout(error) {
   const message = error?.message || ''
@@ -47,15 +50,16 @@ export async function fetchPublicFormation(db, seoIndex, id) {
   if (!requested) return null
 
   const canonicalId = await seoIndex?.resolveCanonicalIdForRow(requested)
+  const sessionYears = seoIndex?.peekSnapshot?.()?.sessionYearsById?.get(String(canonicalId))
   if (!canonicalId || String(canonicalId) === String(requested.id)) {
-    return { requested, canonical: requested }
+    return { requested, canonical: requested, sessionYears }
   }
 
   // A stale index or failed second read must not make a duplicate self-canonical.
   const result = await read(canonicalId)
   if (result.error) throw result.error
   if (!result.data) throw new Error('Canonical formation unavailable')
-  return { requested, canonical: result.data }
+  return { requested, canonical: result.data, sessionYears }
 }
 
 export async function fetchCanonicalFormationRows(db, ids, columns = PUBLIC_FORMATION_COLUMNS, signal) {
@@ -79,6 +83,25 @@ export async function fetchCanonicalFormationRows(db, ids, columns = PUBLIC_FORM
     if (!row) throw new Error(`Incomplete canonical formation page: missing ${id}`)
     return row
   })
+}
+
+// Share the public projection already loaded for orientation, never a user's search or ranking.
+export function getFormationDirectoryRows(db, snapshot) {
+  if (!directoryLoads.has(snapshot)) {
+    const load = async () => {
+      const rows = []
+      for (let start = 0; start < snapshot.directoryIds.length; start += 2000) {
+        const ids = snapshot.directoryIds.slice(start, start + 2000)
+        rows.push(...await fetchCanonicalFormationRows(db, ids, DIRECTORY_COLUMNS, AbortSignal.timeout(10000)))
+      }
+      return rows
+    }
+    directoryLoads.set(snapshot, load().catch((error) => {
+      directoryLoads.delete(snapshot)
+      throw error
+    }))
+  }
+  return directoryLoads.get(snapshot)
 }
 
 export function buildFormationGroupKey(row) {
@@ -135,15 +158,27 @@ export function buildCanonicalIndexFromRows(rows = []) {
     const id = String(row.id)
     const key = buildFormationGroupKey(row)
     groupByRowId.set(id, key)
-    const current = winnersByGroup.get(key)
-    if (!current || compareCanonicalFormationRows(row, current) < 0) {
-      winnersByGroup.set(key, { id, annee: row.annee })
+    let group = winnersByGroup.get(key)
+    if (!group) {
+      group = { id, annee: row.annee, years: new Set() }
+      winnersByGroup.set(key, group)
+    } else if (compareCanonicalFormationRows(row, group) < 0) {
+      group.id = id
+      group.annee = row.annee
     }
+    if (row.annee) group.years.add(String(row.annee))
   }
 
   const canonicalByRowId = new Map()
   for (const [id, key] of groupByRowId) {
     canonicalByRowId.set(id, winnersByGroup.get(key).id)
+  }
+
+  const sessionYearsById = new Map()
+  let sessionCount = 0
+  for (const { id, years } of winnersByGroup.values()) {
+    sessionYearsById.set(id, [...years].sort().reverse())
+    sessionCount += years.size
   }
 
   // The public directory is newest first; sitemap partitions stay in numeric ID order.
@@ -157,6 +192,8 @@ export function buildCanonicalIndexFromRows(rows = []) {
   return {
     canonicalIds,
     directoryIds,
+    sessionCount,
+    sessionYearsById,
     canonicalIdSet: new Set(canonicalIds),
     canonicalByRowId
   }

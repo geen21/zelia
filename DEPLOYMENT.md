@@ -103,14 +103,18 @@ historiques du manifeste. Il ne soumet rien a Search Console.
 
 ## Rendu serveur (SSR), deduplication SEO des formations et routage Nginx
 
-- **Deduplication canonique (`formation_france`)** : l'annuaire non filtre, le SSR (`/formations/:slug`) et les sitemaps regroupent les doublons d'import et les sessions Parcoursup historiques par `(etab_uai, gta)` en elisant l'entree la plus recente (`annee DESC`, `id ASC`). Seules les formations distinctes sont comptees et publiees. Un ancien identifiant redirige en `301` vers la fiche active, meme si chaque session a une URL historique figee. L'API de detail conserve l'`id` demande et indique la cible dans `canonical_id`.
+- **Deduplication canonique (`formation_france`)** : l'annuaire, ses filtres, le SSR et les sitemaps regroupent les doublons d'import et les sessions Parcoursup historiques par `(etab_uai, gta)` en elisant l'entree la plus recente (`annee DESC`, `id ASC`). `total` compte les formations distinctes avant pagination ; sans filtre, `sessionCount` compte les rentrees distinctes par formation, jamais les imports repetes. Ce n'est pas un nombre de places ouvertes. Un ancien identifiant redirige en `301` vers la fiche active. L'API de detail conserve l'`id` demande, indique la cible dans `canonical_id` et les rentrees connues dans `session_years` une fois l'index charge.
 - **Index SQL recommande (idempotent)** : appliquer [migration_formation_seo_dedup.sql](server/database/migration_formation_seo_dedup.sql) dans l'editeur SQL Supabase pour accelerer les resolutions unitaires avant prechauffage du cache en memoire.
 - **Rendu HTML serveur (`/formations/:slug`) et erreurs HTTP reelles** : Nginx relaie `/formations/:slug` vers Express (`127.0.0.1:5051`), qui renvoie le HTML complet (`<title>`, `<meta name="description">`, `<link rel="canonical">`, JSON-LD `Course` + `BreadcrumbList`, texte descriptif et liens internes canoniques) en `200`, `301` pour les alias/doublons, `404` reel pour une formation supprimee et `503` + `Retry-After: 60` (sans `noindex`) en cas d'indisponibilite transitoire de la base.
 - **Nginx (`nginx-zelia.conf`)** :
+  - Deployer le serveur et le client ensemble, puis remplacer le service statique de `/formations` dans le site actif par le proxy Express de l'annuaire et des fiches. Verifier avec `nginx -t` avant rechargement. Pas de changement des slugs, du flag de restauration historique ou de la base pour cette pagination.
+  - Sans JavaScript, `/formations` et `/formations?page=2` doivent rendre des liens directs vers deux lots distincts de fiches et une canonical propre a chaque page. `?page=1` redirige vers `/formations`, les pages inexistantes renvoient `404`, et un catalogue indisponible renvoie `503` avec `Retry-After`. `/inscription` redirige vers `/register`.
   - Redirection `301` de `https://www.zelia.io` vers `https://zelia.io`.
   - Service direct en `200` (sans redirection `301` vers un slash final) de `/blog`, `/blog/:slug`, `/orientation`, `/parents`, `/equipe`, `/formations`, `/login`, `/register`, `/legal/mentions-legales` et `/legal/conditions`.
   - Retour d'un vrai `404` (`dist/404.html`) sur les chemins inconnus au lieu du repli SPA en `200`.
   - Suivre [la mise a jour du site Nginx actif](#6-configure-nginx). Un `git pull` et un `reload` seuls ne mettent pas a jour le fichier installe.
+
+Dans Search Console, comparer les clics de `/formations/` sur les memes jours de la semaine et filtrer l'indexation sur `https://zelia.io/sitemap-index.xml`. Les anciennes sessions redirigees et les espaces prives en `noindex` ne doivent pas etre reintegres au sitemap. Avant de valider une correction, verifier le statut HTTP, les balises apres rendu et une inspection en direct dans le groupe concerne.
 
 ## Core Web Vitals : verification apres deploiement
 
@@ -189,6 +193,29 @@ Si les selections affichent **Lien indisponible** alors que leur URL est enregis
 7. En cas de perte du facteur, passer par le support Zelia avec verification d'identite avant toute intervention manuelle Supabase. Un email de recuperation ne doit pas desactiver la MFA. Les fichiers deja exportes doivent faire l'objet d'une demande de retrait aupres de l'ecole si necessaire.
 
 Les suites locales n'envoient aucun email reel et ne verifient ni DNS ni configuration distante. Ne pas annoncer la mise en service sans recette Supabase/Resend. Voir le [guide de developpement](DEVELOPMENT.md#dashboards-et-comptes-partenaires).
+
+## Automatisations email administrateur : production
+
+Si la première migration est déjà appliquée, exécuter uniquement [migration_email_studio.sql](server/database/migration_email_studio.sql) dans sa version actuelle, avant de déployer ensemble serveur et client. Suspendre le worker pendant la transition. La migration conserve les états existants ; contrôler les programmations avant toute reprise. Les anciennes tâches en attente sans copie du modèle prennent sa version disponible lors de cette migration. Un aperçu ne déclenche aucun envoi.
+
+1. Si une cle Brevo a deja circule dans un chat, une capture, un ticket ou un fichier, la revoquer dans Brevo avant toute autre etape. Creer une nouvelle cle reservee au serveur. Ne jamais l'ajouter au code, au client Vite, a Git, aux logs ou a un commentaire.
+2. Appliquer [migration_email_automations.sql](server/database/migration_email_automations.sql), puis [migration_email_studio.sql](server/database/migration_email_studio.sql), en preproduction puis en production apres `migration_partner_dashboards.sql`, `migration_remove_partner_recontact_phone.sql` et les migrations back-office. Verifier les trois workflows systeme, les quatre modeles initiaux, les tables `email_runs`/`email_deliveries` et l'absence d'acces `anon`/`authenticated`.
+3. Dans le secret serveur configurer `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME=Zelia` et un `BREVO_WEBHOOK_TOKEN` aleatoire long. Verifier SPF, DKIM et DMARC pour le domaine expediteur. Conserver `SMTP_*` pour les emails historiques ; Brevo sert uniquement aux trois nouvelles automatisations.
+4. Configurer le webhook Brevo vers `https://zelia.io/api/email/webhooks/brevo/<BREVO_WEBHOOK_TOKEN>`. Ne pas publier le token. Le token est valide avant lecture du body et avant le quota dedie ; Express le masque dans ses logs et le template Nginx desactive l'access log de cette route.
+5. Deployer backend et client ensemble avec `npm run build`, puis redemarrer PM2 avec `--update-env`. Le worker email annonce explicitement une configuration ou migration manquante. Sans cle ou migration, il ne considere jamais un email comme envoye.
+6. Ouvrir `/admin/automatisations-email`. Les trois scenarios arrivent en pause et n'envoient rien. Dans **Mails**, modifier ou creer les modeles ; dans **Studio**, creer/relier les workflows, choisir declencheur, delai, plage et modele ; controler l'apercu, envoyer le test a l'adresse admin connectee, verifier Brevo, enregistrer puis activer. Les champs restent du texte echappe. Un envoi manuel exige une confirmation separee. Toutes les modifications auditent l'acteur et le motif.
+7. Avec des comptes de staging :
+   - une inscription cree un seul run de bienvenue ;
+   - un like intermediaire ne cree aucun run ;
+   - une confirmation cree le recapitulatif, avec deux partenaires distincts si disponibles, et un run ecole pour les seules formations nationales ;
+   - une formation modifiee avant echeance annule le rappel obsolete ;
+   - une adresse ecole absente/incorrecte apparait `Ignore` avec son motif ;
+   - chaque ecole recoit son propre email, sans BCC ni adresse d'un autre etablissement ;
+   - un timeout Brevo reste `A verifier` et ne repart jamais automatiquement ; valider dans Brevo puis choisir « Valider comme envoye » ou « Relancer » ;
+   - le clic, la desinscription, l'echec et la relance sont visibles dans l'onglet.
+8. Ne jamais activer les trois automatisations avant les tests envoyes et lus. En cas d'incident, mettre l'automatisation en pause, annuler ou relancer une livraison depuis l'onglet et corriger le schema/configuration avant reprise. Aucun secret ni email de test ne doit etre expose au navigateur ; le navigateur ne connait que l'etat `configured`.
+
+Verification locale : depuis `server`, `npm run verify:email-automation`; depuis `client`, `npm run verify:palette` et `npm run verify:email-admin-ui` avec le serveur Vite du back-office. Ces controles n'envoient aucun email reel.
 
 ## Connecteur Grimp : production
 
@@ -477,6 +504,8 @@ Cette procedure est manuelle. Le code et les tests locaux ne modifient pas Supab
 Si la migration back-office a deja ete appliquee avec l'ancienne adresse mal orthographiee, executer d'abord [migration_backoffice_admin_email.sql](server/database/migration_backoffice_admin_email.sql) dans Supabase. Ce patch corrige uniquement les deux fonctions administratives, conserve leurs privileges et peut etre rejoue. Pour une nouvelle installation, la migration principale contient deja `nicolas.wiegele@zelia.io`.
 
 **Avant de deployer le graphique d'evolution des eleves**, appliquer [migration_backoffice_student_growth.sql](server/database/migration_backoffice_student_growth.sql), apres la migration principale. Elle ajoute une RPC de statistiques reservee au serveur ; le script de configuration refuse le deploiement si elle manque. Recetter `/admin` sur les periodes 30 jours, 90 jours et 1 an, avec les deux administrateurs. Aucun compte ni resultat n'est modifie.
+
+**Avant de deployer les filtres admin par departement**, appliquer ou rejouer [migration_backoffice_user_stats_filters.sql](server/database/migration_backoffice_user_stats_filters.sql). La migration est idempotente et inclut les departements d'etudes choisis avec « Pres de chez moi » dans la liste des utilisateurs et le graphique.
 
 **Avant de deployer la vue prioritaire des formations selectionnees**, appliquer [migration_backoffice_selections.sql](server/database/migration_backoffice_selections.sql), apres la migration principale. Elle utilise les tables existantes `informations_complementaires` et `contact_submitted`, ajoute un index de lecture et des fonctions reservees au serveur. Le script de configuration bloque le deploiement si la RPC manque. Recetter `/admin` puis `/admin/resultats` : dernieres selections, recherche utilisateur/formation/etablissement, filtre partenaires et acces aux analyses. Les recommandations non retenues ne doivent pas etre presentees comme des selections ; aucune sauvegarde utilisateur n'est modifiee par la migration.
 

@@ -14,11 +14,16 @@ import {
   isApprentissage,
   parseFormationIdFromParam
 } from '../../client/src/lib/formationDisplay.js'
+import {
+  DIRECTORY_PAGE_SIZE, directoryCountLabel, directoryPage, directoryPages, directoryPath,
+  directorySeo, directorySessionLabel, formationSeo
+} from '../../client/src/lib/formationSeo.js'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../../client/src/lib/outboundUrl.js'
 import { canonicalFormationColumns, canonicalUrlsEnabled } from './formationCanonical.js'
 import {
   PUBLIC_FORMATION_COLUMNS,
   deduplicateFormationRows,
+  fetchCanonicalFormationRows,
   fetchPublicFormation,
   queryWithRetry
 } from './formationSeoIndex.js'
@@ -281,6 +286,41 @@ function renderNotFoundBodyHtml() {
   return renderPublicShellHtml('<div class="fp-page"><div class="fp-empty"><h1>Formation introuvable</h1><p>Cette formation n&#39;existe pas ou a été retirée. Explore les autres formations disponibles.</p><a href="/formations" class="fp-btn fp-btn--primary">Voir toutes les formations</a></div></div>')
 }
 
+function renderPage(template, seo, content, dataId, data) {
+  const json = JSON.stringify(data).replace(/</g, '\\u003c')
+  return injectFormationHead(template, { ...seo, canonicalUrl: seo.url }).replace(
+    '<div id="root"></div>',
+    () => `<div id="root">${renderPublicShellHtml(content)}</div><script type="application/json" id="${dataId}">${json}</script>`
+  )
+}
+
+function renderDirectory(page, { formations, total, sessionCount }) {
+  const cards = formations.map((row) => {
+    const location = [row.commune, row.departement].filter(Boolean).join(', ')
+    return `<a class="fp-result-card" href="/formations/${escHtml(row.slug)}">
+      <h3 class="fp-result-title">${escHtml(row.title)}</h3>
+      <p class="fp-result-school">${escHtml(row.etab_nom)}</p>
+      <p class="fp-result-location">${escHtml(location)}</p>
+      <span class="fp-result-cta">Voir la formation</span>
+    </a>`
+  }).join('')
+  const pages = directoryPages(page, total).map((n) => n === page
+    ? `<span aria-current="page">${n}</span>`
+    : `<a href="${directoryPath(n)}" aria-label="Page ${n}">${n}</a>`
+  ).join(' ')
+  return `<div class="fp-page">
+    <header class="fp-hero fp-directory-hero"><div class="ui-container container">
+      <h1>${directoryCountLabel(total)} <span class="fp-directory-title-mark">en France.</span></h1>
+      ${sessionCount ? `<p>${directorySessionLabel(sessionCount)}</p>` : ''}
+    </div></header>
+    <main class="fp-directory-body"><div class="ui-container container">
+      <p class="fp-directory-count">Page ${page} sur ${Math.ceil(total / DIRECTORY_PAGE_SIZE)}</p>
+      <div class="fp-directory-grid">${cards}</div>
+      ${pages ? `<nav class="fp-pagination" aria-label="Pages de formations">${pages}</nav>` : ''}
+    </div></main>
+  </div>`
+}
+
 export function createFormationSsrRouter({
   db,
   seoIndex = null,
@@ -332,6 +372,33 @@ export function createFormationSsrRouter({
     res.send(html)
   }
 
+  function unavailable(res, error) {
+    console.error('Formation SSR error:', error)
+    res.set('Retry-After', '60')
+    return sendHtml(res, 503, '<!doctype html><html lang="fr"><head><meta charset="UTF-8" /><title>Service temporairement indisponible - Zelia</title></head><body><p>Service temporairement indisponible.</p></body></html>', 'no-store')
+  }
+
+  router.get('/formations', async (req, res) => {
+    try {
+      const search = new URL(req.originalUrl, ORIGIN).searchParams
+      const page = directoryPage(search)
+      if (page === 1 && search.has('page')) return res.redirect(301, `${ORIGIN}/formations`)
+      const { directoryIds, sessionCount } = await seoIndex.getSnapshot()
+      if (!directoryIds.length) throw new Error('Empty formation catalogue')
+      if (!page || page > Math.ceil(directoryIds.length / DIRECTORY_PAGE_SIZE)) {
+        return sendHtml(res, 404, '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>Page introuvable - Zélia</title></head><body><h1>Page introuvable</h1><a href="/formations">Voir les formations</a></body></html>', 'no-store')
+      }
+      const offset = (page - 1) * DIRECTORY_PAGE_SIZE
+      const ids = directoryIds.slice(offset, offset + DIRECTORY_PAGE_SIZE)
+      const rows = await fetchCanonicalFormationRows(db, ids, 'id,nmc,nm,fl,tc,etab_nom,commune,departement')
+      const data = { formations: rows.map(withFormationDisplayFields), total: directoryIds.length, sessionCount, offset }
+      const html = renderPage(getTemplateHtml(), directorySeo(page), renderDirectory(page, data), 'zelia-directory-data', data)
+      return sendHtml(res, 200, html, 'public, max-age=300')
+    } catch (error) {
+      return unavailable(res, error)
+    }
+  })
+
   router.get('/formations/:slug', async (req, res) => {
     try {
       const requestedSlug = String(req.params.slug || '').trim()
@@ -354,7 +421,7 @@ export function createFormationSsrRouter({
         }
 
         const { requested, canonical } = result
-        const formation = withFormationDisplayFields(canonical)
+        const formation = { ...withFormationDisplayFields(canonical), session_years: result.sessionYears }
         const related = canonical === requested
           ? await fetchRelatedFormations(formation.etab_nom, formation.id)
           : []
@@ -374,68 +441,21 @@ export function createFormationSsrRouter({
       }
 
       const { formation, related, canonicalId, requestedId } = resolvedPayload
-      const canonicalSlug = getFormationSlug(formation)
-      const canonicalUrl = `${ORIGIN}/formations/${canonicalSlug}`
-
-      if (canonicalId !== requestedId || (!canonicalUrlsEnabled() && requestedSlug !== canonicalSlug)) {
+      const seo = formationSeo(formation)
+      if (canonicalId !== requestedId || req.path.endsWith('/') || (!canonicalUrlsEnabled() && requestedSlug !== formation.slug)) {
         res.set('Cache-Control', 'public, max-age=3600')
-        return res.redirect(301, canonicalUrl)
+        return res.redirect(301, seo.url)
       }
 
-      const title = getFormationTitle(formation)
-      const location = [formation.commune, formation.departement].filter(Boolean).join(', ')
-      const description = [
-        title,
-        formation.etab_nom ? `proposé par ${formation.etab_nom}` : '',
-        location ? `à ${location}` : ''
-      ].filter(Boolean).join(' ').slice(0, 155)
-      const cleanEtabUrl = normalizeExternalHttpUrl(formation.etab_url)
-
-      const schema = {
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'Course',
-            name: title,
-            description: description || title,
-            url: canonicalUrl,
-            provider: {
-              '@type': 'EducationalOrganization',
-              name: formation.etab_nom || 'Établissement',
-              ...(cleanEtabUrl ? { sameAs: cleanEtabUrl } : {})
-            }
-          },
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${ORIGIN}/` },
-              { '@type': 'ListItem', position: 2, name: 'Formations', item: `${ORIGIN}/formations` },
-              { '@type': 'ListItem', position: 3, name: title, item: canonicalUrl }
-            ]
-          }
-        ]
-      }
-
-      const bootstrapJson = JSON.stringify({ formation, related }).replace(/</g, '\\u003c')
-      const bodyHtml = renderPublicShellHtml(renderFormationBodyHtml(formation, related))
-      const fullHtml = injectFormationHead(template, {
-        title: `${title} - ${formation.etab_nom || 'Zelia'}`,
-        description: description || `Découvre ${title} sur Zelia.`,
-        canonicalUrl,
-        type: 'article',
+      const fullHtml = renderPage(template, {
+        ...seo,
         image: formation.image,
-        imageAlt: formation.etab_nom || title,
-        schema
-      }).replace(
-        '<div id="root"></div>',
-        () => `<div id="root">${bodyHtml}</div><script type="application/json" id="zelia-formation-data">${bootstrapJson}</script>`
-      )
+        imageAlt: formation.etab_nom || getFormationTitle(formation)
+      }, renderFormationBodyHtml(formation, related), 'zelia-formation-data', { formation, related })
 
       return sendHtml(res, 200, fullHtml, 'public, max-age=300, stale-while-revalidate=3600')
     } catch (error) {
-      console.error('Formation SSR error:', error)
-      res.set('Retry-After', '60')
-      return sendHtml(res, 503, '<!doctype html><html lang="fr"><head><meta charset="UTF-8" /><title>Service temporairement indisponible - Zelia</title></head><body><p>Service temporairement indisponible.</p></body></html>', 'no-store')
+      return unavailable(res, error)
     }
   })
 

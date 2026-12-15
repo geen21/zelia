@@ -163,6 +163,7 @@ async function deleteIncompleteRegistration(supabaseAdmin, userId) {
 
 export function createRegisterHandler({
   supabaseAdmin,
+  enqueueWelcome,
   now = () => new Date()
 }) {
   return async (req, res) => {
@@ -274,6 +275,14 @@ export function createRegisterHandler({
         }
       } catch (storageError) {
         console.error('Additional data storage error:', storageError)
+      }
+
+      if (enqueueWelcome) {
+        try {
+          await enqueueWelcome(supabaseAdmin, createdUserId)
+        } catch (queueError) {
+          console.error('Welcome email queue failed:', queueError.code || queueError.message)
+        }
       }
 
       res.status(201).json({

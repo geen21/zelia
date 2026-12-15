@@ -83,3 +83,15 @@ test('crawl traffic, preflights and health checks do not consume API quotas', as
   }
   assert.equal((await call('/api/users/profile', 'POST')).headers.get('ratelimit-remaining'), '99')
 })
+
+test('Brevo status webhooks have a separate bounded route before token validation', async (t) => {
+  const call = await fixture(t)
+  for (let index = 0; index < 101; index++) {
+    const response = await call('/api/email/webhooks/brevo/fixture-token', 'POST')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('ratelimit-limit'), null)
+  }
+  const normalWrite = await call('/api/users/profile', 'POST')
+  assert.equal(normalWrite.status, 200)
+  assert.equal(normalWrite.headers.get('ratelimit-remaining'), '99')
+})

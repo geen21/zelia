@@ -16,7 +16,8 @@
     "metiers": "node scripts/metier-pages.mjs",
     "verify:metiers": "node --test scripts/verify_metier_pages.test.mjs",
     "verify:rome": "node --test scripts/verify_metier_rome.test.mjs",
-    "verify:payments": "node --test scripts/verify_payment_security.test.mjs scripts/verify_profile_payment_permissions.test.mjs"
+    "verify:payments": "node --test scripts/verify_payment_security.test.mjs scripts/verify_profile_payment_permissions.test.mjs",
+    "verify:email-automation": "node --test scripts/verify_email_automations.test.mjs scripts/verify_email_admin_api.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.1",

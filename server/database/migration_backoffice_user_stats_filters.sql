@@ -8,6 +8,10 @@ CREATE INDEX IF NOT EXISTS idx_backoffice_orientation_department
   ON public.informations_complementaires(user_id, question_id, created_at DESC, id DESC)
   WHERE question_id IN ('orientation_department', 'orientation_department_name');
 
+CREATE INDEX IF NOT EXISTS idx_backoffice_orientation_study_department
+  ON public.informations_complementaires(user_id, created_at DESC, id DESC)
+  WHERE question_id = 'orientation_study_department';
+
 CREATE INDEX IF NOT EXISTS idx_backoffice_contact_submitted_user
   ON public.contact_submitted(user_id);
 
@@ -76,6 +80,23 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   LIMIT 1;
 $$;
 
+CREATE OR REPLACE FUNCTION public.backoffice_normalize_departments(p_value text)
+RETURNS text[] LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
+DECLARE
+  codes text[] := ARRAY[]::text[];
+  code text;
+  part text;
+BEGIN
+  FOR part IN SELECT regexp_split_to_table(coalesce(p_value, ''), '[,;|]') LOOP
+    code := public.backoffice_normalize_department(btrim(part, ' "[]{}'));
+    IF code IS NOT NULL AND NOT (code = ANY(codes)) THEN
+      codes := array_append(codes, code);
+    END IF;
+  END LOOP;
+  RETURN codes;
+END;
+$$;
+
 DROP FUNCTION IF EXISTS public.backoffice_student_growth(int);
 DROP FUNCTION IF EXISTS public.backoffice_student_growth(int, text, text);
 
@@ -132,6 +153,12 @@ BEGIN
     FROM public.informations_complementaires info
     WHERE info.question_id = 'orientation_department_name' AND coalesce(btrim(info.answer_text), '') <> ''
     ORDER BY info.user_id, info.created_at DESC, info.id DESC
+  ), latest_study_department AS MATERIALIZED (
+    SELECT DISTINCT ON (info.user_id) info.user_id,
+      public.backoffice_normalize_departments(info.answer_text) AS department_codes
+    FROM public.informations_complementaires info
+    WHERE info.question_id = 'orientation_study_department'
+    ORDER BY info.user_id, info.created_at DESC, info.id DESC
   ), scoped_students AS MATERIALIZED (
     SELECT
       (au.created_at AT TIME ZONE 'UTC')::date AS created_date,
@@ -140,18 +167,25 @@ BEGIN
     LEFT JOIN public.profiles p ON p.id = au.id
     LEFT JOIN latest_dept_code dc ON dc.user_id = au.id
     LEFT JOIN latest_dept_name dn ON dn.user_id = au.id
+    LEFT JOIN latest_study_department sd ON sd.user_id = au.id
     LEFT JOIN active_users act ON act.user_id = au.id
+    CROSS JOIN LATERAL (
+      SELECT coalesce(
+        nullif(sd.department_codes, ARRAY[]::text[]),
+        array_remove(ARRAY[coalesce(
+          public.backoffice_normalize_department(p.department),
+          public.backoffice_normalize_department(dc.answer_text),
+          public.backoffice_normalize_department(dn.answer_text)
+        )], NULL::text)
+      ) AS department_codes
+    ) department_scope
     WHERE au.created_at IS NOT NULL
       AND coalesce(lower(au.email), '') NOT IN ('joris.geerdes@21datas.ch', 'nicolas.wiegele@zelia.io')
       AND NOT EXISTS (SELECT 1 FROM public.companies company WHERE company.owner_id = au.id)
       AND NOT EXISTS (SELECT 1 FROM public.school_portal_members member WHERE member.user_id = au.id)
       AND (
         v_department = ''
-        OR coalesce(
-          public.backoffice_normalize_department(p.department),
-          public.backoffice_normalize_department(dc.answer_text),
-          public.backoffice_normalize_department(dn.answer_text)
-        ) = v_department
+        OR v_department = ANY(department_scope.department_codes)
       )
   ), breakdown AS (
     SELECT
@@ -254,14 +288,18 @@ BEGIN
       AND coalesce(btrim(info.answer_text), '') <> ''
       AND (p_user_id IS NULL OR info.user_id = p_user_id)
     ORDER BY info.user_id, info.created_at DESC, info.id DESC
+  ), latest_study_department AS MATERIALIZED (
+    SELECT DISTINCT ON (info.user_id) info.user_id,
+      public.backoffice_normalize_departments(info.answer_text) AS department_codes
+    FROM public.informations_complementaires info
+    WHERE info.question_id = 'orientation_study_department'
+      AND (p_user_id IS NULL OR info.user_id = p_user_id)
+    ORDER BY info.user_id, info.created_at DESC, info.id DESC
   ), filtered AS MATERIALIZED (
     SELECT au.id, au.email, au.created_at, au.last_sign_in_at,
       p.first_name, p.last_name, p.department, p.school,
-      coalesce(
-        public.backoffice_normalize_department(p.department),
-        public.backoffice_normalize_department(dc.answer_text),
-        public.backoffice_normalize_department(dn.answer_text)
-      ) AS department_code,
+      department_scope.department_codes,
+      department_scope.department_codes[1] AS department_code,
       (act.user_id IS NOT NULL) AS is_active_student,
       coalesce(bs.is_suspended, false) AS is_suspended,
       coalesce(bs.sync_pending, false) AS sync_pending,
@@ -272,8 +310,19 @@ BEGIN
     LEFT JOIN public.profiles p ON p.id = au.id
     LEFT JOIN latest_dept_code dc ON dc.user_id = au.id
     LEFT JOIN latest_dept_name dn ON dn.user_id = au.id
+    LEFT JOIN latest_study_department sd ON sd.user_id = au.id
     LEFT JOIN active_users act ON act.user_id = au.id
     LEFT JOIN public.backoffice_account_suspensions bs ON bs.user_id = au.id
+    CROSS JOIN LATERAL (
+      SELECT coalesce(
+        nullif(sd.department_codes, ARRAY[]::text[]),
+        array_remove(ARRAY[coalesce(
+          public.backoffice_normalize_department(p.department),
+          public.backoffice_normalize_department(dc.answer_text),
+          public.backoffice_normalize_department(dn.answer_text)
+        )], NULL::text)
+      ) AS department_codes
+    ) department_scope
     WHERE (p_user_id IS NULL OR au.id = p_user_id)
       AND (coalesce(p_query, '') = '' OR concat_ws(' ', au.email, p.first_name, p.last_name, p.school) ILIKE '%' || p_query || '%')
       AND (p_status = 'all' OR coalesce(bs.is_suspended, false) = (p_status = 'suspended'))
@@ -281,7 +330,7 @@ BEGIN
     SELECT *
     FROM filtered
     WHERE (p_type = 'all' OR account_type = p_type)
-      AND (v_department = '' OR department_code = v_department)
+      AND (v_department = '' OR v_department = ANY(department_codes))
       AND (
         v_activity = 'all'
         OR (
@@ -304,6 +353,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.backoffice_selected_candidates(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_normalize_department(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.backoffice_normalize_departments(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_student_growth(int, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_users(text, text, text, int, int, uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.backoffice_student_growth(int, text, text) TO service_role;

@@ -8,6 +8,10 @@ function isPublicCrawlablePath(req) {
   return /^\/formations(?:\/|$)/.test(req.path) || /^\/sitemap/.test(req.path)
 }
 
+function isEmailWebhookPath(req) {
+  return /^\/api\/email\/webhooks\/brevo\/[^/?]+(?:\?|$)/.test(req.originalUrl)
+}
+
 export function createApiRateLimiters() {
   const options = {
     windowMs: 15 * 60 * 1000,
@@ -23,12 +27,25 @@ export function createApiRateLimiters() {
     rateLimit({
       ...options,
       max: 1000,
-      skip: (req) => !isReadRequest(req) || isPublicCrawlablePath(req)
+      skip: (req) => !isReadRequest(req) || isPublicCrawlablePath(req) || isEmailWebhookPath(req)
     }),
     rateLimit({
       ...options,
       max: 100,
-      skip: (req) => isReadRequest(req) || req.method === 'OPTIONS'
+      skip: (req) => isReadRequest(req) || req.method === 'OPTIONS' || isEmailWebhookPath(req)
     })
   ]
+}
+
+export function createEmailWebhookRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5000,
+    message: {
+      error: 'Too many Brevo webhook requests.',
+      code: 'EMAIL_WEBHOOK_RATE_LIMIT_EXCEEDED'
+    },
+    standardHeaders: true,
+    legacyHeaders: false
+  })
 }

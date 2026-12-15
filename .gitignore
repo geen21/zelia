@@ -8,6 +8,11 @@ build/
 # Ignore built client bundles
 client/dist/assets/
 
+# Local server secrets and environment backups
+server/.env
+server/.env.*
+!server/.env.example
+
 # Private generated editorial snapshots and inventory reports
 client/.generated/
 server/.generated/

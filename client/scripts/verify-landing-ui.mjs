@@ -26,6 +26,9 @@ async function prepare(width, storageKey) {
   page.setDefaultTimeout(15000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.text().includes('Landing session check failed')) errors.push(message.text())
+  })
   await context.addInitScript(({ origin, storageKey }) => {
     if (location.origin !== origin || window !== window.top) return
     window.tailwind = { config: {} }
@@ -339,10 +342,11 @@ try {
   }
 
   for (const storageKey of ['supabase_auth_token', 'token']) {
-    const { context, page } = await prepare(390, storageKey)
+    const { context, page, errors } = await prepare(390, storageKey)
     try {
       await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' })
       await expect(page).toHaveURL(`${base}/app`)
+      assert.deepEqual(errors, [])
       console.log(`OK landing authenticated redirect (${storageKey})`)
     } finally {
       await context.close()

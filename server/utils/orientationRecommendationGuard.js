@@ -56,10 +56,10 @@ function normalizeStudy(study) {
   return { ...study, degree, type: String(study.type || study.description || '').trim() }
 }
 
-function uniqueByTitle(items, key) {
+function uniqueByTitle(items, getTitle) {
   const seen = new Set()
   return items.filter((item) => {
-    const value = normalizedText(item?.[key])
+    const value = normalizedText(getTitle(item))
     if (!value || seen.has(value)) return false
     seen.add(value)
     return true
@@ -79,7 +79,7 @@ function prioritizeStudiesByFormationPreferences(studies, formationPreferences) 
   }))
 
   return preferredStudies.length
-    ? uniqueByTitle([...preferredStudies, ...studies], 'degree')
+    ? uniqueByTitle([...preferredStudies, ...studies], (study) => study.degree)
     : studies
 }
 
@@ -107,9 +107,11 @@ export function readOrientationProposals(items, signals) {
   return proposals
 }
 
-export function reviewOrientationProposals(proposals, checks, { signals, support }, formationPreferences) {
+export function reviewOrientationProposals(proposals, checks, { signals, support }, formationPreferences, previous = []) {
   if (!Array.isArray(checks) || checks.length !== proposals.length) return null
-  const approved = []
+  // A new check for the same job supersedes its earlier verdict, even on rejection.
+  const reviewedTitles = new Set(proposals.map(({ title }) => normalizedText(title)))
+  const approved = previous.filter(({ job }) => !reviewedTitles.has(normalizedText(job.title)))
   for (const proposal of proposals) {
     const check = checks.find((item) => item?.id === proposal.id)
     if (typeof check?.fitsAnswers !== 'boolean' || typeof check.leadsToJob !== 'boolean'
@@ -128,19 +130,23 @@ export function reviewOrientationProposals(proposals, checks, { signals, support
   }
   approved.sort((a, b) => Number(b.job.signalId === 'projet') - Number(a.job.signalId === 'projet')
     || b.job.signalIds.length - a.job.signalIds.length || b.support - a.support)
-  if (signals.projet && approved[0]?.job.signalId !== 'projet') return { jobRecommendations: [], studyRecommendations: [] }
-  return enforceOrientationRecommendationQuality({
-    jobRecommendations: approved.map(({ job }) => job),
-    studyRecommendations: approved.map(({ study }) => study),
-    formationPreferences
-  })
+  const approvedPairs = uniqueByTitle(approved, ({ job }) => job.title).slice(0, 6)
+  if (signals.projet && approvedPairs[0]?.job.signalId !== 'projet') {
+    return { approvedPairs, jobRecommendations: [], studyRecommendations: [] }
+  }
+  const studies = uniqueByTitle(approvedPairs, ({ study }) => study.degree).map(({ study }) => study)
+  return {
+    approvedPairs,
+    jobRecommendations: approvedPairs.map(({ job }) => job),
+    studyRecommendations: prioritizeStudiesByFormationPreferences(studies, formationPreferences)
+  }
 }
 
 export function enforceOrientationRecommendationQuality({ jobRecommendations, studyRecommendations, formationPreferences } = {}) {
   const jobs = (Array.isArray(jobRecommendations) ? jobRecommendations : []).map(normalizeJob).filter(Boolean)
   const studies = (Array.isArray(studyRecommendations) ? studyRecommendations : []).map(normalizeStudy).filter(Boolean)
   return {
-    jobRecommendations: uniqueByTitle(jobs, 'title').slice(0, 6),
-    studyRecommendations: prioritizeStudiesByFormationPreferences(uniqueByTitle(studies, 'degree'), formationPreferences).slice(0, 6)
+    jobRecommendations: uniqueByTitle(jobs, (job) => job.title).slice(0, 6),
+    studyRecommendations: prioritizeStudiesByFormationPreferences(uniqueByTitle(studies, (study) => study.degree), formationPreferences).slice(0, 6)
   }
 }

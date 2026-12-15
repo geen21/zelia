@@ -112,7 +112,7 @@ function readLegacyRecommendations(result, formationPreferences, signals, issues
 export function readOrientationAnalysis(payload, { personaName, formationPreferences, signals = {}, evidence, accepted = {} }) {
   const finishReason = payload?.candidates?.[0]?.finishReason
   if (finishReason !== 'STOP') {
-    return { accepted, issues: [finishReason === 'MAX_TOKENS' ? 'La réponse a été tronquée.' : 'La réponse n’est pas terminée.'] }
+    return { accepted, issueCodes: ['unfinished'], issues: [finishReason === 'MAX_TOKENS' ? 'La réponse a été tronquée.' : 'La réponse n’est pas terminée.'] }
   }
 
   let reply
@@ -120,10 +120,10 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
     reply = JSON.parse(zeliaGeminiText(payload, ''))
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
-    return { accepted, issues: ['La réponse doit être un objet JSON complet.'] }
+    reply = null
   }
   if (!reply || typeof reply !== 'object' || Array.isArray(reply)) {
-    return { accepted, issues: ['La réponse doit être un objet JSON complet.'] }
+    return { accepted, issueCodes: ['invalid_json'], issues: ['La réponse doit être un objet JSON complet.'] }
   }
   const result = { ...reply, ...accepted }
 
@@ -159,37 +159,42 @@ export function readOrientationAnalysis(payload, { personaName, formationPrefere
     recommendations = readLegacyRecommendations(result, formationPreferences, signals, issues)
     Object.assign(draft, recommendations)
   } else if (!readyForReview(accepted)) {
+    if (accepted.approvedPairs) draft.approvedPairs = accepted.approvedPairs
     draft.proposals = readOrientationProposals(result.proposals, signals)
-    if (draft.proposals.length < MIN_ORIENTATION_PROPOSALS) {
+    // Request a margin of extra proposals, but do not discard a reviewable shortlist.
+    if (!draft.proposals.length || draft.proposals.length + (accepted.approvedPairs?.length || 0) < MIN_ORIENTATION_RECOMMENDATIONS) {
       issues.proposals = `Donne ${MIN_ORIENTATION_PROPOSALS} à 6 couples distincts avec une spécialité de diplôme précise et des signalIds valides.`
     }
   } else {
-    recommendations = reviewOrientationProposals(accepted.proposals, reply.checks, evidence, formationPreferences)
-    if (typeof reply.portraitFits !== 'boolean' || !recommendations) {
-      return { accepted, issues: ['Contrôle incomplet : vérifie le portrait et chaque paire exactement une fois avec son identifiant.'] }
+    const review = reviewOrientationProposals(accepted.proposals, reply.checks, evidence, formationPreferences, accepted.approvedPairs)
+    if (typeof reply.portraitFits !== 'boolean' || !review) {
+      return { accepted, issueCodes: ['incomplete_review'], issues: ['Contrôle incomplet : vérifie le portrait et chaque paire exactement une fois avec son identifiant.'] }
     }
-    const lead = recommendations.jobRecommendations[0]
-    const tooFewRecommendations = recommendations.jobRecommendations.length < MIN_ORIENTATION_RECOMMENDATIONS
-    if (!reply.portraitFits || !lead || tooFewRecommendations) {
-      const corrections = []
+    const { approvedPairs, jobRecommendations, studyRecommendations } = review
+    if (!reply.portraitFits || jobRecommendations.length < MIN_ORIENTATION_RECOMMENDATIONS) {
+      const corrections = {}
       const retained = reply.portraitFits ? draft : { personalityType }
-      if (!reply.portraitFits) corrections.push('Le portrait contredisait les réponses. Repars des activités et axes mesurés sans inventer de qualités.')
-      if (tooFewRecommendations) {
-        const pairs = accepted.proposals.map(({ title, degree }) => `${title} : ${degree}`)
-        corrections.push(`Seulement ${recommendations.jobRecommendations.length} piste(s) métier–diplôme ont été confirmées. Paires non confirmées ou à renforcer : ${JSON.stringify(pairs)}. Propose au moins ${MIN_ORIENTATION_RECOMMENDATIONS} pistes distinctes et vérifiables, sans inventer d’autres envies.`)
-      } else if (!lead) {
-        const pairs = accepted.proposals.map(({ title, degree }) => `${title} : ${degree}`)
-        corrections.push(`Paires non confirmées : ${JSON.stringify(pairs)}. Revois les métiers, diplômes et repères, en incluant le projet explicite s’il existe.`)
-      } else if (recommendations.jobRecommendations.length === accepted.proposals.length) {
+      if (!reply.portraitFits) corrections.portrait = 'Le portrait contredisait les réponses. Repars des activités et axes mesurés sans inventer de qualités. Présente les hypothèses comme des questions, pas comme des certitudes.'
+      if (jobRecommendations.length < MIN_ORIENTATION_RECOMMENDATIONS) {
+        retained.approvedPairs = approvedPairs
+        const confirmed = approvedPairs.map(({ job }) => job.title)
+        const rejected = accepted.proposals.filter(({ title }) => !confirmed.includes(title)).map(({ title, degree }) => `${title} : ${degree}`)
+        corrections.proposals = `Métiers déjà confirmés à ne pas répéter : ${JSON.stringify(confirmed)}. Paires non confirmées à remplacer ou corriger : ${JSON.stringify(rejected)}. Propose d’autres couples vérifiables à partir des mêmes envies.`
+        if (signals.projet && !jobRecommendations.length) corrections.project = 'Le projet explicite doit être représenté par un couple justifié par le repère projet.'
+        else if (signals.projet) corrections.proposals += ' Le projet explicite est déjà confirmé. Ne le répète pas.'
+      } else {
         retained.proposals = accepted.proposals
       }
-      return { accepted: retained, issues: corrections }
+      return { accepted: retained, issueCodes: Object.keys(corrections), issues: Object.values(corrections) }
     }
+    recommendations = { jobRecommendations, studyRecommendations }
+    const [lead] = jobRecommendations
     personalitySummary.unshift(orientationHeadline(lead.signalId, lead.signalLabel))
   }
   if (!recommendations || Object.keys(issues).length) {
     return {
       accepted: Object.fromEntries(Object.entries(draft).filter(([field]) => !Object.hasOwn(issues, field))),
+      issueCodes: Object.keys(issues),
       issues: Object.values(issues)
     }
   }

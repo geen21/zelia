@@ -362,6 +362,40 @@ test('a review that confirms only one pair is regenerated instead of persisting 
   assert.ok(state.writes[0].job_recommendations.length >= 3)
 })
 
+test('a correction completes the first review with distinct verified pairs only', async (t) => {
+  const project = { ...proposal, signalIds: ['projet', 'r707'] }
+  const proposals = [project, ...proposalSet().slice(1)]
+  const replacements = [
+    ...proposalSet().slice(2),
+    { ...proposal, title: 'Développeur mobile', degree: 'Master informatique' },
+    { ...proposal, title: 'Webmestre', degree: 'BUT métiers du multimédia et de l’internet' }
+  ]
+  const partialReview = { portraitFits: true, checks: [...checksFor(proposals).slice(0, 2), ...refused.checks.slice(2)] }
+  const { state, request } = await routeFixture(t, { answers, reply: (attempt) => [
+    { ...draft, proposals }, partialReview, { proposals: replacements },
+    { portraitFits: true, checks: refused.checks.map((item, index) => index === 2 ? approved.checks[index] : item) }
+  ][attempt - 1] })
+  const response = await request({ orientationProfile: { ...orientationProfile, careerAspiration: project.title } })
+  assert.equal(response.status, 200)
+  assert.equal(state.prompts.length, 4)
+  assert.equal(state.writes.length, 1)
+  const expected = [...proposals.slice(0, 2), replacements[2]]
+  assert.equal(state.writes[0].job_recommendations[0].signalId, 'projet')
+  assert.deepEqual(state.writes[0].job_recommendations.map(({ title }) => title), expected.map(({ title }) => title))
+  assert.deepEqual(state.writes[0].study_recommendations.map(({ degree }) => degree), expected.map(({ degree }) => degree))
+  assert.doesNotMatch(state.prompts[3], /Administrateur systèmes|"signalIds"/)
+})
+
+test('three usable pairs out of four proceed to independent review', async (t) => {
+  const proposals = [...proposalSet().slice(0, 3), { ...proposal, degree: 'Licence' }]
+  const { state, request } = await routeFixture(t, { answers, reply: (attempt) => attempt === 1
+    ? { ...draft, proposals } : { portraitFits: true, checks: approved.checks.slice(0, 3) }
+  })
+  assert.equal((await request({ orientationProfile })).status, 200)
+  assert.equal(state.prompts.length, 2)
+  assert.equal(state.writes[0].job_recommendations.length, 3)
+})
+
 test('v7 requires a domain instead of falling back to inferred jobs when no activity appeals', async (t) => {
   const signalIds = ['domaine1']
   const { state, request } = await routeFixture(t, {
@@ -447,10 +481,14 @@ test('a contradicted portrait is corrected and rechecked even for the inscriptio
 })
 
 test('neither an incomplete check nor a second rejected draft can be persisted', async (t) => {
+  const partial = { portraitFits: true, checks: [...approved.checks.slice(0, 2), ...refused.checks.slice(2)] }
   for (const [name, replies] of [
     ['missing, fabricated and unfinished reviews', [draft, { ...approved, checks: [] },
       { ...approved, checks: [{ ...check, id: 'p9' }] }, { ...approved, finishReason: 'MAX_TOKENS' }]],
-    ['all pairs rejected twice', [draft, refused, draft, refused]]
+    ['all pairs rejected twice', [draft, refused, draft, refused]],
+    ['the same two jobs confirmed twice', [draft, partial, draft, partial]],
+    ['a later rejection supersedes the earlier approval', [draft, partial, draft,
+      { portraitFits: true, checks: [...refused.checks.slice(0, 2), ...approved.checks.slice(2)] }]]
   ]) await t.test(name, async (t) => {
     const { state, request } = await routeFixture(t, { answers, reply: (attempt) => replies[attempt - 1] })
     const response = await request({ orientationProfile })

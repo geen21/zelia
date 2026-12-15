@@ -122,6 +122,13 @@ node --max-old-space-size=3072 scripts\export_formation_catalog.mjs --all --outp
 node --max-old-space-size=3072 scripts\import_parcoursup_2026.mjs --source .generated\parcoursup-2026.json --backup .generated\before-2026.json --verify .generated\after-2026.json
 ```
 
+The original load supplied IDs explicitly; the database identity sequence may
+still point at occupied IDs. This importer assigns IDs above the maximum in
+the original backup, ordered by `(etab_uai, gta)`, and uses plain `INSERT` so
+collisions stop the batch. It does not alter the sequence. Before using any
+other importer that relies on generated IDs, have the database administrator
+check the sequence against the current maximum.
+
 Inserts are atomic per batch, not across the full year. If interrupted, keep
 the original backup and source and resume with a new journal. An existing
 session is skipped only after field verification. Stop on discrepancies;

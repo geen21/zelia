@@ -55,6 +55,10 @@ export function prepareSessions(source, backup) {
   assert.ok(backup.rows.every((r) => r.annee < YEAR), 'Use the pre-import backup, including for a retry')
   const snapshot = buildCanonicalIndexFromRows(backup.rows)
   assert.equal(snapshot.canonicalByRowId.size, backup.total_rows, 'Duplicate or missing ID in backup')
+  // Legacy imports supplied IDs explicitly and did not advance the identity sequence.
+  // Reserve the same range on every retry; plain INSERT rejects any competing write.
+  const lastId = backup.rows.reduce((max, row) => Math.max(max, Number(row.id)), 0)
+  assert.ok(Number.isSafeInteger(lastId + source.length), 'Unsafe ID range')
   const known = new Set(backup.rows.map(buildFormationGroupKey))
   const staged = new Map()
   let added = 0
@@ -64,6 +68,9 @@ export function prepareSessions(source, backup) {
     assert.ok(!staged.has(key), `Ambiguous session ${key}`)
     staged.set(key, row)
     if (!known.has(key)) added++
+  }
+  for (const [offset, key] of [...staged.keys()].sort().entries()) {
+    staged.get(key).id = lastId + 1 + offset
   }
   return {
     staged,

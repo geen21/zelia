@@ -29,8 +29,11 @@ test('Parcoursup 2026 keeps separate campuses, preserves source types and refuse
   assert.equal(first.code_departement, '973')
   assert.equal(first.etab_url, 'https://lycee.example/')
   assert.equal(first.aut, '{"Test","Entretien"}')
-  assert.ok(!('id' in first) && !('email' in first) && !('canonical_slug' in first))
-  const saved = { ...first, id: 51, geom: { coordinates: [-52.33, 4.93] } }
+  assert.ok(!('email' in first) && !('canonical_slug' in first))
+  assert.deepEqual([...staged.values()].map(r => r.id).sort(), [26, 27])
+  const reversed = prepareSessions([{ ...source, etab_uai: '9730429B' }, source], snapshot)
+  assert.deepEqual(reversed.staged, staged)
+  const saved = { ...first, geom: { coordinates: [-52.33, 4.93] } }
   verifySession(saved, first)
   assert.throws(() => verifySession({ ...saved, gta: '1' }, first), /Unexpected gta/)
   assert.throws(() => prepareSessions([source, source], snapshot), /Ambiguous session/)

@@ -9,7 +9,7 @@ import { trackSiteEvent } from '../lib/analytics.js'
 import './ParentsFormation.css'
 
 // Live session booking via Google Form (replaces Calendly; invite sent after slot selection).
-const BOOKING_FORM_URL = 'https://forms.gle/8gD7Uyab8Xf31HgV7'
+const BOOKING_FORM_URL = 'https://forms.gle/rfi2ow1bECmmUan49'
 const ORIGINAL_PRICE_LABEL = '49,9 €'
 const PROMO_PRICE_FALLBACK = '24,9 €'
 const PROMO_OFFER_LABEL = 'Offre valable du 1 décembre au 30 décembre'

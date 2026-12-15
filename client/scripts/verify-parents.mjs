@@ -6,7 +6,7 @@ import { withZeliaUtm } from '../src/lib/outboundUrl.js'
 const base = process.env.PARENTS_TEST_URL || 'http://127.0.0.1:5191'
 const browser = await chromium.launch({ headless: true })
 const videoUrl = 'https://www.youtube.com/embed/__cJzw_RYnM?si=pdYeNzrpT6uN0tOO'
-const bookingFormUrl = withZeliaUtm('https://forms.gle/8gD7Uyab8Xf31HgV7')
+const bookingFormUrl = withZeliaUtm('https://forms.gle/rfi2ow1bECmmUan49')
 const checkoutPath = '/__parent-checkout-test'
 const parentSurvey2026Url = withZeliaUtm('https://www.letudiant.fr/etudes/parcoursup/parcoursup-77-des-parents-anxieux-face-a-la-plateforme-selon-un-dondage-exclusif-l-etudiant-et-fcpe.html')
 const parentSurvey2025Url = withZeliaUtm('https://www.letudiant.fr/lycee/lorientation-une-affaire-de-famille-de-confiance-et-de-fiabilite-selon-notre-sondage-exclusif.html')

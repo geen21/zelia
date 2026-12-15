@@ -3,49 +3,31 @@ import { supabase, supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken, optionalAuth } from '../middleware/auth.js'
 import { withFormationDisplayFields } from '../utils/slug.js'
 import { normalizeRelevanceText } from '../../client/src/lib/orientationEvidence.js'
-import {
-  fetchCanonicalFormationRows,
-  fetchPublicFormation,
-  getFormationDirectoryRows
-} from '../utils/formationSeoIndex.js'
+import { requestedIntake } from '../../client/src/lib/formationSeo.js'
+import { fetchDirectorySessions, fetchPublicFormation } from '../utils/formationSeoIndex.js'
 import { createFormationRequestRouter } from './formationRequests.js'
 
 const router = express.Router()
 let sharedSeoIndex = null
-const searchRows = new WeakMap()
 
 export function setFormationsSeoIndex(seoIndex) {
   sharedSeoIndex = seoIndex
 }
 
-async function filteredDirectoryIds(snapshot, { q, region, department, type, etab_nom: school }) {
-  const rows = await getFormationDirectoryRows(supabase, snapshot)
-  if (!searchRows.has(snapshot)) {
-    searchRows.set(snapshot, rows.map((row) => ({
-      id: String(row.id),
-      school: row.etab_nom,
-      region: normalizeRelevanceText(row.region),
-      department: normalizeRelevanceText(row.departement),
-      departmentCode: row.code_departement,
-      type: normalizeRelevanceText(row.tc),
-      text: normalizeRelevanceText([
-        row.nmc, row.nm, row.fl, row.code_formation, row.gta, row.etab_nom,
-        row.commune, row.departement, row.region, row.tc
-      ].join(' '))
-    })))
-  }
-
+function filteredSessions(snapshot, { q, region, department, type, etab_nom: school, latest }, year) {
   const words = String(q || '').split(/[\s,;:/]+/).map(normalizeRelevanceText).filter(Boolean).slice(0, 6)
   const area = normalizeRelevanceText(region)
   const dept = normalizeRelevanceText(department)
   const status = normalizeRelevanceText(type)
-  return searchRows.get(snapshot).filter((row) =>
+  return snapshot.sessions.filter(({ search: row, annee, archive_year }) =>
+    (!year || annee === year) &&
+    (latest !== '1' || !archive_year) &&
     (!school || row.school === school) &&
     (!area || row.region.includes(area)) &&
     (!dept || row.departmentCode === dept.toUpperCase() || row.department.includes(dept)) &&
     (!status || row.type.includes(status)) &&
     (!words.length || words.some((word) => row.text.includes(word)))
-  ).map((row) => row.id)
+  )
 }
 
 // Get all formations/courses
@@ -63,15 +45,19 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const parsedLimit = Math.max(1, Math.min(Number.parseInt(limit, 10) || 25, 100))
     const parsedOffset = Math.max(Number.parseInt(offset, 10) || 0, 0)
+    const year = requestedIntake(new URL(req.originalUrl, 'https://zelia.io').searchParams)
+    if (year === null) return res.status(400).json({ error: 'Rentrée invalide' })
     const snapshot = await sharedSeoIndex.getSnapshot()
-    const filtered = q || region || department || type || etabNom
-    const ids = filtered ? await filteredDirectoryIds(snapshot, req.query) : snapshot.directoryIds
-    const rows = await fetchCanonicalFormationRows(supabase, ids.slice(parsedOffset, parsedOffset + parsedLimit), { snapshot })
+    const filtered = q || region || department || type || etabNom || year || req.query.latest === '1'
+    const entries = filtered ? filteredSessions(snapshot, req.query, year) : snapshot.sessions
+    const rows = await fetchDirectorySessions(supabase, entries.slice(parsedOffset, parsedOffset + parsedLimit))
 
     res.json({
       formations: rows.map(withFormationDisplayFields),
-      total: ids.length,
+      total: entries.length,
       sessionCount: filtered ? undefined : snapshot.sessionCount,
+      offerCount: filtered ? undefined : snapshot.canonicalIds.length,
+      availableYears: snapshot.availableYears,
       limit: parsedLimit,
       offset: parsedOffset
     })
@@ -90,7 +76,9 @@ router.get('/:id', optionalAuth, async (req, res) => {
       return res.status(404).json({ error: 'Formation not found' })
     }
 
-    const result = await fetchPublicFormation(supabase, sharedSeoIndex, id)
+    const year = requestedIntake(new URL(req.originalUrl, 'https://zelia.io').searchParams)
+    if (year === null) return res.status(404).json({ error: 'Rentrée introuvable' })
+    const result = await fetchPublicFormation(supabase, sharedSeoIndex, id, year)
     if (!result) {
       return res.status(404).json({ error: 'Formation not found' })
     }
@@ -102,6 +90,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
         ...withFormationDisplayFields(requested),
         canonical_id: String(canonical.id),
         session_years: result.sessionYears,
+        archive_year: canonical.archive_year,
         ...(canonicalSlug ? { canonical_slug: canonicalSlug, slug: canonicalSlug } : {})
       }
     })

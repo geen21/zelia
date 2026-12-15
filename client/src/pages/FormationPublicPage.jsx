@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { Container } from '../ui/Primitives.jsx'
 import FormationInfoForm from '../components/FormationInfoForm.jsx'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../lib/outboundUrl.js'
 import { trackSiteEvent } from '../lib/analytics.js'
-import { formationSeo } from '../lib/formationSeo.js'
+import { formationHeading, formationPath, formationSeo, intakeLinks, requestedIntake } from '../lib/formationSeo.js'
 import './FormationPublic.css'
 import {
   getFormationTitle,
@@ -61,13 +61,14 @@ async function fetchPublicApiJson(pathname, params = null) {
   return response.json()
 }
 
-function readInitialFormationBootstrap(expectedId) {
+function readInitialFormationBootstrap(expectedId, year) {
   if (typeof document === 'undefined' || !expectedId) return null
   try {
     const el = document.getElementById('zelia-formation-data')
     if (!el?.textContent) return null
     const parsed = JSON.parse(el.textContent)
     if (String(parsed?.formation?.id) !== String(expectedId)) return null
+    if ((parsed.formation.archive_year || '') !== year) return null
     return parsed
   } catch {
     return null
@@ -104,9 +105,15 @@ function RelatedCard({ formation }) {
 
 export default function FormationPublicPage() {
   const { slug } = useParams()
+  const { search } = useLocation()
+  const year = requestedIntake(search)
+  const id = year === null ? null : parseFormationIdFromParam(slug)
+  return <FormationSession key={`${id}:${year}`} id={id} year={year} />
+}
+
+function FormationSession({ id, year }) {
   const navigate = useNavigate()
-  const id = useMemo(() => parseFormationIdFromParam(slug), [slug])
-  const bootstrap = useMemo(() => readInitialFormationBootstrap(id), [id])
+  const bootstrap = useMemo(() => readInitialFormationBootstrap(id, year), [id, year])
 
   const [formation, setFormation] = useState(() => bootstrap?.formation || null)
   const [loading, setLoading] = useState(() => Boolean(id) && !bootstrap?.formation)
@@ -141,14 +148,17 @@ export default function FormationPublicPage() {
     setLoadError(false)
     setFormation(null)
 
-    fetchPublicApiJson(`/formations/${encodeURIComponent(id)}`)
+    fetchPublicApiJson(`/formations/${encodeURIComponent(id)}`, { rentree: year })
       .then((data) => {
         if (!mounted) return
         if (!data?.formation) {
           setNotFound(true)
-        } else if (data.formation.canonical_id && String(data.formation.canonical_id) !== String(id)) {
+        } else if ((data.formation.canonical_id && String(data.formation.canonical_id) !== String(id)) ||
+          (year && !data.formation.archive_year)) {
           const { search, hash } = window.location
-          navigate({ pathname: `/formations/${getFormationSlug(data.formation)}`, search, hash }, { replace: true })
+          const params = new URLSearchParams(search)
+          if (!data.formation.archive_year) params.delete('rentree')
+          navigate({ pathname: `/formations/${getFormationSlug(data.formation)}`, search: params.toString(), hash }, { replace: true })
           return
         } else {
           setFormation(data.formation)
@@ -167,15 +177,15 @@ export default function FormationPublicPage() {
       })
 
     return () => { mounted = false }
-  }, [id, bootstrap, retryToken, navigate])
+  }, [id, year, bootstrap, retryToken, navigate])
 
   useEffect(() => {
-    if (!formation?.etab_nom) return undefined
+    if (!formation?.etab_nom || formation.archive_year) return undefined
     if (bootstrap?.formation && String(bootstrap.formation.id) === String(formation.id) && Array.isArray(bootstrap.related)) {
       return undefined
     }
     let mounted = true
-    fetchPublicApiJson('/formations', { etab_nom: formation.etab_nom, limit: 7 })
+    fetchPublicApiJson('/formations', { etab_nom: formation.etab_nom, latest: 1, limit: 7 })
       .then((data) => {
         if (!mounted) return
         const items = (data?.formations || [])
@@ -185,7 +195,7 @@ export default function FormationPublicPage() {
       })
       .catch(() => {})
     return () => { mounted = false }
-  }, [formation?.etab_nom, formation?.id, bootstrap])
+  }, [formation?.etab_nom, formation?.id, formation?.archive_year, bootstrap])
 
   if (loading) {
     return (
@@ -227,7 +237,9 @@ export default function FormationPublicPage() {
     )
   }
 
-  const title = getFormationTitle(formation)
+  const title = formationHeading(formation)
+  const years = intakeLinks(formation)
+  const archive = formation.archive_year
   const statusLabel = getStatusLabel(formation.tc)
   const diplomaFamily = getDiplomaFamily(formation)
   const location = [formation.commune, formation.departement].filter(Boolean).join(', ')
@@ -282,10 +294,24 @@ export default function FormationPublicPage() {
             {location && <><span className="dot">·</span>{location}</>}
           </p>
 
+          {years.length > 1 && (
+            <nav className="fp-intakes" aria-label="Rentrées Parcoursup">
+              <strong>Rentrées</strong>
+              {years.map(({ year, current, path }) => current
+                ? <span key={year} aria-current="page">{year}</span>
+                : <Link key={year} to={path}>{year}</Link>
+              )}
+            </nav>
+          )}
+          {archive && <p className="fp-note">Archive de la rentrée {archive}. Les conditions d’admission et les coordonnées peuvent avoir changé.</p>}
           <div className="fp-hero-actions">
-            <Link to="#demande-informations" className="fp-btn fp-btn--primary">
-              <i className="ph ph-envelope" aria-hidden="true"></i>Demande d’informations
-            </Link>
+            {archive ? (
+              <Link to={formationPath(formation, '')} className="fp-btn fp-btn--primary">Voir la rentrée {years[0].year}</Link>
+            ) : (
+              <Link to="#demande-informations" className="fp-btn fp-btn--primary">
+                <i className="ph ph-envelope" aria-hidden="true"></i>Demande d’informations
+              </Link>
+            )}
             {ficheUrl && (
               <a href={withZeliaUtm(ficheUrl)} target="_blank" rel="noopener noreferrer" className="fp-btn fp-btn--ghost" onClick={() => trackSiteEvent('formation_outbound_clicked', { formation_source: 'national', action: 'parcoursup' })}>
                 <i className="ph ph-file-text" aria-hidden="true"></i>Voir la fiche Parcoursup
@@ -391,7 +417,7 @@ export default function FormationPublicPage() {
                   )}
                 </div>
               </section>
-              <FormationInfoForm key={id} id={formation.canonical_id || id} className="fp-card" />
+              {!archive && <FormationInfoForm key={id} id={formation.canonical_id || id} className="fp-card" />}
             </div>
 
             <aside className="fp-aside">

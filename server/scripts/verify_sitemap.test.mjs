@@ -7,6 +7,7 @@ import { buildCanonicalIndexFromRows, createFormationSeoIndex } from '../utils/f
 import { createFormationSsrRouter } from '../utils/formationSsr.js'
 import { buildFormationSlug } from '../utils/slug.js'
 import { getFormationSlug } from '../../client/src/lib/formationDisplay.js'
+import { formationPath } from '../../client/src/lib/formationSeo.js'
 
 const columns = 'id, nm, nmc, fl, etab_nom, commune'
 const rows = Array.from({ length: 125017 }, (_, index) => ({
@@ -289,7 +290,7 @@ test('empty tables keep existing index behavior; missing counts fail explicitly'
   await readXml(await request('sitemap-index.xml'))
 })
 
-test('deduplicated sitemap exposes only the newest canonical row per (etab_uai, gta)', async (t) => {
+test('sitemap exposes one canonical URL per campus, offer and year, not per import', async (t) => {
   const dataset = [
     { id: '13504', etab_uai: '0511572G', gta: '23221', annee: '2025', nm: ['D.E Infirmier'], etab_nom: 'IFSI Reims', commune: 'Reims' },
     { id: '34848', etab_uai: '0511572G', gta: '23221', annee: '2023', nm: ['D.E Infirmier'], etab_nom: 'IFSI Reims', commune: 'Reims' },
@@ -336,11 +337,13 @@ test('deduplicated sitemap exposes only the newest canonical row per (etab_uai, 
   const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
   assert.deepEqual(locations, [
     `https://zelia.io/formations/${buildFormationSlug(dataset[0])}`,
-    `https://zelia.io/formations/${buildFormationSlug(dataset[2])}`
+    `https://zelia.io/formations/${buildFormationSlug(dataset[2])}`,
+    `https://zelia.io/formations/${buildFormationSlug(dataset[0])}?rentree=2023`,
+    `https://zelia.io/formations/${buildFormationSlug(dataset[0])}?rentree=2020`
   ])
 })
 
-test('directory paginates active IDs and a former session links to the active slug, including after pinning', async (t) => {
+test('directory filters and paginates distinct annual sessions while keeping the original slug', async (t) => {
   const env = {
     SUPABASE_URL: 'http://127.0.0.1:1',
     SUPABASE_ANON_KEY: 'fixture',
@@ -393,15 +396,23 @@ test('directory paginates active IDs and a former session links to the active sl
   const base = `http://127.0.0.1:${server.address().port}/api/formations`
   const first = await (await fetch(`${base}?limit=2`)).json()
   const last = await (await fetch(`${base}?limit=2&offset=2`)).json()
-  assert.equal(first.total, 3)
+  assert.equal(first.total, 4)
+  assert.equal(first.offerCount, 3)
+  assert.deepEqual(first.availableYears, ['2025', '2023', '2020'])
   assert.equal(first.sessionCount, 4, 'Count different sessions but not repeated imports')
-  assert.deepEqual([...first.formations, ...last.formations].map((row) => row.id), [3, 2, 4])
-  for (const [offset, expectedIds] of [[0, [3]], [1, [2]], [2, []]]) {
+  assert.deepEqual([...first.formations, ...last.formations].map((row) => [row.id, row.annee]), [
+    [3, '2025'], [2, '2023'], [3, '2020'], [4, '2020']
+  ])
+  for (const [offset, expectedIds] of [[0, [3]], [1, [2]], [2, [3]], [3, []]]) {
     const result = await (await fetch(`${base}?region=France&limit=1&offset=${offset}`)).json()
-    assert.equal(result.total, 2)
+    assert.equal(result.total, 3)
     assert.deepEqual(result.formations.map((row) => row.id), expectedIds)
   }
-  assert.equal((await (await fetch(`${base}?q=Ancienne`)).json()).total, 0)
+  const archived = await (await fetch(`${base}?q=Ancienne&rentree=2020&region=France`)).json()
+  assert.equal(archived.total, 1)
+  assert.equal(formationPath(archived.formations[0]), '/formations/bts-enrichi-3?rentree=2020')
+  assert.equal((await (await fetch(`${base}?q=Ancienne&rentree=2025`)).json()).total, 0)
+  assert.equal((await fetch(`${base}?rentree=2020&rentree=2025`)).status, 400)
   assert.equal((await (await fetch(`${base}?q=enrichi&region=ile-de-france`)).json()).total, 1)
 
   for (const [enabled, slug] of [['false', 'bts-enrichi-3'], ['true', 'historique-3']]) {
@@ -421,7 +432,11 @@ test('directory paginates active IDs and a former session links to the active sl
   assert.equal(refreshed.total, 1)
   assert.equal(refreshed.formations[0].slug, 'historique-3')
   assert.equal(refreshed.formations[0].annee, '2026')
-  assert.equal((await (await fetch(`${base}?q=enrichi`)).json()).total, 0)
+  assert.equal((await (await fetch(`${base}?q=enrichi`)).json()).total, 1)
+  const old = await (await fetch(`${base}/3?rentree=2025`)).json()
+  assert.equal(old.formation.title, 'BTS enrichi')
+  assert.equal(formationPath(old.formation), '/formations/historique-3?rentree=2025')
+  assert.equal((await fetch(`${base}/3?rentree=2024`)).status, 404)
   const { formation } = await (await fetch(`${base}/3`)).json()
   assert.equal(formation.title, 'BTS renommé')
   assert.equal(formation.canonical_id, '3')
@@ -471,6 +486,28 @@ test('a new intake updates the published URL in place, including on a cold looku
   assert.match(html, /<h1>Nouveau nom<\/h1>/)
   assert.match(html, /Rentrée 2026/)
   assert.match(html, /tel:0123456789/)
+  assert.ok(html.includes(`href="${path}?rentree=2025"`))
+  for (const year of ['2025', '2023']) {
+    const annualPath = `${path}?rentree=${year}`
+    const response = await fetch(origin + annualPath, { redirect: 'manual' })
+    assert.equal(response.status, 200)
+    const archive = await response.text()
+    assert.ok(archive.includes(`<h1>Ancien nom — rentrée ${year}</h1>`))
+    assert.ok(archive.includes(`rel="canonical" href="https://zelia.io${annualPath}"`))
+    assert.ok(archive.includes(`property="og:url" content="https://zelia.io${annualPath}"`))
+    assert.ok(archive.includes(`href="${path}"`))
+    assert.doesNotMatch(archive, /noindex|request-info/)
+    const graph = JSON.parse(archive.match(/type="application\/ld\+json"[^>]*>(.+?)<\/script>/)[1])['@graph']
+    assert.equal(graph[0].url, `https://zelia.io${annualPath}`)
+    assert.equal(graph[1].itemListElement.at(-1).item, graph[0].url)
+  }
+  assert.match(await (await fetch(origin + path)).text(), /<h1>Nouveau nom<\/h1>/)
+  for (const invalid of ['2024', '2025oops', '2023&rentree=2025', '']) {
+    assert.equal((await fetch(`${origin}${path}?rentree=${invalid}`)).status, 404)
+  }
+  const latestAlias = await fetch(`${origin}${path}?rentree=2026`, { redirect: 'manual' })
+  assert.equal(latestAlias.status, 301)
+  assert.equal(latestAlias.headers.get('location'), `https://zelia.io${path}`)
   const redirect = await fetch(`${origin}/formations/${buildFormationSlug(latest)}`, { redirect: 'manual' })
   assert.equal(redirect.status, 301)
   assert.equal(redirect.headers.get('location'), `https://zelia.io${path}`)
@@ -480,7 +517,8 @@ test('a new intake updates the published URL in place, including on a cold looku
   assert.match(directory, />Nouveau nom<\/h3>/)
   const xml = await readXml(await fetch(`${origin}/sitemap-formations-1.xml`))
   assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), [
-    `https://zelia.io${path}`, `https://zelia.io/formations/${buildFormationSlug(fresh)}`
+    `https://zelia.io${path}`, `https://zelia.io/formations/${buildFormationSlug(fresh)}`,
+    `https://zelia.io${path}?rentree=2025`, `https://zelia.io${path}?rentree=2023`
   ])
 })
 
@@ -489,7 +527,8 @@ test('the HTML directory links to every canonical offer without JavaScript, incl
     id: i + 1, etab_uai: `Campus${i}`, gta: String(i + 1), annee: '2025',
     nm: ['BTS Gestion'], etab_nom: 'Lycée A & B', commune: `Ville ${i}`
   }))
-  const snapshot = buildCanonicalIndexFromRows([...rows, { ...rows[0], id: 99, annee: '2023' }])
+  rows.push({ ...rows[0], id: 99, annee: '2023' })
+  const snapshot = buildCanonicalIndexFromRows(rows)
   const db = { from: () => ({ select: () => ({ in: (_, ids) => ({
     order: () => ({ data: rows.filter((r) => ids.includes(String(r.id))).reverse() })
   }) }) }) }
@@ -512,10 +551,10 @@ test('the HTML directory links to every canonical offer without JavaScript, incl
     if (suffix !== '?page=3') assert.ok(html.includes(`href="/formations?page=${suffix ? 3 : 2}"`))
     const hrefs = [...html.matchAll(/href="\/formations\/([^"]+)"/g)].map((m) => m[1])
     const bootstrap = JSON.parse(html.match(/id="zelia-directory-data">(.+?)<\/script>/)[1])
-    assert.deepEqual(bootstrap.formations.map(getFormationSlug), hrefs)
+    assert.deepEqual(bootstrap.formations.map((row) => formationPath(row).slice('/formations/'.length)), hrefs)
     links.push(...hrefs)
   }
-  assert.deepEqual(links, rows.map(buildFormationSlug))
+  assert.deepEqual(links, [...rows.slice(0, 50).map(buildFormationSlug), `${buildFormationSlug(rows[0])}?rentree=2023`])
   const alias = await fetch(`${base}?page=1`, { redirect: 'manual' })
   assert.equal(alias.status, 301)
   assert.equal(alias.headers.get('location'), 'https://zelia.io/formations')

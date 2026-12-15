@@ -16,7 +16,7 @@ import {
 } from '../../client/src/lib/formationDisplay.js'
 import {
   DIRECTORY_PAGE_SIZE, directoryCountLabel, directoryPage, directoryPages, directoryPath,
-  directorySeo, directorySessionLabel, formationSeo
+  directorySeo, directorySessionLabel, formationHeading, formationPath, formationSeo, intakeLinks, requestedIntake
 } from '../../client/src/lib/formationSeo.js'
 import { normalizeExternalHttpUrl, withZeliaUtm } from '../../client/src/lib/outboundUrl.js'
 import { canonicalFormationColumns, canonicalUrlsEnabled } from './formationCanonical.js'
@@ -24,6 +24,7 @@ import {
   PUBLIC_FORMATION_COLUMNS,
   deduplicateFormationRows,
   fetchCanonicalFormationRows,
+  fetchDirectorySessions,
   fetchPublicFormation,
   queryWithRetry,
   withLatestSession
@@ -158,7 +159,12 @@ export function injectFormationHead(templateHtml, {
 }
 
 export function renderFormationBodyHtml(formation, related = []) {
-  const title = getFormationTitle(formation)
+  const title = formationHeading(formation)
+  const years = intakeLinks(formation)
+  const archive = formation.archive_year
+  const yearLinks = years.map(({ year, current, path }) => current
+    ? `<span aria-current="page">${escHtml(year)}</span>`
+    : `<a href="${escHtml(path)}">${escHtml(year)}</a>`).join('')
   const initials = getInitials(formation.etab_nom || title)
   const statusLabel = getStatusLabel(formation.tc)
   const diplomaFamily = getDiplomaFamily(formation)
@@ -215,8 +221,12 @@ export function renderFormationBodyHtml(formation, related = []) {
       </div>
       <h1>${escHtml(title)}</h1>
       <p class="fp-hero-school"><i class="ph ph-buildings" aria-hidden="true"></i>${escHtml(formation.etab_nom || 'Établissement à préciser')}${location ? `<span class="dot">·</span>${escHtml(location)}` : ''}</p>
+      ${years.length > 1 ? `<nav class="fp-intakes" aria-label="Rentrées Parcoursup"><strong>Rentrées</strong>${yearLinks}</nav>` : ''}
+      ${archive ? `<p class="fp-note">Archive de la rentrée ${escHtml(archive)}. Les conditions d’admission et les coordonnées peuvent avoir changé.</p>` : ''}
       <div class="fp-hero-actions">
-        <a href="#demande-informations" class="fp-btn fp-btn--primary"><i class="ph ph-envelope" aria-hidden="true"></i>Demande d’informations</a>
+        ${archive
+          ? `<a href="${escHtml(formationPath(formation, ''))}" class="fp-btn fp-btn--primary">Voir la rentrée ${escHtml(years[0].year)}</a>`
+          : '<a href="#demande-informations" class="fp-btn fp-btn--primary"><i class="ph ph-envelope" aria-hidden="true"></i>Demande d’informations</a>'}
         ${ficheUrl ? `<a href="${escHtml(withZeliaUtm(ficheUrl))}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--ghost"><i class="ph ph-file-text" aria-hidden="true"></i>Voir la fiche Parcoursup</a>` : ''}
         <a href="/orientation" class="fp-btn fp-btn--ghost"><i class="ph ph-magic-wand" aria-hidden="true"></i>Est-ce fait pour moi ?</a>
       </div>
@@ -248,7 +258,7 @@ export function renderFormationBodyHtml(formation, related = []) {
             <p><strong>${escHtml(formation.etab_nom || 'Établissement à préciser')}</strong>${location ? ` — ${escHtml(location)}${formation.region ? `, ${escHtml(formation.region)}` : ''}` : ''}</p>
             <div class="fp-links-list">${externalLinks}</div>
           </section>
-          <section class="fp-card formation-info" id="demande-informations" aria-labelledby="formation-info-title">
+          ${archive ? '' : `<section class="fp-card formation-info" id="demande-informations" aria-labelledby="formation-info-title">
             <h2 id="formation-info-title">Demande d’informations</h2>
             <p>Une question sur cette formation ? Écris à Zélia.</p>
             <form class="formation-info-fields" method="post" action="/api/formations/${escHtml(String(formation.id))}/request-info">
@@ -261,7 +271,7 @@ export function renderFormationBodyHtml(formation, related = []) {
               <small>Sans ton accord, ta demande reste chez Zélia. Ton bilan d’orientation n’est pas joint.</small>
               <button type="submit" class="zelia-button">Envoyer ma demande</button>
             </form>
-          </section>
+          </section>`}
         </div>
         <aside class="fp-aside">
           <div class="fp-card fp-cta-card">
@@ -295,10 +305,11 @@ function renderPage(template, seo, content, dataId, data) {
   )
 }
 
-function renderDirectory(page, { formations, total, sessionCount }) {
+function renderDirectory(page, { formations, total, offerCount }) {
   const cards = formations.map((row) => {
     const location = [row.commune, row.departement].filter(Boolean).join(', ')
-    return `<a class="fp-result-card" href="/formations/${escHtml(row.slug)}">
+    return `<a class="fp-result-card" href="${escHtml(formationPath(row))}">
+      <span class="fp-tag fp-tag--dark">Rentrée ${escHtml(row.annee)}</span>
       <h3 class="fp-result-title">${escHtml(row.title)}</h3>
       <p class="fp-result-school">${escHtml(row.etab_nom)}</p>
       <p class="fp-result-location">${escHtml(location)}</p>
@@ -312,7 +323,7 @@ function renderDirectory(page, { formations, total, sessionCount }) {
   return `<div class="fp-page">
     <header class="fp-hero fp-directory-hero"><div class="ui-container container">
       <h1>${directoryCountLabel(total)} <span class="fp-directory-title-mark">en France.</span></h1>
-      ${sessionCount ? `<p>${directorySessionLabel(sessionCount)}</p>` : ''}
+      <p>${directorySessionLabel(offerCount)}</p>
     </div></header>
     <main class="fp-directory-body"><div class="ui-container container">
       <p class="fp-directory-count">Page ${page} sur ${Math.ceil(total / DIRECTORY_PAGE_SIZE)}</p>
@@ -402,17 +413,18 @@ export function createFormationSsrRouter({
       const page = directoryPage(search)
       if (page === 1 && search.has('page')) return res.redirect(301, `${ORIGIN}/formations`)
       const snapshot = await seoIndex.getSnapshot()
-      const { directoryIds, sessionCount } = snapshot
-      if (!directoryIds.length) throw new Error('Empty formation catalogue')
-      if (!page || page > Math.ceil(directoryIds.length / DIRECTORY_PAGE_SIZE)) {
+      const { sessions, sessionCount, availableYears } = snapshot
+      if (!sessions.length) throw new Error('Empty formation catalogue')
+      if (!page || page > Math.ceil(sessionCount / DIRECTORY_PAGE_SIZE)) {
         return sendHtml(res, 404, '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>Page introuvable - Zélia</title></head><body><h1>Page introuvable</h1><a href="/formations">Voir les formations</a></body></html>', 'no-store')
       }
       const offset = (page - 1) * DIRECTORY_PAGE_SIZE
-      const ids = directoryIds.slice(offset, offset + DIRECTORY_PAGE_SIZE)
-      const rows = await fetchCanonicalFormationRows(db, ids, {
-        columns: 'id,nmc,nm,fl,tc,etab_nom,commune,departement,etab_uai,gta', snapshot
-      })
-      const data = { formations: rows.map(withFormationDisplayFields), total: directoryIds.length, sessionCount, offset }
+      const entries = sessions.slice(offset, offset + DIRECTORY_PAGE_SIZE)
+      const rows = await fetchDirectorySessions(db, entries, 'id,nmc,nm,fl,tc,etab_nom,commune,departement,etab_uai,gta,annee')
+      const data = {
+        formations: rows.map(withFormationDisplayFields), total: sessionCount, sessionCount, offset,
+        offerCount: snapshot.canonicalIds.length, availableYears
+      }
       const html = renderPage(getTemplateHtml(), directorySeo(page), renderDirectory(page, data), 'zelia-directory-data', data)
       return sendHtml(res, 200, html, 'public, max-age=300')
     } catch (error) {
@@ -424,13 +436,15 @@ export function createFormationSsrRouter({
     try {
       const requestedSlug = String(req.params.slug || '').trim()
       const id = parseFormationIdFromParam(requestedSlug)
+      const year = requestedIntake(new URL(req.originalUrl, ORIGIN).searchParams)
       const template = getTemplateHtml()
 
-      const cached = dataCache.get(String(id))
+      const cacheKey = `${id}:${year}`
+      const cached = dataCache.get(cacheKey)
       let resolvedPayload = cached && now() - cached.at < DATA_CACHE_TTL_MS ? cached.payload : null
 
       if (!resolvedPayload) {
-        const result = id && await fetchPublicFormation(db, seoIndex, id)
+        const result = id && year !== null && await fetchPublicFormation(db, seoIndex, id, year)
         if (!result) {
           const html = injectFormationHead(template, {
             title: 'Formation introuvable - Zelia',
@@ -443,7 +457,7 @@ export function createFormationSsrRouter({
 
         const { requested, canonical } = result
         const formation = { ...withFormationDisplayFields(canonical), session_years: result.sessionYears }
-        const related = canonical === requested
+        const related = canonical === requested && !formation.archive_year
           ? await fetchRelatedFormations(formation.etab_nom, formation.id)
           : []
 
@@ -458,12 +472,13 @@ export function createFormationSsrRouter({
           const oldestKey = dataCache.keys().next().value
           if (oldestKey !== undefined) dataCache.delete(oldestKey)
         }
-        dataCache.set(String(id), { payload: resolvedPayload, at: now() })
+        dataCache.set(cacheKey, { payload: resolvedPayload, at: now() })
       }
 
       const { formation, related, canonicalId, requestedId } = resolvedPayload
       const seo = formationSeo(formation)
-      if (canonicalId !== requestedId || req.path.endsWith('/') || (!canonicalUrlsEnabled() && requestedSlug !== formation.slug)) {
+      if (canonicalId !== requestedId || req.path.endsWith('/') || (year && !formation.archive_year) ||
+          (!canonicalUrlsEnabled() && requestedSlug !== formation.slug)) {
         res.set('Cache-Control', 'public, max-age=3600')
         return res.redirect(301, seo.url)
       }

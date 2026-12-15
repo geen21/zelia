@@ -80,13 +80,22 @@ async function prepare(viewport, options = {}) {
       if (state.noTest) assert.equal(url.searchParams.get('optional'), 'true', 'No analysis is an expected state, not an API error')
       data = { results: analysis }
     }
+    else if (path === '/formations/1' && state.directory) {
+      const year = url.searchParams.get('rentree')
+      data = { formation: {
+        ...rows[0], annee: year || '2026', archive_year: year, session_years: ['2026', '2023'],
+        nm: year ? ['Ancien BTS'] : rows[0].nm, canonical_slug: 'bts-1'
+      } }
+    }
     else if (path === '/formations/1') data = { formation: state.canonicalSlug ? { ...rows[0], canonical_slug: state.canonicalSlug } : rows[0] }
     else if (path === '/formations/2') data = { formation: rows[1] }
     else if (path === '/formations/99') data = { formation: { id: 99, canonical_id: '1', canonical_slug: state.canonicalSlug, nm: ['Ancienne session'] } }
-    else if (path === '/formations' && state.directory) {
+    else if (path === '/formations' && state.directory && !url.searchParams.has('etab_nom')) {
       const offset = Number(url.searchParams.get('offset'))
-      const items = url.searchParams.get('q') ? [rows[1]] : discoveredRows
-      data = { formations: items.slice(offset, offset + 24), total: items.length, sessionCount: 50 }
+      const items = url.searchParams.get('rentree') === '2023'
+        ? [{ ...rows[0], nm: ['Ancien BTS'], annee: '2023', archive_year: '2023', canonical_slug: 'bts-1' }]
+        : url.searchParams.get('q') ? [rows[1]] : discoveredRows
+      data = { formations: items.slice(offset, offset + 24), total: items.length, offerCount: 35, availableYears: ['2026', '2023'] }
     }
     else if (path === '/formations') data = { formations: [] }
     else if (path === '/ecoles/partenaires') data = { formations: state.longTitle
@@ -159,8 +168,8 @@ try {
     const { context, page, errors } = await prepare({ width: 390, height: 844 }, { directory: true })
     try {
       await page.goto(`${base}/formations`)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('36 formations en France.')
-      await expect(page.getByText(/50 fiches Parcoursup/)).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('36 fiches de formation en France.')
+      await expect(page.getByText(/35 formations distinctes/)).toBeVisible()
       const next = page.getByRole('link', { name: 'Page 2', exact: true })
       await expect(next).toHaveAttribute('href', '/formations?page=2')
       await next.click()
@@ -172,6 +181,22 @@ try {
       await expect(page.locator('.fp-result-card')).toHaveCount(1)
       await expect(page.locator('.fp-result-card')).toContainText('BTS Tourisme')
       await expect(page.getByRole('navigation', { name: 'Pages de formations' })).toHaveCount(0)
+      await page.getByLabel('Rechercher une formation').clear()
+      await page.getByRole('combobox', { name: 'Rentrée' }).selectOption('2023')
+      const card = page.locator('.fp-result-card')
+      await expect(card).toHaveAttribute('href', '/formations/bts-1?rentree=2023')
+      await expect(card).toContainText('Rentrée 2023')
+      await card.click()
+      await expect(page.locator('h1')).toHaveText('Ancien BTS — rentrée 2023')
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zelia.io/formations/bts-1?rentree=2023')
+      await expect(page.locator('#demande-informations')).toHaveCount(0)
+      await noOverflow(page)
+      const years = page.getByRole('navigation', { name: 'Rentrées Parcoursup' })
+      await years.getByRole('link', { name: '2026' }).click()
+      await expect(page.locator('h1')).toHaveText(rows[0].nm[0])
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zelia.io/formations/bts-1')
+      await years.getByRole('link', { name: '2023' }).click()
+      await expect(page.locator('h1')).toHaveText('Ancien BTS — rentrée 2023')
       assert.deepEqual(errors, [])
     } finally { await context.close() }
   }

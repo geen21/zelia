@@ -4,6 +4,29 @@ import { normalizeExternalHttpUrl } from './outboundUrl.js'
 const ORIGIN = 'https://zelia.io'
 export const DIRECTORY_PAGE_SIZE = 24
 
+export function requestedIntake(search) {
+  const years = new URLSearchParams(search).getAll('rentree')
+  if (!years.length) return ''
+  return years.length === 1 && /^\d{4}$/.test(years[0]) ? years[0] : null
+}
+
+export function formationPath(formation, year = formation.archive_year) {
+  const path = `/formations/${getFormationSlug(formation)}`
+  return year ? `${path}?rentree=${year}` : path
+}
+
+export function intakeLinks(formation) {
+  const years = formation.session_years || []
+  return years.map((year, i) => ({
+    year, current: year === String(formation.annee), path: formationPath(formation, i === 0 ? '' : year)
+  }))
+}
+
+export function formationHeading(formation) {
+  const title = getFormationTitle(formation)
+  return formation.archive_year ? `${title} — rentrée ${formation.archive_year}` : title
+}
+
 export function directoryPage(search) {
   const pages = new URLSearchParams(search).getAll('page')
   if (!pages.length) return 1
@@ -24,12 +47,12 @@ export function directoryPages(page, total) {
 }
 
 export function directoryCountLabel(total) {
-  if (total == null) return 'Des formations'
-  return `${total.toLocaleString('fr-FR')} formation${total === 1 ? '' : 's'}`
+  if (total == null) return 'Des fiches de formation'
+  return `${total.toLocaleString('fr-FR')} fiche${total === 1 ? '' : 's'} de formation`
 }
 
-export function directorySessionLabel(count) {
-  return `${count.toLocaleString('fr-FR')} fiche${count === 1 ? '' : 's'} Parcoursup, toutes rentrées confondues. Chaque formation est comptée une seule fois par établissement.`
+export function directorySessionLabel(offerCount) {
+  return `${offerCount.toLocaleString('fr-FR')} formation${offerCount === 1 ? '' : 's'} distincte${offerCount === 1 ? '' : 's'} dans les établissements, avec une fiche par rentrée Parcoursup.`
 }
 
 export function directorySeo(page) {
@@ -42,7 +65,7 @@ export function directorySeo(page) {
 
 export function formationSeo(formation) {
   const name = getFormationTitle(formation)
-  const url = `${ORIGIN}/formations/${getFormationSlug(formation)}`
+  const url = `${ORIGIN}${formationPath(formation)}`
   const school = formation.etab_nom
   const city = formation.commune
   const label = name.replace(/^BTS - (Services|Production) - /i, 'BTS ').replace(/ - en apprentissage$/i, ' en apprentissage')
@@ -50,7 +73,7 @@ export function formationSeo(formation) {
   const campus = school?.replace(/\s*\((?:([^()]+?) - )?(?:\d{2,3}|2[AB])\)\s*$/i,
     (suffix, town) => town && town !== city ? suffix : '')
   const heading = label.length > 55 ? [city, label] : [label, city]
-  const title = [...heading, campus || 'Zélia'].filter(Boolean).join(' | ')
+  const title = [formation.archive_year && `Rentrée ${formation.archive_year}`, ...heading, campus || 'Zélia'].filter(Boolean).join(' | ')
   const text = [place, [label, campus].filter(Boolean).join(' — ')].filter(Boolean).join(' : ')
   const reference = ['Parcoursup', formation.annee, formation.gta ? `n° ${formation.gta}` : ''].filter(Boolean).join(' ')
   const budget = 155 - reference.length - 3
@@ -82,7 +105,7 @@ export function formationSeo(formation) {
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${ORIGIN}/` },
             { '@type': 'ListItem', position: 2, name: 'Formations', item: `${ORIGIN}/formations` },
-            { '@type': 'ListItem', position: 3, name, item: url }
+            { '@type': 'ListItem', position: 3, name: formationHeading(formation), item: url }
           ]
         }
       ]

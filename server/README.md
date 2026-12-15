@@ -112,7 +112,13 @@ node --max-old-space-size=3072 scripts\import_parcoursup_2026.mjs --source .gene
 
 Review the count, checksum and rejected school links before publishing. The
 15 December export has 25,793 sessions; the 127,498-row backup gives 3,023 new
-offers, 22,770 renewals, 35,665 public URLs and 132,038 distinct sessions.
+offers, 22,770 renewals and 35,665 distinct offers. The public directory lists
+132,038 session pages (one per UAI, GTA and intake year), newest first.
+The 35,665 latest sessions retain their base URL and the 96,373 earlier
+sessions use `?rentree=YYYY` on that same base. Both appear in the sitemap.
+`GET /api/formations?rentree=YYYY` filters before pagination; `latest=1` is for
+related cards without archives. The orientation ranking still uses only the
+latest session of each offer.
 Invalid school URLs are omitted, not the official Parcoursup links. Run one
 publisher at a time, with no other catalogue writes:
 

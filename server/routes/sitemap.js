@@ -1,7 +1,7 @@
 import express from 'express'
-import { buildFormationSlug } from '../utils/slug.js'
 import { canonicalFormationColumns, requireFormationCanonicals } from '../utils/formationCanonical.js'
 import { fetchCanonicalFormationRows, queryWithRetry } from '../utils/formationSeoIndex.js'
+import { formationPath } from '../../client/src/lib/formationSeo.js'
 
 // Public sitemap generation for the ~130k formation_france rows.
 // Mounted at `/api` (see server.js) and additionally exposed at the site
@@ -33,7 +33,7 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
   async function getFormationCount() {
     if (seoIndex) {
       const snapshot = await seoIndex.getSnapshot()
-      return snapshot.canonicalIds.length
+      return snapshot.sessionCount
     }
     if (countCache.value != null && now() - countCache.at < CACHE_TTL_MS) {
       return countCache.value
@@ -55,8 +55,12 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
 
   async function fetchFormationChunk(chunkStart) {
     if (seoIndex) {
-      const { canonicalIds } = await seoIndex.getSnapshot()
-      return fetchCanonicalFormationRows(db, canonicalIds.slice(chunkStart, chunkStart + CHUNK_SIZE), { columns: FORMATION_COLUMNS })
+      const { sitemapEntries } = await seoIndex.getSnapshot()
+      const entries = sitemapEntries.slice(chunkStart, chunkStart + CHUNK_SIZE)
+      const ids = [...new Set(entries.map((entry) => entry.anchorId))]
+      const anchors = await fetchCanonicalFormationRows(db, ids, { columns: FORMATION_COLUMNS })
+      const byId = new Map(anchors.map((row) => [String(row.id), row]))
+      return entries.map(({ anchorId, archive_year }) => ({ ...byId.get(anchorId), archive_year }))
     }
     let cursor = null
     if (chunkStart > 0) {
@@ -104,8 +108,8 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
         requireFormationCanonicals(data)
 
         const urls = data.map((row) => {
-          const slug = buildFormationSlug(row)
-          return `  <url>\n    <loc>${ORIGIN}/formations/${escapeXml(slug)}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>`
+          const path = formationPath(row)
+          return `  <url>\n    <loc>${ORIGIN}${escapeXml(path)}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>`
         }).join('\n')
 
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`

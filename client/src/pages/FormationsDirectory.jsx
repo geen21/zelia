@@ -8,14 +8,13 @@ import NotFound from './NotFound.jsx'
 import './FormationPublic.css'
 import {
   getFormationTitle,
-  getFormationSlug,
   getDiplomaFamily,
   getStatusLabel,
   getInitials
 } from '../lib/formationDisplay'
 import {
   DIRECTORY_PAGE_SIZE, directoryCountLabel, directoryPage, directoryPages,
-  directoryPath, directorySeo, directorySessionLabel
+  directoryPath, directorySeo, directorySessionLabel, formationPath
 } from '../lib/formationSeo.js'
 
 function FormationCard({ formation }) {
@@ -25,12 +24,13 @@ function FormationCard({ formation }) {
   const location = [formation.commune, formation.departement].filter(Boolean).join(', ')
 
   return (
-    <Link to={`/formations/${getFormationSlug(formation)}`} className="fp-result-card" onClick={() => trackSiteEvent('formation_selected', { formation_source: 'national' })}>
+    <Link to={formationPath(formation)} className="fp-result-card" onClick={() => trackSiteEvent('formation_selected', { formation_source: 'national' })}>
       <div className="fp-result-top">
         <div className="fp-result-monogram">
           {getInitials(formation.etab_nom || title)}
         </div>
         <div className="fp-result-badges">
+          {formation.annee && <span className="fp-tag fp-tag--dark">Rentrée {formation.annee}</span>}
           {diplomaFamily && <span className="fp-tag fp-tag--dark">{diplomaFamily}</span>}
           {statusLabel && <span className="fp-tag">{statusLabel}</span>}
         </div>
@@ -63,15 +63,17 @@ function DirectoryResults({ page }) {
   const [q, setQ] = useState('')
   const [region, setRegion] = useState('')
   const [department, setDepartment] = useState('')
+  const [year, setYear] = useState('')
+  const [years, setYears] = useState(initial?.availableYears || [])
   const [items, setItems] = useState(initial?.formations || [])
   const [total, setTotal] = useState(initial?.total ?? null)
-  const [sessionCount, setSessionCount] = useState(initial?.sessionCount)
+  const [offerCount, setOfferCount] = useState(initial?.offerCount)
   const [offset, setOffset] = useState(pageOffset + (initial?.formations.length || 0))
   const [loading, setLoading] = useState(!initial)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   const requestId = useRef(0)
-  const filtered = Boolean(q || region || department)
+  const filtered = Boolean(q || region || department || year)
   const start = filtered ? 0 : pageOffset
 
   const runSearch = useCallback(async (nextOffset, append = false) => {
@@ -86,6 +88,7 @@ function DirectoryResults({ page }) {
         q: q || undefined,
         region: region || undefined,
         department: department || undefined,
+        rentree: year || undefined,
         limit: DIRECTORY_PAGE_SIZE,
         offset: nextOffset
       }).catch(() => {
@@ -95,7 +98,7 @@ function DirectoryResults({ page }) {
         if (!append) {
           setItems([])
           setTotal(null)
-          setSessionCount(null)
+          setOfferCount(null)
         }
         setLoading(false)
         setLoadingMore(false)
@@ -110,19 +113,20 @@ function DirectoryResults({ page }) {
     })
     setItems((prev) => (append ? [...prev, ...data.formations] : data.formations))
     setTotal(data.total)
-    setSessionCount(data.sessionCount)
+    setOfferCount(data.offerCount)
+    if (data.availableYears) setYears(data.availableYears)
     setOffset(nextOffset + data.formations.length)
     setLoading(false)
     setLoadingMore(false)
-  }, [q, region, department, filtered, initial])
+  }, [q, region, department, year, filtered, initial])
 
   useEffect(() => {
-    const timer = setTimeout(() => runSearch(start), filtered ? 450 : 0)
+    const timer = setTimeout(() => runSearch(start), q || region || department ? 450 : 0)
     return () => {
       clearTimeout(timer)
       requestId.current++
     }
-  }, [runSearch, start, filtered])
+  }, [runSearch, start, q, region, department])
 
   const hasMore = total != null && offset < total
   const pages = filtered ? [] : directoryPages(page, total)
@@ -143,7 +147,7 @@ function DirectoryResults({ page }) {
               </nav>
               <h1>{directoryCountLabel(total)} <span className="fp-directory-title-mark">en France.</span></h1>
               <p>BTS, BUT, licences, écoles d&apos;ingénieurs, CPGE... Explore le catalogue complet des formations post-bac et trouve celle qui te correspond.</p>
-              {!filtered && sessionCount > 0 && <p>{directorySessionLabel(sessionCount)}</p>}
+              {!filtered && offerCount > 0 && <p>{directorySessionLabel(offerCount)}</p>}
             </div>
             <div className="fp-directory-art" aria-hidden="true">
               <span className="fp-directory-orbit" />
@@ -176,6 +180,10 @@ function DirectoryResults({ page }) {
               onChange={(e) => setDepartment(e.target.value)}
               aria-label="Département"
             />
+            <select aria-label="Rentrée" value={year} onChange={(e) => setYear(e.target.value)}>
+              <option value="">Toutes les rentrées</option>
+              {years.map((value) => <option key={value} value={value}>Rentrée {value}</option>)}
+            </select>
             <button type="button" onClick={() => runSearch(start)} disabled={loading}>
               {loading ? <i className="ph ph-circle-notch fp-spin" aria-hidden="true"></i> : 'Rechercher'}
             </button>
@@ -207,7 +215,7 @@ function DirectoryResults({ page }) {
                 </p>
               )}
               <div className="fp-directory-grid">
-                {items.map((item) => <FormationCard key={item.id} formation={item} />)}
+                {items.map((item) => <FormationCard key={formationPath(item)} formation={item} />)}
               </div>
               {hasMore && (
                 <div className="fp-load-more">

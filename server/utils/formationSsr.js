@@ -25,7 +25,8 @@ import {
   deduplicateFormationRows,
   fetchCanonicalFormationRows,
   fetchPublicFormation,
-  queryWithRetry
+  queryWithRetry,
+  withLatestSession
 } from './formationSeoIndex.js'
 import { withFormationDisplayFields } from './slug.js'
 
@@ -355,13 +356,30 @@ export function createFormationSsrRouter({
       .order('id', { ascending: true })
       .limit(40)
     )
-    if (error || !data?.length) return []
-    const warm = seoIndex?.peekSnapshot()
-    return deduplicateFormationRows(data)
-      .filter((item) => !warm || warm.canonicalIdSet.has(String(item.id)))
-      .filter((item) => String(item.id) !== String(excludeId))
-      .slice(0, 6)
-      .map(withFormationDisplayFields)
+    if (error) {
+      console.error('Related formations unavailable:', error.message)
+      return []
+    }
+    if (!data?.length) return []
+    const snapshot = seoIndex?.peekSnapshot() ?? await seoIndex?.getSnapshot()
+    const related = new Map()
+    for (const item of deduplicateFormationRows(data)) {
+      const id = String(item.id)
+      const anchor = snapshot?.canonicalByRowId.get(id) ?? id
+      if (anchor === String(excludeId)) continue
+      if (snapshot && (!snapshot.canonicalIdSet.has(anchor) || (snapshot.latestByCanonical.get(anchor) ?? anchor) !== id)) continue
+      related.set(anchor, item)
+      if (related.size === 6) break
+    }
+    const ids = [...related.keys()].filter((id) => String(related.get(id).id) !== id)
+    if (ids.length) {
+      const anchors = await fetchCanonicalFormationRows(db, ids)
+      for (const anchor of anchors) {
+        const id = String(anchor.id)
+        related.set(id, withLatestSession(anchor, related.get(id)))
+      }
+    }
+    return [...related.values()].map(withFormationDisplayFields)
   }
 
   function sendHtml(res, status, html, cacheControl) {
@@ -383,14 +401,17 @@ export function createFormationSsrRouter({
       const search = new URL(req.originalUrl, ORIGIN).searchParams
       const page = directoryPage(search)
       if (page === 1 && search.has('page')) return res.redirect(301, `${ORIGIN}/formations`)
-      const { directoryIds, sessionCount } = await seoIndex.getSnapshot()
+      const snapshot = await seoIndex.getSnapshot()
+      const { directoryIds, sessionCount } = snapshot
       if (!directoryIds.length) throw new Error('Empty formation catalogue')
       if (!page || page > Math.ceil(directoryIds.length / DIRECTORY_PAGE_SIZE)) {
         return sendHtml(res, 404, '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>Page introuvable - Zélia</title></head><body><h1>Page introuvable</h1><a href="/formations">Voir les formations</a></body></html>', 'no-store')
       }
       const offset = (page - 1) * DIRECTORY_PAGE_SIZE
       const ids = directoryIds.slice(offset, offset + DIRECTORY_PAGE_SIZE)
-      const rows = await fetchCanonicalFormationRows(db, ids, 'id,nmc,nm,fl,tc,etab_nom,commune,departement')
+      const rows = await fetchCanonicalFormationRows(db, ids, {
+        columns: 'id,nmc,nm,fl,tc,etab_nom,commune,departement,etab_uai,gta', snapshot
+      })
       const data = { formations: rows.map(withFormationDisplayFields), total: directoryIds.length, sessionCount, offset }
       const html = renderPage(getTemplateHtml(), directorySeo(page), renderDirectory(page, data), 'zelia-directory-data', data)
       return sendHtml(res, 200, html, 'public, max-age=300')

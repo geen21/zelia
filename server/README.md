@@ -92,6 +92,43 @@ record remain intact so application references do not break. The national
 display deduplicates exact session/`gta`/UAI matches across pages without
 deleting those historical rows.
 
+## Import Parcoursup 2026
+
+This is separate from the missing-field repair above. Use the ministry's
+[Cartographie des formations Parcoursup](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-cartographie_formations_parcoursup/)
+(Licence Ouverte 2.0, session 2026). Save the unmodified
+[2026 JSON export](https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/fr-esr-cartographie_formations_parcoursup/exports/json?where=annee%3D%272026%27&limit=-1)
+under `.generated`. Do not commit the export, database backups or journals.
+
+Deploy the updated server **before** inserting any records. For each `(etab_uai, gta)`,
+the URL and contact references stay on the original public ID while the newest
+session supplies the course data. An establishment with a different UAI remains
+separate. Do not change `FORMATION_CANONICAL_URLS_ENABLED`. From `server`:
+
+```powershell
+node --max-old-space-size=3072 scripts\export_formation_catalog.mjs --all --output .generated\before-2026.json
+node --max-old-space-size=3072 scripts\import_parcoursup_2026.mjs --source .generated\parcoursup-2026.json --backup .generated\before-2026.json
+```
+
+Review the count, checksum and rejected school links before publishing. The
+15 December export has 25,793 sessions; the 127,498-row backup gives 3,023 new
+offers, 22,770 renewals, 35,665 public URLs and 132,038 distinct sessions.
+Invalid school URLs are omitted, not the official Parcoursup links. Run one
+publisher at a time, with no other catalogue writes:
+
+```powershell
+node --max-old-space-size=3072 scripts\import_parcoursup_2026.mjs --source .generated\parcoursup-2026.json --backup .generated\before-2026.json --apply --expected-sha256 406dfc2f5e77cb3f9ade0d39d13036359a7aaf2a0c96fdcdb113da8a685344b5 --journal .generated\import-2026.jsonl
+node --max-old-space-size=3072 scripts\export_formation_catalog.mjs --all --output .generated\after-2026.json
+node --max-old-space-size=3072 scripts\import_parcoursup_2026.mjs --source .generated\parcoursup-2026.json --backup .generated\before-2026.json --verify .generated\after-2026.json
+```
+
+Inserts are atomic per batch, not across the full year. If interrupted, keep
+the original backup and source and resume with a new journal. An existing
+session is skipped only after field verification. Stop on discrepancies;
+never delete prior sessions or overwrite a changed record. Restart the API
+after verification. Compare the public sitemap and the directory with the
+pre-import URLs, including a renamed course and a new campus.
+
 ## Profile-based national formation search
 
 The orientation reveal and `/app/formations` share national matching rules but

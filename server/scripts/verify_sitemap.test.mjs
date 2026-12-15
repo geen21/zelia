@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { test } from 'node:test'
 import express from 'express'
 import { createSitemapRouter } from '../routes/sitemap.js'
-import { buildCanonicalIndexFromRows } from '../utils/formationSeoIndex.js'
+import { buildCanonicalIndexFromRows, createFormationSeoIndex } from '../utils/formationSeoIndex.js'
 import { createFormationSsrRouter } from '../utils/formationSsr.js'
 import { buildFormationSlug } from '../utils/slug.js'
 import { getFormationSlug } from '../../client/src/lib/formationDisplay.js'
@@ -368,7 +368,7 @@ test('directory paginates active IDs and a former session links to the active sl
   setFormationsSeoIndex({
     getSnapshot: async () => snapshot,
     peekSnapshot: () => snapshot,
-    resolveCanonicalIdForRow: async (row) => snapshot.canonicalByRowId.get(String(row.id))
+    snapshotForRow: async () => snapshot
   })
   t.after(() => setFormationsSeoIndex(null))
   t.mock.method(supabase, 'from', () => ({
@@ -413,6 +413,75 @@ test('directory paginates active IDs and a former session links to the active sl
     assert.equal(getFormationSlug(formation), slug)
     assert.throws(() => getFormationSlug({ ...formation, canonical_id: '4' }), /Invalid persisted/)
   }
+
+  dataset.push({ ...dataset[2], id: 6, annee: '2026', nm: ['BTS renommé'], region: 'Bretagne' })
+  const renewed = buildCanonicalIndexFromRows(dataset)
+  setFormationsSeoIndex({ getSnapshot: async () => renewed, snapshotForRow: async () => renewed })
+  const refreshed = await (await fetch(`${base}?q=renomme&region=bretagne`)).json()
+  assert.equal(refreshed.total, 1)
+  assert.equal(refreshed.formations[0].slug, 'historique-3')
+  assert.equal(refreshed.formations[0].annee, '2026')
+  assert.equal((await (await fetch(`${base}?q=enrichi`)).json()).total, 0)
+  const { formation } = await (await fetch(`${base}/3`)).json()
+  assert.equal(formation.title, 'BTS renommé')
+  assert.equal(formation.canonical_id, '3')
+  assert.deepEqual(formation.session_years, ['2026', '2025', '2020'])
+})
+
+test('a new intake updates the published URL in place, including on a cold lookup', async (t) => {
+  const published = { id: 3, etab_uai: 'U', gta: '10', annee: '2025', nm: ['Ancien nom'], etab_nom: 'École', commune: 'Lyon', telephone: '0123456789' }
+  const latest = { ...published, id: 81, annee: '2026', nm: ['Nouveau nom'], commune: 'Bron', telephone: null }
+  const fresh = { ...latest, id: 82, etab_uai: 'V', nm: ['Autre campus'] }
+  const rows = [latest, { ...published, annee: '2023', id: 1 }, fresh, published]
+  const db = {
+    from() {
+      let selected = rows
+      return {
+        select() { return this },
+        eq(k, value) { selected = selected.filter(r => String(r[k]) === String(value)); return this },
+        in(k, ids) { selected = selected.filter(r => ids.includes(String(r[k]))); return this },
+        lte(k, value) { selected = selected.filter(r => r[k] <= Number(value)); return this },
+        gte(k, value) { selected = selected.filter(r => r[k] >= Number(value)); return this },
+        order(k, { ascending }) {
+          selected = [...selected].sort((a, b) => (a[k] - b[k]) * (ascending ? 1 : -1))
+          return this
+        },
+        limit(n) { selected = selected.slice(0, n); return this },
+        single() { return { data: selected[0] } },
+        then(done) { done({ data: selected }) }
+      }
+    }
+  }
+  const index = createFormationSeoIndex({ db })
+  const app = express()
+  app.use(createFormationSsrRouter({
+    db, seoIndex: index,
+    templateHtml: '<html><head><title>Default</title></head><body><div id="root"></div></body></html>'
+  }))
+  app.use(createSitemapRouter({ db, seoIndex: index }))
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const path = `/formations/${buildFormationSlug(published)}`
+  const detail = await fetch(origin + path, { redirect: 'manual' })
+  assert.equal(detail.status, 200)
+  const html = await detail.text()
+  assert.ok(html.includes(`rel="canonical" href="https://zelia.io${path}"`))
+  assert.match(html, /<h1>Nouveau nom<\/h1>/)
+  assert.match(html, /Rentrée 2026/)
+  assert.match(html, /tel:0123456789/)
+  const redirect = await fetch(`${origin}/formations/${buildFormationSlug(latest)}`, { redirect: 'manual' })
+  assert.equal(redirect.status, 301)
+  assert.equal(redirect.headers.get('location'), `https://zelia.io${path}`)
+  const directory = await (await fetch(`${origin}/formations`)).text()
+  assert.ok(directory.includes(`href="${path}"`))
+  assert.ok(directory.includes(`href="/formations/${buildFormationSlug(fresh)}"`))
+  assert.match(directory, />Nouveau nom<\/h3>/)
+  const xml = await readXml(await fetch(`${origin}/sitemap-formations-1.xml`))
+  assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), [
+    `https://zelia.io${path}`, `https://zelia.io/formations/${buildFormationSlug(fresh)}`
+  ])
 })
 
 test('the HTML directory links to every canonical offer without JavaScript, including later pages', async (t) => {
@@ -501,7 +570,7 @@ test('formation SSR serves canonical HTML, 301-redirects duplicates/old slugs, r
     db,
     seoIndex: {
       peekSnapshot: () => snapshot,
-      resolveCanonicalIdForRow: async (row) => snapshot.canonicalByRowId.get(String(row.id)) || String(row.id)
+      snapshotForRow: async () => snapshot
     },
     templateHtml: '<!doctype html><html lang="fr"><head><title>Default</title></head><body><div id="root"></div></body></html>'
   }))

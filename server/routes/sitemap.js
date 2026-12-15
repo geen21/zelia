@@ -56,7 +56,7 @@ export function createSitemapRouter({ db, now = Date.now, seoIndex = null }) {
   async function fetchFormationChunk(chunkStart) {
     if (seoIndex) {
       const { canonicalIds } = await seoIndex.getSnapshot()
-      return fetchCanonicalFormationRows(db, canonicalIds.slice(chunkStart, chunkStart + CHUNK_SIZE), FORMATION_COLUMNS)
+      return fetchCanonicalFormationRows(db, canonicalIds.slice(chunkStart, chunkStart + CHUNK_SIZE), { columns: FORMATION_COLUMNS })
     }
     let cursor = null
     if (chunkStart > 0) {

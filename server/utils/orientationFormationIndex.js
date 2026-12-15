@@ -70,7 +70,9 @@ export function createOrientationFormationIndex({ db, seoIndex }) {
     // At equal scores, prefer a different programme before repeating its other campuses.
     ranked.sort((a, b) => b.match.score - a.match.score || a.campus - b.campus || a.offer.order - b.offer.order)
     const page = ranked.slice(from, from + pageSize)
-    const rows = await fetchCanonicalFormationRows(db, page.map(({ offer }) => offer.id), RESULT_COLUMNS, AbortSignal.timeout(2500))
+    const rows = await fetchCanonicalFormationRows(db, page.map(({ offer }) => offer.id), {
+      columns: RESULT_COLUMNS, signal: AbortSignal.timeout(2500), snapshot
+    })
     requireFormationCanonicals(rows)
     const items = rows.map((row, index) => {
       const { key, offer, match } = page[index]

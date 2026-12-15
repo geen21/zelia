@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
 import { test } from 'node:test'
 import { prepareRepairBatches, publishRepairBatch, verifyPublishedCatalog } from './publish_formation_repairs.mjs'
+import { prepareSessions, sessionRow, verifySession } from './import_parcoursup_2026.mjs'
 
 const row = { id: 25, annee: '2025', gta: '21092', etab_uai: '9730429D', nmc: 'L1-Info', nm: null }
 const change = {
@@ -11,6 +12,32 @@ const change = {
 }
 const plan = { format: 'zelia-formation-repair-preview-v1', changes: [change] }
 const snapshot = { table: 'formation_france', complete: true, total_rows: 1, rows: [row] }
+
+test('Parcoursup 2026 keeps separate campuses, preserves source types and refuses inconsistent sessions', () => {
+  const source = {
+    ...row, annee: '2026', etab_nom: 'Lycée', nmc: 'BTS', gti: '21092', code_formation: '10', rnd: '4',
+    nm: ['BTS Informatique'], fl: ['Informatique'], tf: ['BTS'], tc: 'Publics', amg: ['En présentiel'],
+    app: ['Formations en apprentissage'], aut: ['Test', 'Entretien'],
+    etab_gps: { lon: -52.33, lat: 4.93 }, departement: 'Guyane',
+    fiche: 'https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=21092',
+    etab_url: 'https/lycee.example', email: 'ignore@example.test'
+  }
+  const { staged, counts } = prepareSessions([source, { ...source, etab_uai: '9730429B' }], snapshot)
+  assert.equal(counts.newOffers, 1)
+  assert.equal(counts.renewed, 1)
+  const [first] = staged.values()
+  assert.equal(first.code_departement, '973')
+  assert.equal(first.etab_url, 'https://lycee.example/')
+  assert.equal(first.aut, '{"Test","Entretien"}')
+  assert.ok(!('id' in first) && !('email' in first) && !('canonical_slug' in first))
+  const saved = { ...first, id: 51, geom: { coordinates: [-52.33, 4.93] } }
+  verifySession(saved, first)
+  assert.throws(() => verifySession({ ...saved, gta: '1' }, first), /Unexpected gta/)
+  assert.throws(() => prepareSessions([source, source], snapshot), /Ambiguous session/)
+  assert.throws(() => prepareSessions([source], { ...snapshot, complete: false }), /Incomplete backup/)
+  assert.throws(() => sessionRow({ ...source, annee: '2025' }), /Unexpected Parcoursup/)
+  assert.throws(() => sessionRow({ ...source, gta: '99' }), /does not match GTA/)
+})
 
 function fixture(current = structuredClone(row), patchRows) {
   const calls = []

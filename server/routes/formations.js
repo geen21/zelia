@@ -66,7 +66,7 @@ router.get('/', optionalAuth, async (req, res) => {
     const snapshot = await sharedSeoIndex.getSnapshot()
     const filtered = q || region || department || type || etabNom
     const ids = filtered ? await filteredDirectoryIds(snapshot, req.query) : snapshot.directoryIds
-    const rows = await fetchCanonicalFormationRows(supabase, ids.slice(parsedOffset, parsedOffset + parsedLimit))
+    const rows = await fetchCanonicalFormationRows(supabase, ids.slice(parsedOffset, parsedOffset + parsedLimit), { snapshot })
 
     res.json({
       formations: rows.map(withFormationDisplayFields),

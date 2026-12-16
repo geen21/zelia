@@ -15,6 +15,10 @@ CREATE INDEX IF NOT EXISTS idx_backoffice_orientation_study_department
 CREATE INDEX IF NOT EXISTS idx_backoffice_contact_submitted_user
   ON public.contact_submitted(user_id);
 
+CREATE INDEX IF NOT EXISTS idx_backoffice_recommendation_leads_user
+  ON public.school_portal_events(user_id)
+  WHERE channel = 'questionnaire' AND recommendation_only;
+
 CREATE OR REPLACE FUNCTION public.backoffice_selected_candidates(p_answer text)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
 DECLARE payload jsonb;
@@ -29,6 +33,30 @@ BEGIN
     FROM jsonb_array_elements(payload) AS candidate
     WHERE candidate->>'type' = 'formation' AND candidate->'requestMoreInformation' = 'true'::jsonb);
 END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.backoffice_active_students(p_user_id uuid DEFAULT NULL)
+RETURNS TABLE(user_id uuid) LANGUAGE sql STABLE SET search_path = '' AS $$
+  WITH latest_selections AS (
+    SELECT DISTINCT ON (info.user_id) info.user_id, info.answer_text
+    FROM public.informations_complementaires info
+    WHERE info.question_id = 'orientation_final_selection'
+      AND (p_user_id IS NULL OR info.user_id = p_user_id)
+    ORDER BY info.user_id, info.created_at DESC, info.id DESC
+  )
+  SELECT ls.user_id
+  FROM latest_selections ls
+  WHERE jsonb_array_length(public.backoffice_selected_candidates(ls.answer_text)) > 0
+  UNION
+  SELECT cs.user_id
+  FROM public.contact_submitted cs
+  JOIN public.ecoles_partenaires ep ON ep.id = cs.formation_id
+  WHERE p_user_id IS NULL OR cs.user_id = p_user_id
+  UNION
+  SELECT e.user_id
+  FROM public.school_portal_events e
+  WHERE e.channel = 'questionnaire' AND e.recommendation_only
+    AND (p_user_id IS NULL OR e.user_id = p_user_id)
 $$;
 
 CREATE OR REPLACE FUNCTION public.backoffice_normalize_department(p_value text)
@@ -130,19 +158,8 @@ BEGIN
   WITH bounds AS (
     SELECT (timezone('UTC', now())::date - (p_days - 1)) AS start_date,
       timezone('UTC', now())::date AS end_date
-  ), latest_selections AS MATERIALIZED (
-    SELECT DISTINCT ON (info.user_id) info.user_id, info.answer_text
-    FROM public.informations_complementaires info
-    WHERE info.question_id = 'orientation_final_selection'
-    ORDER BY info.user_id, info.created_at DESC, info.id DESC
   ), active_users AS MATERIALIZED (
-    SELECT ls.user_id
-    FROM latest_selections ls
-    WHERE jsonb_array_length(public.backoffice_selected_candidates(ls.answer_text)) > 0
-    UNION
-    SELECT DISTINCT cs.user_id
-    FROM public.contact_submitted cs
-    JOIN public.ecoles_partenaires ep ON ep.id = cs.formation_id
+    SELECT user_id FROM public.backoffice_active_students()
   ), latest_dept_code AS MATERIALIZED (
     SELECT DISTINCT ON (info.user_id) info.user_id, info.answer_text
     FROM public.informations_complementaires info
@@ -259,21 +276,8 @@ BEGIN
     END IF;
   END IF;
 
-  WITH latest_selections AS MATERIALIZED (
-    SELECT DISTINCT ON (info.user_id) info.user_id, info.answer_text
-    FROM public.informations_complementaires info
-    WHERE info.question_id = 'orientation_final_selection'
-      AND (p_user_id IS NULL OR info.user_id = p_user_id)
-    ORDER BY info.user_id, info.created_at DESC, info.id DESC
-  ), active_users AS MATERIALIZED (
-    SELECT ls.user_id
-    FROM latest_selections ls
-    WHERE jsonb_array_length(public.backoffice_selected_candidates(ls.answer_text)) > 0
-    UNION
-    SELECT DISTINCT cs.user_id
-    FROM public.contact_submitted cs
-    JOIN public.ecoles_partenaires ep ON ep.id = cs.formation_id
-    WHERE p_user_id IS NULL OR cs.user_id = p_user_id
+  WITH active_users AS MATERIALIZED (
+    SELECT user_id FROM public.backoffice_active_students(p_user_id)
   ), latest_dept_code AS MATERIALIZED (
     SELECT DISTINCT ON (info.user_id) info.user_id, info.answer_text
     FROM public.informations_complementaires info
@@ -352,6 +356,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.backoffice_selected_candidates(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.backoffice_active_students(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_normalize_department(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_normalize_departments(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.backoffice_student_growth(int, text, text) FROM PUBLIC, anon, authenticated;

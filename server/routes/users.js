@@ -387,7 +387,7 @@ router.put('/orientation-recommendations', authenticateToken, async (req, res) =
     const companies = await checked(db.rpc('school_record_orientation_recommendations', {
       p_user: req.user.id, p_attempt: attempt, p_candidates: snapshot
     }))
-    if (companies.length) publishSelectionActivity(companies)
+    publishSelectionActivity(companies)
     res.json({ message: 'Saved' })
   } catch (error) {
     if (error.status === 400) return res.status(400).json({ error: error.message })

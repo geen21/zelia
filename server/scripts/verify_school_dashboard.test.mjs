@@ -30,6 +30,8 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
       CREATE TABLE public.school_portal_members(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,company_id bigint,user_id uuid,role text,UNIQUE(company_id,user_id));
       CREATE TABLE public.school_lead_status(company_id bigint,lead_key text,status text DEFAULT 'nouveau',note text,notified_at timestamptz,updated_at timestamptz DEFAULT now(),UNIQUE(company_id,lead_key));
       CREATE TABLE public.school_lead_reveals(company_id bigint,lead_key text,revealed_at timestamptz DEFAULT now());
+      CREATE TABLE public.user_responses(questionnaire_type text);
+      CREATE TABLE public.user_results(questionnaire_type text,personality_analysis jsonb);
       INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES('${student}','student@example.com','{"phone_number":"06 12 34 56 78"}'::jsonb),('${owner}','owner@example.com','{}'::jsonb);
       INSERT INTO public.profiles VALUES('${student}','Camille','Martin','',17,'75',false);
       INSERT INTO public.companies(id,name,email) VALUES(1,'School','school@example.com'),(2,'Homonym School','other-school@example.com');
@@ -42,6 +44,9 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     const phoneRemovalMigration = await readFile(new URL('../database/migration_remove_partner_recontact_phone.sql', import.meta.url), 'utf8')
     await db.exec(phoneRemovalMigration)
     await db.exec(phoneRemovalMigration)
+    await db.exec(await readFile(new URL('../database/migration_orientation_attempts.sql', import.meta.url), 'utf8'))
+    const leadsMigration = await readFile(new URL('../database/migration_orientation_recommendation_leads.sql', import.meta.url), 'utf8')
+    await db.exec(leadsMigration)
     await db.exec(await readFile(new URL('../database/migration_backoffice_user_stats_filters.sql', import.meta.url), 'utf8'))
     await db.query(`INSERT INTO school_catalog_links(company_id,source,formation_ref,campus,validated_by)
       VALUES(1,'formation_france','9007199254740993','Paris',$1),(1,'ecoles_partenaires',$2,'Lyon',$1)`, [owner, partner])
@@ -295,11 +300,6 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     await assert.rejects(db.query('SELECT message FROM formation_info_requests'), /permission denied/)
     await db.exec('RESET ROLE')
 
-    await db.exec(`CREATE TABLE public.user_responses(questionnaire_type text);
-      CREATE TABLE public.user_results(questionnaire_type text,personality_analysis jsonb);`)
-    await db.exec(await readFile(new URL('../database/migration_orientation_attempts.sql', import.meta.url), 'utf8'))
-    const leadsMigration = await readFile(new URL('../database/migration_orientation_recommendation_leads.sql', import.meta.url), 'utf8')
-    await db.exec(leadsMigration)
     await db.exec(leadsMigration)
 
     const viewer = '44444444-4444-4444-8444-444444444444'
@@ -314,8 +314,19 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
       [viewer, attempt, JSON.stringify(items)])).rows[0].companies
     const vote = (...items) => db.query('SELECT school_save_selection($1,$2,$3)', [viewer, JSON.stringify(items), 'Selection'])
     const leadFor = async (company) => (await dashboard(company, { leadKey: `user:${viewer}` })).leads[0]
+    const adminActivity = async () => (await db.query(`SELECT backoffice_users(p_user_id => $1) AS detail,
+      backoffice_users(p_user_id => $1,p_activity => 'active') AS active, backoffice_student_growth() AS growth`, [viewer])).rows[0]
+    const beforeDisplay = await adminActivity()
+    const checkViewerActivity = async (active) => {
+      const state = await adminActivity()
+      assert.equal(state.detail.items[0].is_active_student, active)
+      assert.equal(state.active.total, Number(active))
+      assert.equal(state.growth.activeStudents, beforeDisplay.growth.activeStudents + Number(active))
+    }
 
+    await checkViewerActivity(false)
     assert.deepEqual(await record(first), [1])
+    await checkViewerActivity(true)
     const passive = await leadFor(1)
     assert.equal(redactLead(passive).isActiveStudent, true)
     assert.equal(passive.isHighlighted, false)
@@ -325,6 +336,7 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.equal(passive.detailedAllowed, false, 'A recommendation is not a solicitation even with a general sharing agreement')
     assert.equal(await leadFor(2), undefined)
     assert.deepEqual(await record(next), [2], 'A new batch becomes active without a vote on the first batch')
+    await checkViewerActivity(true)
     assert.deepEqual(await record(first, next), [], 'Replay does not duplicate leads')
     assert.equal((await leadFor(1)).actions.length, 1)
 
@@ -341,6 +353,16 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.deepEqual(await record(first), [], 'A delayed display write cannot resurrect the dismissed lead')
     assert.equal(await leadFor(1), undefined)
     assert.equal(redactLead(await leadFor(2)).isActiveStudent, true)
+    await checkViewerActivity(true)
+    await vote(...[first, next].map((item) => ({ ...item, requestMoreInformation: false, recommendationDismissed: true })))
+    assert.equal(await leadFor(2), undefined)
+    await checkViewerActivity(false)
+    const unlinked = { ...first, rawId: '12345' }
+    await db.exec("INSERT INTO formation_france(id,etab_nom,nmc) VALUES(12345,'Non rattaché','Licence')")
+    assert.deepEqual(await record(unlinked), [])
+    await checkViewerActivity(true)
+    await vote(...[first, unlinked].map((item) => ({ ...item, requestMoreInformation: false, recommendationDismissed: true })))
+    await checkViewerActivity(false)
 
     const secondaryId = '11111111-1111-4111-8111-000000000001'
     await db.query(`INSERT INTO ecoles_partenaires(id,school_name,formation_name,city,department,is_active,show_in_results)
@@ -361,7 +383,7 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.equal(preferred.isHighlighted, true)
     assert.equal(preferred.formations_choisies_ecole, 'Bachelor secondaire')
     assert.deepEqual(preferred.actions.map(({ reference }) => reference), [secondaryId])
-    assert.equal((await leadFor(2)).isHighlighted, false, 'A like does not highlight the lead for another school')
+    assert.equal(await leadFor(2), undefined, 'A like does not restore a lead for another school')
 
     // Simulate records already stored by the earlier migration and replay it.
     await db.query(`WITH snapshot AS (

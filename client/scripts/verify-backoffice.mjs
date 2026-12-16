@@ -203,7 +203,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const allRows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com`,department:index < 10 ? '75' : '69',department_code:index < 10 ? '75' : '69',is_active_student:index % 2 === 0 }))]
       const rows = allRows.filter((row) => (!department || row.department_code === department) && (activity === 'all' || row.is_active_student === (activity === 'active')))
       data = { items:rows.slice(offset,offset+50),total:rows.length }
-    } else if (path.startsWith('/users/')) data = user.is_active_student ? userDetails : {
+    } else if (path.startsWith('/users/')) data = live.btsSelected ? userDetails : {
       ...userDetails,
       extraInfo: userDetails.extraInfo.map((entry) => entry.question_id === 'orientation_final_selection' ? { ...entry, answer_text: '[]' } : entry)
     }
@@ -441,11 +441,14 @@ try {
   await expect(feedback.getByText('14/12/2026',{ exact:true })).toBeVisible()
   await profile.getByLabel('Prénom',{ exact:true }).fill('Camille corrigée')
   user.is_active_student = false
+  desktop.live.btsSelected = false
   await expect(profile.getByText('Non actif',{ exact:true })).toBeVisible()
   await expect(profile.getByText('Aucune formation retenue enregistrée.')).toBeVisible()
   await expect(profile.getByLabel('Prénom',{ exact:true })).toHaveValue('Camille corrigée')
   user.is_active_student = true
-  await expect(profile.getByText(/^Actif \(≥ 1 formation/)).toBeVisible()
+  await expect(profile.locator('.bo-facts').getByText('Actif',{ exact:true })).toBeVisible()
+  await expect(profile.getByText('Aucune formation retenue enregistrée.')).toBeVisible()
+  desktop.live.btsSelected = true
   await profile.getByRole('button',{ name:'Enregistrer',exact:true }).click()
   await expect(profile.getByRole('status')).toHaveText('Modifications enregistrées.')
   await profile.getByRole('button',{ name:'Suspendre le compte',exact:true }).click()

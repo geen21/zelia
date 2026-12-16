@@ -129,6 +129,7 @@ const db = {
     if (name === 'school_record_orientation_recommendations') {
       if (args.p_attempt !== attemptId) return { error: { message: 'ORIENTATION_RECOMMENDATIONS_SUPERSEDED' } }
       assert.equal(args.p_user, student.id)
+      if (args.p_candidates.length === 1 && args.p_candidates[0].id === 'formation-43') return { data: [] }
       assert.deepEqual(args.p_candidates.map(({ id, primaryPartnerOffer }) => [id, primaryPartnerOffer]),
         [['formation-42', undefined], [`partner-${newPartnerId}`, false]])
       assert.ok(args.p_candidates.every((item) => item.requestMoreInformation === undefined && item.sharingVersion === undefined))
@@ -467,6 +468,11 @@ try {
   assert.equal((await showOffers(student.id, [liveNational])).status, 409)
   assert.equal((await showOffers(attemptId, [liveNational, { ...livePartner, primaryPartnerOffer: false }])).status, 200)
   assert.notDeepEqual(await schoolActivity(), schoolBeforeDisplay)
+  const adminBeforeUnlinked = await activity()
+  const schoolBeforeUnlinked = await schoolActivity()
+  assert.equal((await showOffers(attemptId, [unlinked])).status, 200)
+  assert.notDeepEqual(await activity(), adminBeforeUnlinked, 'Displaying an unlinked formation refreshes the active student count')
+  assert.deepEqual(await schoolActivity(), schoolBeforeUnlinked, 'No school is notified of an unlinked recommendation')
   assert.equal(notificationClaims.length, notificationsBeforeDisplay, 'Recording impressions wakes the affected school but does not notify it')
   assert.deepEqual((await snapshotAdmin.json()).recommendations,storedSnapshot)
 

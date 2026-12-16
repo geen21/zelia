@@ -30,6 +30,7 @@ try {
     CREATE TABLE public.ecoles_partenaires (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), school_name text NOT NULL,
       formation_name text NOT NULL, city text NOT NULL, domain text, diploma_level text, description text, link text, contact_email text);
     CREATE TABLE public.contact_submitted (id uuid DEFAULT gen_random_uuid(), user_id uuid, formation_id uuid, submitted_at timestamptz);
+    CREATE TABLE public.school_portal_events (user_id uuid, channel text, recommendation_only boolean NOT NULL DEFAULT false);
     CREATE TABLE public.formation_france (id bigint PRIMARY KEY, etab_nom text);
     CREATE TABLE public.user_results (id bigint PRIMARY KEY, user_id uuid, questionnaire_type text,
       created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());

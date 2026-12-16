@@ -20,7 +20,7 @@ export function FormationInterestHint() {
     <div className={`formation-like-hint${seen ? ' is-playing' : ''}`} ref={hintRef}>
       <div className="formation-tutorial-copy">
         <p><strong>Une formation te plaît ?</strong></p>
-        <p>Clique sur le bouton « Ça m’intéresse » si des formations te conviennent.</p>
+        <p>Si les formations te conviennent, tu pourras les ranger dans ton profil. Attention ⚠️ : cette sélection ne sera proposée qu’une fois, alors sauvegarde-les bien en cliquant sur "ça m'intéresse".</p>
       </div>
       <span className="formation-like-demo" aria-hidden="true">
         <span className="formation-demo-pill formation-demo-pill--interest"><InterestMark /> Ça m’intéresse</span>

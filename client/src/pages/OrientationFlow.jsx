@@ -29,6 +29,7 @@ import {
   PiPaintBrush,
   PiPalette,
   PiPath,
+  PiShareNetwork,
   PiShieldCheck,
   PiStorefront,
   PiTranslate,
@@ -1601,6 +1602,7 @@ export default function OrientationFlow() {
   const [formationRefreshStatus, setFormationRefreshStatus] = useState(null)
   const [recommendationsSaveError, setRecommendationsSaveError] = useState('')
   const [recommendationsRetryCount, setRecommendationsRetryCount] = useState(0)
+  const [testShareStatus, setTestShareStatus] = useState('')
   const savedRecommendationsPayload = useRef(null)
   const recommendationsSaveQueue = useRef(Promise.resolve())
   const [likedFormationIds, setLikedFormationIds] = useState(() => new Set())
@@ -1813,6 +1815,41 @@ export default function OrientationFlow() {
     focusStepRef.current = true
     setInfoIndex(activeMicroSteps.findIndex((step) => step.id === 'career_domains'))
     setPhase('info')
+  }
+
+  const shareOrientationTest = async () => {
+    const shareUrl = new URL('/orientation', window.location.origin).href
+    const shareData = {
+      title: 'Test d’orientation Zélia',
+      text: 'Découvre ton profil et trouve des pistes de formation avec le test d’orientation gratuit Zélia.',
+      url: shareUrl
+    }
+
+    setTestShareStatus('')
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share(shareData)
+        trackOrientationEvent('orientation_test_shared', {
+          orientation_step: 'results',
+          orientation_action: 'share'
+        })
+        setTestShareStatus('Merci d’avoir fait découvrir Zélia !')
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`)
+        trackOrientationEvent('orientation_test_shared', {
+          orientation_step: 'results',
+          orientation_action: 'share'
+        })
+        setTestShareStatus('Lien copié ! À toi de le partager.')
+      } else {
+        window.prompt('Copie ce lien pour partager le test d’orientation Zélia :', shareData.url)
+      }
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') {
+        console.warn('Orientation test share failed', shareError)
+        setTestShareStatus("Le partage n’a pas fonctionné. Tu peux copier l’adresse de cette page.")
+      }
+    }
   }
 
   const runInitialAnalysis = async (sourceQuestions = questions, finalMicroProfile = microProfile, retry = false) => {
@@ -2898,6 +2935,18 @@ export default function OrientationFlow() {
             readOrientationAttempt()?.id ||
             null
           } />
+
+          <section className="zelia-card bilan-card orientation-test-share" aria-labelledby="orientation-test-share-title">
+            <h2 className="bilan-section-title" id="orientation-test-share-title">Partage le test d’orientation</h2>
+            <p>Tu connais quelqu’un qui pourrait y voir plus clair ? Fais-lui découvrir Zélia.</p>
+            <div className="orientation-test-share-actions">
+              <button type="button" className="zelia-button zelia-button--lime" onClick={shareOrientationTest}>
+                <PiShareNetwork aria-hidden="true" />
+                Partager le test
+              </button>
+            </div>
+            <p className="orientation-test-share-status" role="status">{testShareStatus}</p>
+          </section>
         </div>
 
         <footer className="orientation-results-actions" aria-label="Tes choix de formation" hidden={reviewHidden}>

@@ -1609,6 +1609,9 @@ try {
       const feedback = page.getByRole('region', { name: 'Est-ce que ça te correspond, ça t’a plu ?' })
       await expect(feedback.getByRole('button', { name: 'Oui', exact: true })).toBeEnabled()
       await expect(feedback.getByRole('button', { name: 'Non', exact: true })).toBeEnabled()
+      const testShare = page.getByRole('region', { name: 'Partage le test d’orientation', exact: true })
+      await expect(testShare).toBeVisible()
+      await expect(testShare.getByRole('button', { name: 'Partager le test', exact: true })).toBeVisible()
       if (scenario.refresh) {
         await feedback.getByRole('button', { name: 'Non', exact: true }).click()
         await expect(feedback.getByLabel('Pourquoi ?', { exact: true })).toBeVisible()

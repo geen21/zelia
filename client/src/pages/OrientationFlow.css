@@ -1152,6 +1152,18 @@
   line-height: 1.35;
 }
 .orientation-appointment-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-ink); text-decoration: underline; font-size: 14px; }
+.orientation-test-share {
+  text-align: center;
+  background: linear-gradient(135deg, var(--ui-lilac), var(--ui-surface));
+}
+.orientation-test-share p { margin: 0; }
+.orientation-test-share-actions { display: flex; justify-content: center; }
+.orientation-test-share-status {
+  min-height: 20px;
+  color: var(--ui-success);
+  font-size: 14px;
+  font-weight: 750;
+}
 
 /* ---------- Unlocked Persona Celebration & Editing ---------- */
 .persona-unlocked-enter {

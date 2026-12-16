@@ -5,21 +5,21 @@
 
 .orientation-results-feedback-actions {
   display: grid;
-  gap: 16px;
+  gap: 10px;
 }
 
 .orientation-results-feedback-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 150px));
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .orientation-results-feedback-choice {
-  min-height: 48px;
-  padding: 10px 20px;
+  min-height: 44px;
+  padding: 8px 16px;
   border: 2px solid var(--ui-line);
-  border-radius: var(--ui-radius-sm);
+  border-radius: 999px;
   background: var(--ui-surface);
   color: var(--ui-ink);
   font: inherit;

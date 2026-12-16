@@ -743,11 +743,12 @@
 .formation-tutorial-copy p { margin: 0; font-size: 14px; line-height: 1.45; }
 .formation-tutorial-copy strong { font-size: 16px; }
 .formation-tutorial-copy p + p { margin-top: 3px; }
+.formation-hint-thumb { display: inline-block; vertical-align: text-bottom; }
 .formation-like-demo {
   --demo-duration: 3.5s;
   position: relative;
   display: inline-grid;
-  width: min(100%, 166px);
+  width: 52px;
   min-height: 46px;
   margin: 4px 14px 8px 0;
   isolation: isolate;
@@ -781,7 +782,7 @@
 }
 .formation-demo-ripple {
   position: absolute;
-  right: 28px;
+  right: 12px;
   bottom: 13px;
   width: 18px;
   aspect-ratio: 1;
@@ -794,10 +795,9 @@
 .formation-like-hint.is-playing .formation-demo-pill--validated { animation: formationDemoState var(--demo-duration) both; }
 .formation-retained { display: grid; gap: 12px; }
 .bilan-subheading { margin: 0; font-size: clamp(17px, 2vw, 21px); font-weight: 750; }
-.orientation-results-content .formation-lead-card > .formation-like {
-  margin-top: auto;
-}
-.zelia-ui .formation-like { align-self: start; min-height: 44px; padding: 8px 14px; }
+.formation-interest-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.orientation-results-content .formation-lead-card > .formation-interest-actions { margin-top: auto; }
+.zelia-ui :is(.formation-like, .formation-dismiss) { min-width: 44px; min-height: 44px; padding: 8px 12px; }
 .zelia-ui .formation-like.is-liked { --ui-button-bg: var(--ui-lime); --ui-button-hover: var(--ui-lime-hover); }
 .formation-like-mark { position: relative; display: inline-flex; font-size: 20px; }
 .formation-like.is-liked .formation-like-mark svg { animation: formationHeartPop var(--ui-motion-slow) var(--ui-ease); }
@@ -1155,6 +1155,15 @@
 .orientation-test-share {
   text-align: center;
   background: linear-gradient(135deg, var(--ui-lilac), var(--ui-surface));
+}
+.zelia-ui .zelia-card.orientation-results-feedback,
+.zelia-ui .zelia-card.orientation-test-share {
+  gap: 10px;
+  padding-block: 18px;
+}
+.zelia-ui .orientation-results-feedback .bilan-section-title,
+.zelia-ui .orientation-test-share .bilan-section-title {
+  font-size: clamp(20px, 2.5vw, 26px);
 }
 .orientation-test-share p { margin: 0; }
 .orientation-test-share-actions { display: flex; justify-content: center; }

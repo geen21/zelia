@@ -139,7 +139,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
       }
       const seen = new Set()
       detail = { profile, answers, extraInfo: extraInfo.filter((entry) => !seen.has(entry.question_id) && seen.add(entry.question_id)), analysis }
-    } else if ((lead.revealed || admin) && lead.user_id && !lead.telephone) {
+    } else if (lead.canReveal !== false && (lead.revealed || admin) && lead.user_id && !lead.telephone) {
       const profile = await checked(db.from('profiles').select('phone_number').eq('id', lead.user_id).maybeSingle())
       const resolvedPhone = normalizePhoneNumber(profile?.phone_number || await authMetadataPhoneNumber(db, lead.user_id))
       if (resolvedPhone) lead = { ...lead, telephone: resolvedPhone }
@@ -223,6 +223,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
   router.post('/lead/:key/reveal', portalHandler(async (req, res) => {
     const data = await dashboard(db, req.school.id, { leadKey: req.params.key }, 1)
     if (!data.leads.length) throw portalError('Lead introuvable ou partage retiré.', 404)
+    if (data.leads[0].canReveal === false) throw portalError('Contact non partagé.', 403)
     await checked(db.from('school_lead_reveals').upsert({ company_id: req.school.id, lead_key: req.params.key }, { onConflict: 'company_id,lead_key' }))
     res.json({ revealed: true })
   }))
@@ -245,7 +246,7 @@ export function createSchoolSharingRouter({ db, authenticateToken }) {
     const [consent, links, events, blocks] = await Promise.all([
       checked(db.from('school_sharing_consents').select('version,granted_at,revoked_at').eq('user_id', req.user.id).maybeSingle()),
       readAll(() => db.from('school_catalog_links').select('company_id,source,formation_ref,companies(name)').order('source').order('formation_ref')),
-      readAll(() => db.from('school_portal_events').select('source,formation_ref,recipient_company_id,companies(name)').eq('user_id', req.user.id).order('event_key')),
+      readAll(() => db.from('school_portal_events').select('source,formation_ref,recipient_company_id,companies(name)').eq('user_id', req.user.id).eq('recommendation_only', false).order('event_key')),
       readAll(() => db.from('school_sharing_blocks').select('company_id,companies(name)').eq('user_id', req.user.id).order('company_id'))
     ])
     const eventKeys = new Set(events.filter((event) => event.recipient_company_id == null).map((event) => `${event.source}:${event.formation_ref}`))

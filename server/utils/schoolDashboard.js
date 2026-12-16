@@ -97,6 +97,7 @@ export function redactLead(lead, admin = false) {
   const redacted = { ...lead, isActiveStudent }
   delete redacted.genre
   delete redacted.gender
+  if (lead.canReveal === false) return { ...redacted, prenom: '', nom: '', email: '', telephone: '', revealed: false }
   if (lead.revealed || admin) return redacted
   return {
     ...redacted,
@@ -145,7 +146,8 @@ export async function notifyPortalLeads(db, { userId, requestId, companyId }) {
   for (const id of companies) {
     const company = await checked(db.from('companies').select('id,email,approved_at').eq('id', id).single())
     if (!company.approved_at || !company.email) continue
-    if (!(await dashboard(db, id, { leadKey }, 1)).leads.length) continue
+    const [lead] = (await dashboard(db, id, { leadKey }, 1)).leads
+    if (!lead || lead.canReveal === false) continue
     if (!await checked(db.rpc('school_claim_notification', { p_company: id, p_key: leadKey }))) continue
     const { sendMail } = await import('./mailer.js')
     try {

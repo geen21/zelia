@@ -53,7 +53,7 @@ message text, activity family or copy-selection signal is sent.
 | `orientation_analysis_started` | Authenticated analysis starts | `orientation_step` |
 | `orientation_analysis_completed` | A new analysis has been generated and its response is ready | `orientation_step` |
 | `orientation_analysis_failed` | Authentication, answer submission, generation, or results fail | `orientation_error_stage`: `auth`, `submit_answers`, `generate`, `results` |
-| `orientation_formation_selection_changed` | « Ça m’intéresse » / « Validé » is toggled; no request is sent | `orientation_action`: `select` or `deselect` |
+| `orientation_formation_selection_changed` | The thumbs-up is toggled or a recommendation is dismissed with thumbs-down; no formation information request is submitted | `orientation_action`: `select` or `deselect` |
 | `orientation_results_feedback_submitted` | L’avis Oui/Non est enregistré à la fin du bilan ; « Non » demande un motif | `orientation_step`: `results`, `orientation_action`: `answer`; ni le choix ni le motif ne sont envoyés à GTM |
 | `orientation_step_completed` | The last questionnaire answer is accepted, or a formation decision is saved | `orientation_step`, `orientation_action`: `answer`, `confirm_formations` or `skip_formations`; formation decisions include `orientation_item_count` and `orientation_selected_count` |
 | `orientation_flow_completed` | Open app after confirming a formation decision | `orientation_step`, `orientation_action` |
@@ -143,15 +143,38 @@ Code changes alone do not update the remote container. In GTM Preview:
    metadata, never search/form values; do not put personal data in campaign names.
 4. Keep the orientation custom trigger `^orientation_`. Use event name
    `{{Event}}` and map the orientation parameters below plus common parameters.
-5. Add a separate custom trigger for the other site events:
+5. Keep the application event names unchanged and derive the following GA4
+   funnel events in GTM from their data-layer prerequisites:
+
+   | GA4 event | Source event and condition |
+   | --- | --- |
+   | `questions` | `orientation_step_viewed`, `orientation_step=questions`, first question |
+   | `questions_completees` | `orientation_step_completed`, `orientation_step=questions` |
+   | `questions_education` | `orientation_step_viewed`, `orientation_step=micro_profile`, first micro-step |
+   | `questions_education_completees` | Last `orientation_micro_step_completed` (`career_domains`) |
+   | `formulaire` | `orientation_registration_required` |
+   | `completion_formulaire` | `sign_up`, `auth_context=orientation` |
+   | `analyse_demarre` | `orientation_analysis_started` |
+   | `affichage_resultat` | `orientation_step_viewed` with `orientation_step=persona`, or a SPA `Pageview` on `/app/results` |
+   | `affichage_formations` | `orientation_step_viewed`, `orientation_step=formations` |
+   | `like_formation` | `orientation_formation_selection_changed`, `orientation_action=select` |
+   | `decision_formations` | `orientation_step_completed`, `orientation_step=formations` |
+   | `completion_orientation` | `orientation_flow_completed` |
+   | `feedback_resultat` | `orientation_results_feedback_submitted` |
+   | `partage_test` | `orientation_test_shared` |
+
+   Add `source_event`, `funnel_name=orientation`, `funnel_stage` and
+   `funnel_stage_order` to these events. They are reporting aliases: the raw
+   application events must continue to be sent as well.
+6. Add a separate custom trigger for the other site events:
 
    ```text
-   ^(site_(cta_clicked|navigation_clicked)|registration_(started|failed)|sign_up|login(_started|_failed)?|logout|formation_(results_viewed|search_failed|selected|detail_viewed|outbound_clicked|info_requested|info_failed)|generate_lead|app_(activity_selected|tool_opened)|profile_(updated|update_failed)|chat_(message_sent|reply_received|reply_failed)|share|parent_training_(cta_clicked|checkout_started|checkout_redirected|checkout_failed|checkout_cancelled|payment_confirmed|payment_pending|payment_failed|booking_completed))$
+   ^(site_(cta_clicked|navigation_clicked)|registration_(started|failed)|sign_up|login(_started|_failed)?|logout|formation_(results_viewed|search_failed|selected|detail_viewed|outbound_clicked|info_requested|info_failed)|generate_lead|app_(activity_selected|tool_opened)|profile_(updated|update_failed)|chat_(message_sent|reply_received|reply_failed)|share|parent_training_(checkout_started|checkout_redirected|checkout_failed|checkout_cancelled|payment_confirmed|payment_pending|payment_failed|booking_completed)|parent_kit_(submit_started|download_unlocked|submit_failed))$
    ```
 
    Send GA4 event name `{{Event}}`; map site parameters plus common parameters.
    Do not add a catch-all trigger that also fires the pageview/orientation tags.
-6. Create Data Layer Variables for:
+7. Create Data Layer Variables for:
    - Common: `analytics_version`, `page_type`.
    - Orientation: `orientation_flow`, `orientation_questionnaire`,
      `orientation_step`, `orientation_step_index`, `orientation_total_steps`,
@@ -165,14 +188,14 @@ Code changes alone do not update the remote container. In GTM Preview:
      `status`, `error_stage`, `tool_id`, `chat_mode`, `content_type`.
    Keep the orientation/site parameter groups on separate tags to stay within
    GA4's event-parameter limits. Do not substitute previous values for `null`.
-7. Register only dimensions/metrics needed in reports, especially `page_type`,
+8. Register only dimensions/metrics needed in reports, especially `page_type`,
    `orientation_questionnaire`, `orientation_step`, `orientation_micro_step`,
    `formation_source`, `auth_context`, `tool_id`, counts/positions.
    Suggested key events: `sign_up`, `orientation_flow_completed`,
    `generate_lead`, `parent_training_payment_confirmed`,
    `parent_training_booking_completed`. Do not mark attempts/redirects or
    checkbox selections as conversions.
-8. Validate successful, failed, retried and cancelled journeys in Preview and
+9. Validate successful, failed, retried and cancelled journeys in Preview and
    GA4 DebugView, then publish the container. Consent/ad blockers may prevent
    collection; the application must continue to work.
 

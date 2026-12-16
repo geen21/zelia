@@ -10,6 +10,7 @@ const router = express.Router()
 
 const FINAL_SELECTION_QUESTION_ID = 'orientation_final_selection'
 const RECOMMENDATIONS_QUESTION_ID = 'orientation_recommendations'
+const FORMATION_SOURCES = ['formation_france', 'ecoles_partenaires']
 const EXTRA_INFO_LIMIT = 250
 const MAX_ANSWER_TEXT_LENGTH = 12000
 
@@ -23,8 +24,8 @@ function firstTextValue(...values) {
 }
 
 function compactFinalSelectionCandidate(candidate) {
-  const raw = candidate && typeof candidate.raw === 'object' ? candidate.raw : {}
-  const detail = candidate && typeof candidate.detail === 'object' ? candidate.detail : {}
+  const raw = candidate?.raw && typeof candidate.raw === 'object' ? candidate.raw : {}
+  const detail = candidate?.detail && typeof candidate.detail === 'object' ? candidate.detail : {}
   const compact = {
     id: firstTextValue(candidate?.id, raw.id, raw.nm, raw.nmc),
     rawId: firstTextValue(candidate?.rawId, raw.id),
@@ -57,6 +58,8 @@ function compactFinalSelectionCandidate(candidate) {
   }
   if (typeof candidate?.attemptId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate.attemptId)) cleaned.attemptId = candidate.attemptId
   if (typeof candidate?.requestMoreInformation === 'boolean') cleaned.requestMoreInformation = candidate.requestMoreInformation
+  if (candidate?.recommendationDismissed === true && cleaned.type === 'formation' && cleaned.requestMoreInformation === false
+    && FORMATION_SOURCES.includes(cleaned.sourceTable)) cleaned.recommendationDismissed = true
   if (candidate?.confirmationPending === true) cleaned.confirmationPending = true
   if (candidate?.requestMoreInformation === true && candidate?.sharingVersion === SHARING_VERSION) cleaned.sharingVersion = candidate.sharingVersion
   return cleaned
@@ -240,7 +243,7 @@ router.get('/profile/extra-info', authenticateToken, async (req, res) => {
 
 function selectionEvents(db, userId) {
   return readAll(() => db.from('school_portal_events')
-    .select('event_key,source,formation_ref,recipient_company_id,sharing_version')
+    .select('event_key,source,formation_ref,recipient_company_id,sharing_version,recommendation_only')
     .eq('user_id', userId).eq('channel', 'questionnaire').order('event_key'))
 }
 
@@ -255,7 +258,7 @@ async function checkSelectionAttempt(db, userId, selection) {
 
 async function prepareLikes(db, userId, selection, previous) {
   const additions = { formation_france: [], ecoles_partenaires: [] }
-  const existing = new Map(previous.map((event) => [`${event.source}:${event.formation_ref}`, event]))
+  const existing = new Map(previous.filter((event) => !event.recommendation_only).map((event) => [`${event.source}:${event.formation_ref}`, event]))
   const seen = new Set()
   for (const item of selection) {
     if (typeof item.requestMoreInformation !== 'boolean') throw portalError('Sélection de formations invalide.')
@@ -306,10 +309,11 @@ async function updateSelectionActivity(db, userId, previous, likesOnly) {
   const before = new Set(previous.map((event) => event.event_key))
   const after = new Set(current.map((event) => event.event_key))
   const recipients = (events) => events.map((event) => event.recipient_company_id).filter((id) => id != null && !blocked.has(id))
-  const added = recipients(current.filter((event) => !likesOnly || !before.has(event.event_key)))
+  const explicit = current.filter((event) => !event.recommendation_only)
+  const added = recipients(explicit.filter((event) => !likesOnly || !before.has(event.event_key)))
   const removed = recipients(previous.filter((event) => !after.has(event.event_key)))
   publishSelectionActivity([...added, ...removed])
-  const existingSchools = new Set(recipients(previous))
+  const existingSchools = new Set(recipients(previous.filter((event) => !event.recommendation_only)))
   for (const companyId of new Set(added)) {
     if (likesOnly && existingSchools.has(companyId)) continue
     notifyPortalLeads(db, { userId, companyId }).catch((failure) => console.error('School lead notification failed:', failure.code || failure.name))
@@ -354,6 +358,43 @@ async function saveOrientationSelection(req, res) {
 
 router.put('/orientation-selection', authenticateToken, saveOrientationSelection)
 router.post('/orientation-selection', authenticateToken, saveOrientationSelection)
+
+router.put('/orientation-recommendations', authenticateToken, async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const { attemptId, candidates } = req.body || {}
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return res.status(400).json({ error: 'Recommandations de formations invalides.' })
+  }
+  try {
+    const attempt = identifier(attemptId, true)
+    if (candidates.some((item) => item?.type !== 'formation' || !FORMATION_SOURCES.includes(item.sourceTable))) {
+      throw portalError('Recommandations de formations invalides.')
+    }
+    const snapshot = candidates.map((item) => {
+      const partner = item.sourceTable === 'ecoles_partenaires'
+      const rawId = identifier(item.rawId, partner).toLowerCase()
+      if (!partner && BigInt(rawId) > 9223372036854775807n) throw portalError('Identifiant invalide.')
+      return compactFinalSelectionCandidate({
+        ...item, id: `${partner ? 'partner' : 'formation'}-${rawId}`, rawId, attemptId: attempt,
+        requestMoreInformation: undefined, recommendationDismissed: undefined, confirmationPending: undefined
+      })
+    })
+    if (new Set(snapshot.map(({ id }) => id)).size !== snapshot.length) throw portalError('Recommandations de formations dupliquées.')
+    const db = supabaseAdmin || supabase
+    const companies = await checked(db.rpc('school_record_orientation_recommendations', {
+      p_user: req.user.id, p_attempt: attempt, p_candidates: snapshot
+    }))
+    if (companies.length) publishSelectionActivity(companies)
+    res.json({ message: 'Saved' })
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ error: error.message })
+    if (error.message === 'ORIENTATION_RECOMMENDATIONS_SUPERSEDED') {
+      return res.status(409).json({ error: 'Ce bilan n’est plus à jour. Actualise la page.' })
+    }
+    console.error('Orientation recommendations save failed:', error.code || error.name)
+    res.status(503).json({ error: 'Impossible d’enregistrer les recommandations pour le moment.' })
+  }
+})
 
 export default router
 

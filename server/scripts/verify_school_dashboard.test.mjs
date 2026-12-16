@@ -294,6 +294,65 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     await db.exec('SET ROLE authenticated')
     await assert.rejects(db.query('SELECT message FROM formation_info_requests'), /permission denied/)
     await db.exec('RESET ROLE')
+
+    await db.exec(`CREATE TABLE public.user_responses(questionnaire_type text);
+      CREATE TABLE public.user_results(questionnaire_type text,personality_analysis jsonb);`)
+    await db.exec(await readFile(new URL('../database/migration_orientation_attempts.sql', import.meta.url), 'utf8'))
+    const leadsMigration = await readFile(new URL('../database/migration_orientation_recommendation_leads.sql', import.meta.url), 'utf8')
+    await db.exec(leadsMigration)
+    await db.exec(leadsMigration)
+
+    const viewer = '44444444-4444-4444-8444-444444444444'
+    const attempt = '33333333-3333-4333-8333-000000000001'
+    await db.query("INSERT INTO school_catalog_links(company_id,source,formation_ref,validated_by) VALUES(2,'formation_france','1234',$1)", [owner])
+    await db.query("INSERT INTO auth.users(id,email) VALUES($1,'viewer@example.com')", [viewer])
+    await db.query("INSERT INTO orientation_attempts(user_id,attempt_id,state) VALUES($1,$2,'saved')", [viewer, attempt])
+    await db.query("SELECT school_set_sharing($1,true)", [viewer])
+    const first = { type: 'formation', sourceTable: 'formation_france', rawId: '9007199254740993', attemptId: attempt }
+    const next = { ...first, rawId: '1234' }
+    const record = async (...items) => (await db.query('SELECT school_record_orientation_recommendations($1,$2,$3) companies',
+      [viewer, attempt, JSON.stringify(items)])).rows[0].companies
+    const vote = (...items) => db.query('SELECT school_save_selection($1,$2,$3)', [viewer, JSON.stringify(items), 'Selection'])
+    const leadFor = async (company) => (await dashboard(company, { leadKey: `user:${viewer}` })).leads[0]
+
+    assert.deepEqual(await record(first), [1])
+    const passive = await leadFor(1)
+    assert.equal(redactLead(passive).isActiveStudent, true)
+    assert.equal(passive.isHighlighted, false)
+    assert.equal(passive.actions[0].isHighlighted, false)
+    assert.equal(passive.wantsPartnerRecontact, false)
+    assert.equal(passive.canReveal, false)
+    assert.equal(passive.email, '')
+    assert.equal(passive.detailedAllowed, false, 'A recommendation is not a solicitation even with a general sharing agreement')
+    assert.equal(await leadFor(2), undefined)
+    assert.deepEqual(await record(next), [2], 'A new batch becomes active without a vote on the first batch')
+    assert.deepEqual(await record(first, next), [], 'Replay does not duplicate leads')
+    assert.equal((await leadFor(1)).actions.length, 1)
+
+    await vote({ ...first, requestMoreInformation: true })
+    const highlighted = await leadFor(1)
+    assert.equal(highlighted.isHighlighted, true)
+    assert.equal(highlighted.actions.length, 1)
+    assert.equal(highlighted.actions[0].isHighlighted, true)
+    assert.equal(highlighted.inscrit_le, passive.inscrit_le)
+    assert.equal(highlighted.canReveal, true)
+    await vote({ ...first, requestMoreInformation: false })
+    assert.equal((await leadFor(1)).isHighlighted, false, 'Toggling the positive vote off returns to an active recommendation')
+    await vote({ ...first, requestMoreInformation: false, recommendationDismissed: true })
+    assert.equal(await leadFor(1), undefined)
+    assert.deepEqual(await record(first), [], 'A delayed display write cannot resurrect the dismissed lead')
+    assert.equal(await leadFor(1), undefined)
+    assert.equal(redactLead(await leadFor(2)).isActiveStudent, true)
+    await db.query('INSERT INTO contact_submitted(user_id,formation_id) VALUES($1,$2)', [viewer, partner])
+    const partnerRecommendation = { ...first, sourceTable: 'ecoles_partenaires', rawId: partner }
+    await record(partnerRecommendation)
+    await vote({ ...partnerRecommendation, requestMoreInformation: false, recommendationDismissed: true })
+    assert.deepEqual((await leadFor(1)).channels, ['partner_submission'], 'Dismissal leaves independent requests in place')
+    await db.query('UPDATE orientation_attempts SET current_attempt=false WHERE user_id=$1', [viewer])
+    await assert.rejects(record(next), /ORIENTATION_RECOMMENDATIONS_SUPERSEDED/)
+    await db.exec('SET ROLE authenticated')
+    await assert.rejects(record(next), /permission denied/)
+    await db.exec('RESET ROLE')
   } finally { await db.close() }
 })
 

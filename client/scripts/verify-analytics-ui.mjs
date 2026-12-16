@@ -72,6 +72,7 @@ async function prepare({ authenticated = false, ...options } = {}) {
       if (path === '/users/me') return reply({ user })
       if (path === '/users/profile') return reply({ profile: user })
       if (path === '/users/profile/extra-info') return reply(request.method() === 'GET' ? { entries: [] } : { message: 'Saved' })
+      if (path === '/users/orientation-recommendations') return reply({ message: 'Saved' })
       if (path === '/users/orientation-selection') {
         assert.equal(Object.hasOwn(request.postDataJSON(), 'partnerPhone'), false)
         return reply({ message: 'Saved' })

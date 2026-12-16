@@ -162,6 +162,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
       else if (path === '/catalog/formations/search') data = { items: [] }
       else if (path === '/orientation/callback') data = { booking: null, slots: [] }
       else if (path === '/users/profile/extra-info') data = { message: 'Saved' }
+      else if (path === '/users/orientation-recommendations') data = { message: 'Saved' }
       else {
         state.errors.push(`Unexpected journey request: ${request.method()} ${path}`)
         return route.fulfill({ status: 404, json: { error: 'Unexpected fixture request' } })
@@ -212,6 +213,7 @@ async function verifyScopedFollowup() {
   const secondary = { ...primary, id: 'cannes-partner', city: 'Cannes', formation_name: 'BTS Réseaux' }
   const selected = []
   const likes = []
+  const displayed = []
   const preferences = []
   const bookings = []
   let failAvailability = false
@@ -232,6 +234,10 @@ async function verifyScopedFollowup() {
     assert.equal(body.partnerPhone, undefined)
     selected.push(body.candidates)
     await route.fulfill({ json: { message: 'Saved' } })
+  })
+  await context.route('**/api/users/orientation-recommendations', (route) => {
+    displayed.push(route.request().postDataJSON().candidates)
+    return route.fulfill({ json: { message: 'Saved' } })
   })
   await context.route('**/api/ecoles/matched', (route) => route.fulfill({ json: { matched: [primary, secondary, primary] } }))
   await context.route('**/api/analysis/generate-analysis', (route) => route.fulfill({
@@ -312,16 +318,26 @@ async function verifyScopedFollowup() {
     assert.equal(preferences.find((entry) => entry.question_id === 'orientation_career_domains').answer_text, '[]', 'A new test without an attracting sector must clear earlier sector preferences')
     assert.deepEqual(requests, [{ matching: 'orientation', page: '1', page_size: '30' }], 'The server uses the saved departments, not URL preferences')
     await expect(page.locator('.formation-lead-card[data-source="national"]')).toHaveCount(2)
+    await expect.poll(() => displayed.at(-1)?.length).toBe(3)
+    assert.ok(displayed[0].some(({ rawId }) => rawId === primary.id))
+    assert.ok(displayed[0].every(({ rawId }) => rawId !== secondary.id))
     await partnerCards.locator('summary').click()
-    const nice = partnerCards.getByRole('button', { name: /BTS Électrotechnique.*Nice/ })
-    const cannes = partnerCards.getByRole('button', { name: /BTS Réseaux.*Cannes/ })
+    await expect.poll(() => displayed.at(-1)?.length).toBe(4)
+    assert.ok(displayed.at(-1).some(({ rawId }) => rawId === secondary.id))
+    assert.equal(likes.length, 0, 'Opening a grouped offer creates an impression, not a vote')
+    const nice = partnerCards.getByRole('button', { name: /Pouce haut : BTS Électrotechnique.*Nice/ })
+    const cannes = partnerCards.getByRole('button', { name: /Pouce haut : BTS Réseaux.*Cannes/ })
     await expect(nice).toHaveAttribute('aria-pressed', 'false')
     await cannes.focus()
     await page.keyboard.press('Space')
     await expect(cannes).toHaveAttribute('aria-pressed', 'true')
-    await expect(cannes).toHaveText('Validé')
     await expect.poll(() => likes.length).toBe(1)
     assert.deepEqual(likes[0].filter((item) => item.requestMoreInformation).map((item) => item.rawId), [secondary.id])
+    await partnerCards.getByRole('button', { name: /Pouce bas : BTS Électrotechnique.*Nice/ }).click()
+    await expect(nice).toHaveCount(0)
+    await expect(cannes).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => likes.length).toBe(2)
+    assert.equal(likes[1].find(({ rawId }) => rawId === primary.id).recommendationDismissed, true)
     assert.equal(selected.length, 0)
     await page.getByRole('button', { name: 'Continuer', exact: true }).click()
     await expect.poll(() => selected.length).toBe(1)
@@ -1491,6 +1507,14 @@ try {
         savedSelections.push(candidates)
         data = { message: 'Saved' }
       }
+      else if (path === '/users/orientation-recommendations') {
+        const { attemptId, candidates } = request.postDataJSON()
+        assert.equal(attemptId, savedAttempt.id)
+        recommendationRequests += 1
+        if (scenario.snapshotFailure && recommendationRequests === 1) return route.fulfill({ status:503,json:{ error:'Snapshot save unavailable' } })
+        savedRecommendations.push(candidates)
+        data = { message: 'Saved' }
+      }
       else if (path === '/users/profile/extra-info') {
         if (request.method() === 'GET') {
           const saved = latestSelection?.map((item) => {
@@ -1509,12 +1533,6 @@ try {
         const entries = request.postDataJSON()?.entries || []
         const feedback = entries.find((entry) => entry.question_id === 'orientation_results_feedback')
         if (feedback) latestFeedback = JSON.parse(feedback.answer_text)
-        const recommendations = entries.find((entry) => entry.question_id === 'orientation_recommendations')
-        if (recommendations) {
-          recommendationRequests += 1
-          if (scenario.snapshotFailure && recommendationRequests === 1) return route.fulfill({ status:503,json:{ error:'Snapshot save unavailable' } })
-          savedRecommendations.push(JSON.parse(recommendations.answer_text))
-        }
         data = { message: 'Saved' }
       } else if (path === '/analysis/my-results') {
         resultsReads += 1
@@ -1702,7 +1720,7 @@ try {
         const cmi = page.locator('.formation-lead-card[data-source="national"]', { hasText: 'Cursus Master en Ingénierie - Informatique' })
         await expect(cmi).toBeVisible()
         await expect(cmi.locator('.formation-lead-score')).toBeVisible()
-        await expect(cmi.getByRole('button', { name: /Ça m’intéresse/ })).toHaveAttribute('aria-pressed', 'false')
+        await expect(cmi.getByRole('button', { name: /Pouce haut/ })).toHaveAttribute('aria-pressed', 'false')
         await expect(page.getByRole('region', { name: 'Parcours vers un master' })).toHaveCount(0)
         await expect(page.getByRole('link', { name: 'Explorer le parcours' })).toHaveCount(0)
       }
@@ -1756,6 +1774,7 @@ try {
       }
       const likeButtons = formationsSection.locator('.formation-like')
       await expect(likeButtons).toHaveCount(nationalCount + partnerCount)
+      await expect(formationsSection.getByRole('heading', { name: 'Nos recommandations de formations' })).toBeVisible()
       if (scenario.viewport.width >= 1440) {
         const row = await formationsSection.locator('.formation-lead-card').evaluateAll((cards) => cards.slice(0, 4).map((card) => card.getBoundingClientRect().top))
         assert.equal(new Set(row).size, 1, 'A wide screen must show four usable formation cards per row.')
@@ -1787,18 +1806,17 @@ try {
           await expect(validation).toBeHidden()
           await seekValidation(0.5)
           await expect(validation).toBeVisible()
-          await expect(validation).toHaveText('Validé')
           await seekValidation(1)
           await expect(validation).toBeHidden()
         }
       }
       await expect(formationsSection.locator('.formation-like[aria-pressed="true"]')).toHaveCount(0)
       const recommendationCount = nationalCount + partnerCount
-      await expect.poll(() => savedRecommendations.at(-1)?.length).toBe(recommendationCount)
-      assert.deepEqual(savedRecommendations.at(-1).map((item) => item.partner ? 'partner' : 'national'), cardSources)
-      assert.ok(savedRecommendations.at(-1).every((item) => !Object.hasOwn(item,'requestMoreInformation')),'A displayed recommendation does not represent a choice or a request for information.')
+      await expect.poll(() => savedRecommendations.at(-1)?.length || 0).toBe(recommendationCount)
+      assert.deepEqual((savedRecommendations.at(-1) || []).map((item) => item.partner ? 'partner' : 'national'), cardSources)
+      assert.ok((savedRecommendations.at(-1) || []).every((item) => !Object.hasOwn(item,'requestMoreInformation')),'A displayed recommendation does not represent a choice or a request for information.')
       assert.equal(savedSelections.length,0,'Displayed recommendations must be recorded before continuation, separately from choices.')
-      assert.equal(likeRequests, 0, 'A displayed recommendation or the tutorial must not create a lead.')
+      assert.equal(likeRequests, 0, 'Displayed recommendations are recorded without a vote.')
       const bestBadge = page.getByText('Là où tu peux exceller', { exact: true })
       await expect(bestBadge).toHaveCount(scenario.populated || hasPartners ? 1 : 0)
       if (scenario.populated || hasPartners) {
@@ -1830,7 +1848,7 @@ try {
         assert.deepEqual(savedLikes.map((items) => items.length), [1, 0])
       }
       if (scenario.populated) {
-        await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
+        await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
         await nationalLikes.last().click()
         if (scenario.name === 'mobile') {
           await expect(barLocator.getByRole('alert')).toContainText('Choix non enregistré.')
@@ -1839,7 +1857,6 @@ try {
           await expect(barLocator.getByRole('alert')).toHaveCount(0)
         }
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'true')
-        await expect(nationalLikes.last()).toHaveText('Validé')
         if (scenario.name === 'small-mobile') {
           await expect(nationalLikes.last().locator('svg')).toHaveCSS('animation-name', 'none')
         }
@@ -2047,7 +2064,6 @@ try {
         assert.equal(latestSelection.filter((item) => item.requestMoreInformation).length, draftCount)
         await barLocator.getByRole('button', { name: 'Réessayer', exact: true }).click()
         await expect(nationalLikes.last()).toHaveAttribute('aria-pressed', 'false')
-        await expect(nationalLikes.last()).toHaveText('Ça m’intéresse')
         await expect(advisor).toHaveCount(0)
         await expect(continueCta).toBeEnabled()
         assert.equal(selectionRequests, 1, 'Changing a saved heart does not confirm partner contact again.')
@@ -2071,6 +2087,7 @@ try {
         assert.deepEqual(catalogPages, [1, 2, 2], 'The failed continuation retries the same ranked page')
         const newNational = currentNational.locator('.formation-lead-head strong')
         await expect(newNational).toHaveText(['BTS Maintenance 9', 'BTS Maintenance 10'])
+        await expect.poll(() => savedRecommendations.at(-1).filter(({ rawId }) => ['9', '10'].includes(String(rawId))).length).toBe(2)
         await expect(currentNational.locator('.formation-lead-score')).toHaveText(['78%', '78%'])
         await expect(formationsSection.locator('.formation-current-offers .formation-lead-card[data-source="partner"]')).toHaveCount(1)
         const retained = formationsSection.getByRole('region', { name: 'Tes choix précédents' })
@@ -2079,10 +2096,9 @@ try {
         await expect(retained.locator('.formation-lead-card[data-source="partner"]')).toHaveCount(partnerCount)
         await expect(retained.locator('[aria-pressed="true"]')).toHaveCount(draftCount)
         await expect(retained.getByText(originalNational.at(-1), { exact: true })).toBeVisible()
-        const savedLike = retained.getByRole('button', { name: originalNational.at(-1) })
+        const savedLike = retained.getByRole('button', { name: `Pouce haut : ${originalNational.at(-1)}` })
         await savedLike.click()
         await expect(savedLike).toHaveAttribute('aria-pressed', 'false')
-        await expect(savedLike).toHaveText('Ça m’intéresse')
         await savedLike.click()
         await expect(savedLike).toHaveAttribute('aria-pressed', 'true')
         assert.equal(analysisRequests, 1, 'Renewing catalogue offers must not regenerate the personality analysis.')
@@ -2104,7 +2120,14 @@ try {
         await openJourneyPage(page)
         await expect(skipAdvisor).toBeEnabled()
         await returnFromAdvisor()
-        await expect(retained.getByRole('button', { name: /Validé : BTS Maintenance 9/ })).toBeVisible()
+        await expect(retained.getByRole('button', { name: /Pouce haut : BTS Maintenance 9/ })).toBeVisible()
+        const dismissPrevious = currentNational.last().getByRole('button', { name: /Pouce bas/ })
+        const dismissedLabel = await dismissPrevious.getAttribute('aria-label')
+        await dismissPrevious.click()
+        await expect(continueCta).toBeEnabled()
+        await openJourneyPage(page, '/orientation')
+        await expect(currentNational).toHaveCount(nationalCount - 1)
+        await expect(formationsSection.getByRole('button', { name: dismissedLabel, exact: true })).toHaveCount(0)
         await openJourneyPage(page, '/app/results')
         const savedFeedback = page.getByRole('region', { name: 'Est-ce que ça te correspond, ça t’a plu ?' })
         await expect(savedFeedback.getByRole('button', { name: 'Non', exact: true })).toHaveAttribute('aria-pressed', 'true')

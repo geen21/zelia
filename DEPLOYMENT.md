@@ -18,6 +18,8 @@
    être écrit ; une reprise ne doit pas remplacer les réponses. Les journaux `ORIENTATION_*`
    permettent de rapprocher les étapes par `attemptId`, sans enregistrer le contenu du questionnaire.
    Essayer aussi un parcours sans intérêt positif : il doit exiger au moins un univers à la dernière étape.
+
+Pour les leads à l'affichage du bilan, appliquer [migration_orientation_recommendation_leads.sql](server/database/migration_orientation_recommendation_leads.sql) après les migrations des passages d'orientation et des dashboards partenaires (dont le retrait du téléphone de recontact), puis déployer le serveur et le client. Si une ancienne migration redéfinit les RPC du dashboard, rejouer cette migration en dernier. Aucun lead automatique n'est créé rétroactivement. En recette, vérifier le premier lot et « Proposer d’autres formations » sans vote, le pouce haut en surbrillance, puis le pouce bas après rechargement, côté école et admin.
    Pour un profil avec plusieurs univers, vérifier plusieurs formations dans le département
    choisi : les pistes secondaires gardent un score inférieur à 80 et ne reçoivent pas le
    badge de meilleure correspondance. Le bilan doit conserver au moins trois couples

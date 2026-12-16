@@ -126,6 +126,13 @@ const db = {
   },
   async rpc(name, args) {
     if (name === 'orientation_attempt_state') return { data: { id: attemptId, status: args.p_attempt_id === attemptId ? 'saved' : 'superseded' } }
+    if (name === 'school_record_orientation_recommendations') {
+      if (args.p_attempt !== attemptId) return { error: { message: 'ORIENTATION_RECOMMENDATIONS_SUPERSEDED' } }
+      assert.equal(args.p_user, student.id)
+      assert.deepEqual(args.p_candidates.map(({ id }) => id), ['formation-42'])
+      assert.ok(args.p_candidates.every((item) => item.requestMoreInformation === undefined && item.sharingVersion === undefined))
+      return { data: [1] }
+    }
     if (name === 'school_dashboard') return { data: { leads: [{ leadKey: `user:${student.id}` }] } }
     if (name === 'school_claim_notification') {
       notificationClaims.push(args)
@@ -452,6 +459,14 @@ try {
   assert.deepEqual(storedSnapshot.map((candidate) => candidate.schoolName),['Ecole Partenaire 0','Ecole Partenaire 1','Ecole Partenaire 2'])
   const snapshotAdmin = await request('/admin/results/1','GET',undefined,'admin')
   assert.equal(snapshotAdmin.status,200)
+  const showOffers = (passage, candidates) => request('/users/orientation-recommendations', 'PUT', { attemptId: passage, candidates })
+  const schoolBeforeDisplay = await schoolActivity()
+  const notificationsBeforeDisplay = notificationClaims.length
+  assert.equal((await showOffers(attemptId, [liveNational, liveNational])).status, 400)
+  assert.equal((await showOffers(student.id, [liveNational])).status, 409)
+  assert.equal((await showOffers(attemptId, [liveNational])).status, 200)
+  assert.notDeepEqual(await schoolActivity(), schoolBeforeDisplay)
+  assert.equal(notificationClaims.length, notificationsBeforeDisplay, 'Recording impressions wakes the affected school but does not notify it')
   assert.deepEqual((await snapshotAdmin.json()).recommendations,storedSnapshot)
 
   const recommendations = [

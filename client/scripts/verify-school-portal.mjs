@@ -272,6 +272,10 @@ try {
       await expect(panel.getByText('Actif', { exact: true })).toBeVisible()
       await expect(panel.getByLabel('Note interne', { exact: true })).toHaveValue('Brouillon préservé')
       await expect(panel.getByLabel('Statut du dossier de Camille', { exact: true })).toHaveValue('a_contacter')
+      state.leadOverrides.isHighlighted = true
+      state.activity = 'saved-recommendation'
+      await expect(page.locator('tr.sp-lead-recontact').getByText('Actif', { exact: true })).toBeVisible()
+      state.leadOverrides.isHighlighted = false
       state.total = 0
       state.activity = 'last-unlike'
       await expect(panel).toHaveCount(0)
@@ -399,6 +403,9 @@ try {
     await expect(page.getByText('Actif', { exact: true })).toBeVisible()
     if (viewport.width === 1440) {
       await expect(page.locator('tr.sp-lead-recontact')).toHaveCount(0)
+      state.leadOverrides.isHighlighted = true
+      state.activity = 'admin-saved-recommendation'
+      await expect(page.locator('tr.sp-lead-recontact').getByText('Actif', { exact: true })).toBeVisible()
       state.leadOverrides.wantsPartnerRecontact = true
       state.activity = 'confirmed-call'
     }

@@ -501,11 +501,12 @@ async function readFormationSelection(attemptId, required = false) {
   const formations = selectedFormationItems(candidates).filter((item) => item.id)
   return {
     candidates, formations, ids: new Set(formations.map((item) => item.id)),
+    dismissed: new Map(candidates.filter((item) => item.recommendationDismissed).map((item) => [item.id, restoreSelectedFormation(item)])),
     pending: candidates.some((item) => item.confirmationPending)
   }
 }
 
-async function saveFormationLikes(candidates, ids) {
+async function saveFormationLikes(candidates, ids, dismissed) {
   try {
     const { data } = await usersAPI.saveOrientationLikes(candidates)
     if (data?.message !== 'Saved') throw new Error('Missing orientation likes confirmation')
@@ -513,7 +514,7 @@ async function saveFormationLikes(candidates, ids) {
     if (failure.response?.status < 500) throw failure
     // The server may have committed the click before the response was lost.
     const saved = await readFormationSelection(candidates[0].attemptId)
-    if (!saved?.pending || selectionKey(saved.ids) !== selectionKey(ids)) throw failure
+    if (!saved?.pending || selectionKey(saved.ids) !== selectionKey(ids) || selectionKey(saved.dismissed.keys()) !== selectionKey(dismissed.keys())) throw failure
   }
 }
 
@@ -1545,7 +1546,7 @@ export default function OrientationFlow() {
   const newFormationsHeadingRef = useRef(null)
   const selectionInFlight = useRef(false)
   const pendingLikes = useRef(null)
-  const savedLikeIds = useRef(new Set())
+  const savedVotes = useRef({ ids: new Set(), dismissed: new Map() })
   const analysisInFlight = useRef(false)
   const analysisMounted = useRef(true)
   const submittedAnalysis = useRef(null)
@@ -1606,6 +1607,8 @@ export default function OrientationFlow() {
   const savedRecommendationsPayload = useRef(null)
   const recommendationsSaveQueue = useRef(Promise.resolve())
   const [likedFormationIds, setLikedFormationIds] = useState(() => new Set())
+  const [dismissedFormations, setDismissedFormations] = useState(() => new Map())
+  const [openedOfferIds, setOpenedOfferIds] = useState(() => new Set())
   const [profileIdentity, setProfileIdentity] = useState(initialProfileIdentity)
 
   const currentQuestion = questions[questionIndex]
@@ -1623,6 +1626,12 @@ export default function OrientationFlow() {
     return earlierFormations.filter(({ id }) => !currentIds.has(id))
   }, [currentFormations, earlierFormations])
   const formationCandidates = useMemo(() => [...retainedFormations, ...currentFormations], [retainedFormations, currentFormations])
+  const displayedFormations = useMemo(() => [
+    ...retainedFormations,
+    ...suggestions.flatMap(({ formation, offers }) => offers
+      ? offers.filter((offer, index) => index === 0 || openedOfferIds.has(offer.id)).map(normalizePartnerFormation)
+      : [formation])
+  ].filter(({ id }) => !dismissedFormations.has(id)), [retainedFormations, suggestions, openedOfferIds, dismissedFormations])
   const selectedFormations = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id))
   const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
   const selectionBusy = savingSelection || syncingLikes
@@ -1630,7 +1639,7 @@ export default function OrientationFlow() {
   const advisorOpen = phase === 'results' && selectionConfirmed && advisorRequested
   const reviewHidden = advisorOpen
   // Settle both sources before showing the list, so partner cards won't
-  // move the heart buttons under the user's pointer.
+  // move the vote buttons under the user's pointer.
   const formationResultsReady = dbFormationsResolved && partnerFormationsResolved
   const formationsBusy = !formationResultsReady || dbFormationsLoading || partnerFormationsLoading
 
@@ -1929,8 +1938,9 @@ export default function OrientationFlow() {
           if (saved) {
             if (!hasSelection) cacheFormationSelection(saved.candidates)
             setEarlierFormations(saved.formations.map(restoreSelectedFormation))
-            savedLikeIds.current = saved.ids
+            savedVotes.current = { ids: saved.ids, dismissed: saved.dismissed }
             setLikedFormationIds(saved.ids)
+            setDismissedFormations(saved.dismissed)
             setConfirmedSelectionKey(saved.pending ? null : selectionKey(saved.ids))
           }
           applyProfile(profile)
@@ -2001,8 +2011,10 @@ export default function OrientationFlow() {
       localStorage.removeItem('orientation_resume_after_auth')
       submittedAnalysis.current = null
       setAnalysisData(analysis)
-      savedLikeIds.current = new Set()
-      setLikedFormationIds(savedLikeIds.current)
+      savedVotes.current = { ids: new Set(), dismissed: new Map() }
+      setLikedFormationIds(savedVotes.current.ids)
+      setDismissedFormations(savedVotes.current.dismissed)
+      setOpenedOfferIds(new Set())
       setLikeFailure(null)
       setConfirmedSelectionKey(null)
       setSelectionSaveError('')
@@ -2407,6 +2419,8 @@ export default function OrientationFlow() {
     setFormationRefreshStatus(null)
     const excluded = new Set([...seenFormationKeys.current, ...formationCandidates.flatMap(formationSuggestionKeys)])
     try {
+      if (displayedFormations.length && !await recommendationsSaveQueue.current.then(() => true, () => false)) return
+      if (controller.signal.aborted) return
       let inventory = catalogInventory.current
       let nationals = getNewNationalSuggestions(inventory.candidates, excluded)
       if (!nationals.length && inventory.nextPage) {
@@ -2447,60 +2461,62 @@ export default function OrientationFlow() {
   }
 
   useEffect(() => {
-    if (phase !== 'results' || formationsBusy) return
-    const answerText = JSON.stringify(formationCandidates
-      .map((candidate) => {
-        const recommendation = serializeFinalCandidate(candidate, false)
-        delete recommendation.requestMoreInformation
-        return recommendation
-      }))
-    if (savedRecommendationsPayload.current === answerText) return
+    if (phase !== 'results' || formationsBusy || advisorOpen || !displayedFormations.length) return
+    const attemptId = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)?.attemptId
+    const candidates = displayedFormations.map((candidate) => {
+      const { requestMoreInformation, sharingVersion, ...recommendation } = serializeFinalCandidate(candidate, false)
+      return recommendation
+    })
+    const payloadKey = JSON.stringify([attemptId, candidates.map(({ id }) => id)])
     let mounted = true
     setRecommendationsSaveError('')
-    const save = () => usersAPI.saveExtraInfo([{
-      question_id: 'orientation_recommendations',
-      question_text: 'Formations recommandées affichées',
-      answer_text: answerText
-    }])
-    // Keep snapshots in order if a retry changes the results during a pending save.
+    const save = async () => {
+      if (savedRecommendationsPayload.current === payloadKey) return
+      const { data } = await usersAPI.saveOrientationRecommendations(attemptId, candidates)
+      if (data?.message !== 'Saved') throw new Error('Missing orientation recommendations confirmation')
+      savedRecommendationsPayload.current = payloadKey
+    }
     const request = recommendationsSaveQueue.current.then(save, save)
     recommendationsSaveQueue.current = request
-    request.then(() => {
-      savedRecommendationsPayload.current = answerText
-    }, (saveError) => {
+    request.catch((saveError) => {
       console.error('Displayed recommendations save failed', saveError)
       if (mounted) setRecommendationsSaveError('Impossible d’enregistrer les recommandations pour le moment.')
     })
     return () => { mounted = false }
-  }, [phase, formationsBusy, formationCandidates, recommendationsRetryCount])
+  }, [phase, formationsBusy, advisorOpen, displayedFormations, recommendationsRetryCount])
 
-  const selectionSnapshot = (ids, confirmed) => {
+  const selectionSnapshot = (ids, dismissed, confirmed) => {
     const attemptId = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)?.attemptId
-    return [...formationCandidates, ...jobRecommendations].map((candidate) => ({
+    const formations = new Map(formationCandidates.map((candidate) => [candidate.id, candidate]))
+    for (const [id, candidate] of dismissed) if (!formations.has(id)) formations.set(id, candidate)
+    return [...formations.values(), ...jobRecommendations].map((candidate) => ({
       ...serializeFinalCandidate(candidate, ids.has(candidate.id)),
+      ...(dismissed.has(candidate.id) && { recommendationDismissed: true }),
       ...(!confirmed && { confirmationPending: true, sharingVersion: null }),
       attemptId
     }))
   }
 
-  const syncFormationLikes = (ids) => {
-    const candidates = selectionSnapshot(ids, false)
+  const syncFormationLikes = (ids, dismissed) => {
+    const candidates = selectionSnapshot(ids, dismissed, false)
     setSelectionSaveError('')
     setLikeFailure(null)
     setLikedFormationIds(ids)
+    setDismissedFormations(dismissed)
     setSyncingLikes(true)
     // Serialize snapshots so a slow like cannot overwrite a subsequent unlike.
     const save = async () => {
       try {
-        await saveFormationLikes(candidates, ids)
+        await saveFormationLikes(candidates, ids, dismissed)
         setConfirmedSelectionKey(null)
-        savedLikeIds.current = ids
+        savedVotes.current = { ids, dismissed }
         cacheFormationSelection(candidates)
       } catch (failure) {
         console.error('Orientation likes save failed', failure.response?.status || failure.name)
         if (pendingLikes.current?.request === request) {
-          setLikedFormationIds(savedLikeIds.current)
-          setLikeFailure({ ids, message: failure.response?.data?.error || 'La modification n’a pas pu être enregistrée.' })
+          setLikedFormationIds(savedVotes.current.ids)
+          setDismissedFormations(savedVotes.current.dismissed)
+          setLikeFailure({ ids, dismissed, message: failure.response?.data?.error || 'La modification n’a pas pu être enregistrée.' })
         }
       } finally {
         if (pendingLikes.current?.request === request) {
@@ -2510,11 +2526,13 @@ export default function OrientationFlow() {
       }
     }
     const request = (pendingLikes.current?.request || Promise.resolve()).then(save)
-    pendingLikes.current = { ids, request }
+    pendingLikes.current = { ids, dismissed, request }
   }
 
   const toggleFormationLike = (candidateId) => {
     if (selectionInFlight.current || refreshController.current) return
+    const dismissed = pendingLikes.current?.dismissed || dismissedFormations
+    if (dismissed.has(candidateId)) return
     const ids = new Set(pendingLikes.current?.ids || likedFormationIds)
     const removing = ids.has(candidateId)
     trackOrientationEvent('orientation_formation_selection_changed', {
@@ -2523,7 +2541,23 @@ export default function OrientationFlow() {
     })
     if (removing) ids.delete(candidateId)
     else ids.add(candidateId)
-    syncFormationLikes(ids)
+    syncFormationLikes(ids, dismissed)
+  }
+
+  const dismissFormation = (candidateId) => {
+    if (selectionInFlight.current || refreshController.current) return
+    const candidate = formationCandidates.find(({ id }) => id === candidateId)
+    if (!candidate) return
+    const ids = new Set(pendingLikes.current?.ids || likedFormationIds)
+    const dismissed = new Map(pendingLikes.current?.dismissed || dismissedFormations)
+    ids.delete(candidateId)
+    dismissed.set(candidateId, candidate)
+    trackOrientationEvent('orientation_formation_selection_changed', { orientation_step: 'formations', orientation_action: 'deselect' })
+    syncFormationLikes(ids, dismissed)
+  }
+
+  const openFormationOffers = (offers) => {
+    setOpenedOfferIds((ids) => offers.every(({ id }) => ids.has(id)) ? ids : new Set([...ids, ...offers.map(({ id }) => id)]))
   }
 
   const openAdvisor = () => {
@@ -2557,7 +2591,7 @@ export default function OrientationFlow() {
     setSavingSelection(true)
     setSelectionSaveError('')
     const ids = new Set(selectedFormations.map((candidate) => candidate.id))
-    const candidates = selectionSnapshot(ids, true)
+    const candidates = selectionSnapshot(ids, dismissedFormations, true)
     try {
       const { data } = await usersAPI.saveOrientationSelection(candidates)
       if (data?.message !== 'Saved') throw new Error('Missing orientation selection confirmation')
@@ -2570,7 +2604,7 @@ export default function OrientationFlow() {
       setSavingSelection(false)
     }
     cacheFormationSelection(candidates)
-    savedLikeIds.current = ids
+    savedVotes.current = { ids, dismissed: dismissedFormations }
     setLikedFormationIds(ids)
     setConfirmedSelectionKey(selectionKey(ids))
     trackOrientationEvent('orientation_step_completed', {
@@ -2746,7 +2780,7 @@ export default function OrientationFlow() {
   const renderFormationsPickerBlock = () => (
     <section className="zelia-card bilan-card formations-picker-card" id="bilan-formations" tabIndex={-1} aria-labelledby="bilan-formations-title">
       <div className="bilan-card-heading">
-        <h2 className="bilan-section-title" id="bilan-formations-title">Les formations à explorer</h2>
+        <h2 className="bilan-section-title" id="bilan-formations-title">Nos recommandations de formations</h2>
         <PiGraduationCap className="bilan-section-icon" aria-hidden="true" />
       </div>
 
@@ -2788,13 +2822,15 @@ export default function OrientationFlow() {
       {formationResultsReady && formationCandidates.length > 0 && (
         <>
           <FormationInterestHint />
-          {retainedFormations.length > 0 && (
+          {retainedFormations.some(({ id }) => !dismissedFormations.has(id)) && (
             <section className="formation-retained" aria-labelledby="bilan-kept-formations-title">
               <h3 className="bilan-subheading" id="bilan-kept-formations-title">Tes choix précédents</h3>
               <OrientationFormationResults
                 retained={retainedFormations}
                 likedIds={likedFormationIds}
+                dismissed={dismissedFormations}
                 onToggleLike={toggleFormationLike}
+                onDismiss={dismissFormation}
                 disabled={savingSelection || formationsBusy || refreshingFormations}
                 getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
               />
@@ -2805,7 +2841,10 @@ export default function OrientationFlow() {
             <OrientationFormationResults
               suggestions={suggestions}
               likedIds={likedFormationIds}
+              dismissed={dismissedFormations}
               onToggleLike={toggleFormationLike}
+              onDismiss={dismissFormation}
+              onOpenOffers={openFormationOffers}
               disabled={savingSelection || formationsBusy || refreshingFormations}
               getTitle={(formation) => cleanDetailText(getCandidateFormationTitle(formation), 220)}
             />
@@ -2945,7 +2984,7 @@ export default function OrientationFlow() {
                 Partager le test
               </button>
             </div>
-            <p className="orientation-test-share-status" role="status">{testShareStatus}</p>
+            {testShareStatus && <p className="orientation-test-share-status" role="status">{testShareStatus}</p>}
           </section>
         </div>
 
@@ -2954,7 +2993,7 @@ export default function OrientationFlow() {
           <div className="orientation-results-actions-inner">
             {likeFailure && <div className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">
               {likeFailure.message}{' '}
-              <button type="button" className="secondary-action" disabled={formationsBusy || refreshingFormations} onClick={() => syncFormationLikes(likeFailure.ids)}>Réessayer</button>
+              <button type="button" className="secondary-action" disabled={formationsBusy || refreshingFormations} onClick={() => syncFormationLikes(likeFailure.ids, likeFailure.dismissed)}>Réessayer</button>
             </div>}
             {selectionSaveError && <p className="ui-feedback ui-feedback--error orientation-selection-error" role="alert">{selectionSaveError}</p>}
             <button

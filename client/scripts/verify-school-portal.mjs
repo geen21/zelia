@@ -226,13 +226,14 @@ try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     const { context, page, state } = await prepare(viewport, { leadOverrides: {
       wantsPartnerRecontact: true, formations_choisies_ecole: 'Bachelor / BTS Informatique',
-      actions: [...lead.actions, { source: 'ecoles_partenaires', reference: uuid, title: 'BTS Informatique', campus: 'Lyon', date: '2026-10-02' }]
+      actions: [...lead.actions, { source: 'ecoles_partenaires', reference: uuid, title: 'BTS Informatique', campus: 'Lyon', date: '2026-10-02', isHighlighted: true }]
     } })
     await page.goto(`${base}/espace-ecoles/leads`)
     await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
     await expect(page.getByText('***@***', { exact: true })).toBeVisible()
     await expect(page.getByText('Actif', { exact: true })).toBeVisible()
-    await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
+    await expect(page.getByText('Souhaite être recontacté')).toBeVisible()
+    await expect(page.locator('tr.sp-lead-highlighted')).toHaveCount(0)
     await expect(page.getByText('1ère · Budget non renseigné', { exact: true })).toBeVisible()
     await expect(page.getByText(/Niveau non renseigné/)).toHaveCount(0)
     await capture(page, `leads-${viewport.width}`)
@@ -240,6 +241,7 @@ try {
     const panel = page.getByRole('dialog', { name: 'Dossier de Camille', exact: true })
     await expect(panel).toBeVisible()
     await expect(panel.getByText('Souhaite être recontacté')).toBeVisible()
+    await expect(panel.getByRole('img', { name: 'Pouce haut' })).toHaveCount(0)
     await page.keyboard.press('Shift+Tab')
     assert.equal(await panel.evaluate((dialog) => dialog.contains(document.activeElement)), true, 'focus stays in the modal')
     await expect(page.getByText(/Dossier détaillé non autorisé/)).toBeVisible()
@@ -274,7 +276,8 @@ try {
       await expect(panel.getByLabel('Statut du dossier de Camille', { exact: true })).toHaveValue('a_contacter')
       state.leadOverrides.isHighlighted = true
       state.activity = 'saved-recommendation'
-      await expect(page.locator('tr.sp-lead-recontact').getByText('Actif', { exact: true })).toBeVisible()
+      await expect(page.locator('tr.sp-lead-highlighted').getByRole('img', { name: 'Pouce haut' })).toBeVisible()
+      await expect(panel.getByRole('img', { name: 'Pouce haut' })).toHaveCount(0)
       state.leadOverrides.isHighlighted = false
       state.total = 0
       state.activity = 'last-unlike'
@@ -402,14 +405,14 @@ try {
     await expect(page.getByText('Aperçu administrateur — lecture seule', { exact: true })).toBeVisible()
     await expect(page.getByText('Actif', { exact: true })).toBeVisible()
     if (viewport.width === 1440) {
-      await expect(page.locator('tr.sp-lead-recontact')).toHaveCount(0)
+      await expect(page.locator('tr.sp-lead-highlighted')).toHaveCount(0)
       state.leadOverrides.isHighlighted = true
       state.activity = 'admin-saved-recommendation'
-      await expect(page.locator('tr.sp-lead-recontact').getByText('Actif', { exact: true })).toBeVisible()
+      await expect(page.locator('tr.sp-lead-highlighted').getByRole('img', { name: 'Pouce haut' })).toBeVisible()
       state.leadOverrides.wantsPartnerRecontact = true
       state.activity = 'confirmed-call'
     }
-    await expect(page.locator('tr.sp-lead-recontact').getByText('Souhaite être recontacté')).toBeVisible()
+    await expect(page.getByText('Souhaite être recontacté')).toBeVisible()
     await expect(page.getByLabel('Statut de Camille')).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Ouvrir le dossier' }).click()

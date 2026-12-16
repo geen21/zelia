@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { PiLockKey, PiPhone, PiThumbsUpFill } from 'react-icons/pi'
+import { PiLockKey, PiPhone } from 'react-icons/pi'
 import { useSelectionActivity } from '../../lib/selectionActivity'
 import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
 
@@ -85,7 +85,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
       <div className="sp-detail-section"><h3>Profil scolaire et projet</h3><Facts values={data.lead} labels={leadLabels} /></div>
       <div className="sp-detail-section"><h3>Formation / projet</h3>
         <ul className="sp-timeline">{data.lead.actions.map((action, index) => <li key={`${action.source}:${action.reference}:${index}`}>
-          <strong>{action.title}{action.isHighlighted && <> <PiThumbsUpFill role="img" aria-label="Pouce haut" /></>}</strong><span className="sp-cell-secondary">{action.campus || 'Campus non renseigné'} · {action.source === 'formation_france' ? 'Naturel' : 'Sponsorisé'}</span><span className="sp-cell-secondary">{new Date(action.date).toLocaleDateString('fr-FR')}</span>
+          <strong>{action.title}</strong><span className="sp-cell-secondary">{action.campus || 'Campus non renseigné'} · {action.source === 'formation_france' ? 'Naturel' : 'Sponsorisé'}</span><span className="sp-cell-secondary">{new Date(action.date).toLocaleDateString('fr-FR')}</span>
         </li>)}</ul>
       </div>
       {data.requestMessage && <div className="sp-detail-section"><h3>Message envoyé avec la demande</h3><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.requestMessage}</p></div>}

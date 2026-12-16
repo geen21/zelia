@@ -56,6 +56,9 @@ function compactFinalSelectionCandidate(candidate) {
   if (cleaned.sourceTable === 'ecoles_partenaires' && (raw.highlight_in_results ?? candidate.highlight_in_results) === false) {
     cleaned.highlight_in_results = false
   }
+  if (cleaned.sourceTable === 'ecoles_partenaires' && typeof candidate?.primaryPartnerOffer === 'boolean') {
+    cleaned.primaryPartnerOffer = candidate.primaryPartnerOffer
+  }
   if (typeof candidate?.attemptId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate.attemptId)) cleaned.attemptId = candidate.attemptId
   if (typeof candidate?.requestMoreInformation === 'boolean') cleaned.requestMoreInformation = candidate.requestMoreInformation
   if (candidate?.recommendationDismissed === true && cleaned.type === 'formation' && cleaned.requestMoreInformation === false

@@ -1,6 +1,51 @@
 BEGIN;
 
-ALTER TABLE public.school_portal_events ADD COLUMN IF NOT EXISTS recommendation_only boolean NOT NULL DEFAULT false;
+ALTER TABLE public.school_portal_events
+  ADD COLUMN IF NOT EXISTS recommendation_only boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS orientation_liked boolean NOT NULL DEFAULT false;
+
+-- Repair impressions recorded before the primary offer was sent separately.
+WITH partner_impressions AS MATERIALIZED (
+  SELECT e.event_key,e.user_id,l.company_id,e.occurred_at,e.formation_ref,first_offer.ref primary_ref
+  FROM public.school_portal_events e
+  JOIN public.school_catalog_links l ON l.source=e.source AND l.formation_ref=e.formation_ref
+    AND (e.recipient_company_id IS NULL OR e.recipient_company_id=l.company_id)
+  LEFT JOIN LATERAL (
+    SELECT item->>'rawId' ref
+    FROM public.informations_complementaires info
+    CROSS JOIN LATERAL jsonb_array_elements(public.school_selection_array(info.answer_text)) WITH ORDINALITY AS offers(item,position)
+    JOIN public.school_catalog_links offered ON offered.source=item->>'sourceTable' AND offered.formation_ref=item->>'rawId'
+    WHERE info.user_id=e.user_id AND info.question_id='orientation_recommendations' AND info.created_at=e.occurred_at
+      AND offered.source='ecoles_partenaires' AND offered.company_id=l.company_id
+      AND item->'primaryPartnerOffer' IS DISTINCT FROM 'false'::jsonb
+    ORDER BY info.id,position LIMIT 1
+  ) first_offer ON true
+  WHERE e.recommendation_only AND e.source='ecoles_partenaires'
+), first_impressions AS (
+  SELECT DISTINCT ON (user_id,company_id) event_key
+  FROM partner_impressions
+  WHERE primary_ref IS NULL OR primary_ref=formation_ref
+  ORDER BY user_id,company_id,occurred_at,event_key
+)
+DELETE FROM public.school_portal_events e USING partner_impressions p
+WHERE e.event_key=p.event_key AND NOT EXISTS(SELECT 1 FROM first_impressions f WHERE f.event_key=e.event_key);
+
+-- An attempt-scoped choice comes from the vote UI, unlike historical selections.
+WITH latest AS (
+  SELECT DISTINCT ON (user_id) user_id,answer_text
+  FROM public.informations_complementaires
+  WHERE question_id='orientation_final_selection'
+  ORDER BY user_id,created_at DESC,id DESC
+), likes AS (
+  SELECT s.user_id,item->>'sourceTable' source,item->>'rawId' ref
+  FROM latest s CROSS JOIN LATERAL jsonb_array_elements(public.school_selection_array(s.answer_text)) item
+  WHERE item->>'type'='formation' AND item->'requestMoreInformation'='true'::jsonb
+    AND EXISTS(SELECT 1 FROM public.orientation_attempts a
+      WHERE a.user_id=s.user_id AND a.attempt_id::text=item->>'attemptId' AND a.state='saved')
+)
+UPDATE public.school_portal_events e SET orientation_liked=true FROM likes l
+WHERE e.user_id=l.user_id AND e.source=l.source AND e.formation_ref=l.ref
+  AND e.channel='questionnaire' AND NOT e.recommendation_only AND NOT e.orientation_liked;
 
 CREATE OR REPLACE FUNCTION public.school_record_orientation_recommendations(p_user uuid, p_attempt uuid, p_candidates jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -20,9 +65,14 @@ BEGIN
     WHERE user_id=p_user AND question_id='orientation_final_selection'
     ORDER BY created_at DESC,id DESC LIMIT 1
   ), displayed AS (
-    SELECT DISTINCT item->>'sourceTable' source,item->>'rawId' ref
-    FROM jsonb_array_elements(p_candidates) item
-    WHERE item->>'type'='formation'
+    SELECT DISTINCT ON (d.source,coalesce(l.company_id::text,d.ref)) d.source,d.ref,l.company_id
+    FROM (
+      SELECT item->>'sourceTable' source,item->>'rawId' ref,position
+      FROM jsonb_array_elements(p_candidates) WITH ORDINALITY AS offers(item,position)
+      WHERE item->>'type'='formation' AND (item->>'sourceTable'='formation_france'
+        OR (item->>'sourceTable'='ecoles_partenaires' AND item->'primaryPartnerOffer'='true'::jsonb))
+    ) d LEFT JOIN public.school_catalog_links l ON l.source='ecoles_partenaires' AND l.source=d.source AND l.formation_ref=d.ref
+    ORDER BY d.source,coalesce(l.company_id::text,d.ref),d.position
   ), recorded AS (
     INSERT INTO public.school_portal_events(event_key,user_id,source,formation_ref,channel,recipient_company_id,occurred_at,recommendation_only)
     SELECT 'recommendation:'||p_user::text||':'||d.source||':'||d.ref,p_user,d.source,d.ref,'questionnaire',l.company_id,now(),true
@@ -35,6 +85,8 @@ BEGIN
       AND NOT EXISTS(SELECT 1 FROM latest_selection s CROSS JOIN LATERAL jsonb_array_elements(s.items) choice
         WHERE choice->>'sourceTable'=d.source AND choice->>'rawId'=d.ref
           AND choice->>'attemptId'=p_attempt::text AND choice->'recommendationDismissed'='true'::jsonb)
+      AND NOT EXISTS(SELECT 1 FROM public.school_portal_events e
+        WHERE e.user_id=p_user AND e.recommendation_only AND e.source='ecoles_partenaires' AND e.recipient_company_id=d.company_id)
     ON CONFLICT (event_key) DO NOTHING
     RETURNING recipient_company_id
   )
@@ -59,11 +111,13 @@ BEGIN
       WHERE candidate->>'type'='formation' AND candidate->'recommendationDismissed'='true'::jsonb
         AND candidate->>'sourceTable'=e.source AND candidate->>'rawId'=e.formation_ref)));
 
-  INSERT INTO public.school_portal_events(event_key,user_id,source,formation_ref,channel,sharing_version,sharing_granted_at,recipient_company_id,occurred_at)
+  INSERT INTO public.school_portal_events(event_key,user_id,source,formation_ref,channel,sharing_version,sharing_granted_at,recipient_company_id,occurred_at,orientation_liked)
   SELECT DISTINCT ON (source,ref) 'selection:'||p_user::text||':'||source||':'||ref,p_user,source,ref,'questionnaire',
     CASE WHEN item->>'sharingVersion'='orientation-dossier-v1' THEN 'orientation-dossier-v1' END,
     CASE WHEN item->>'sharingVersion'='orientation-dossier-v1' THEN p_date END,
-    (SELECT company_id FROM public.school_catalog_links l WHERE l.source=selected.source AND l.formation_ref=selected.ref),p_date
+    (SELECT company_id FROM public.school_catalog_links l WHERE l.source=selected.source AND l.formation_ref=selected.ref),p_date,
+    EXISTS(SELECT 1 FROM public.orientation_attempts a
+      WHERE a.user_id=p_user AND a.attempt_id::text=item->>'attemptId' AND a.state='saved')
   FROM (
     SELECT item,item->>'sourceTable' source,coalesce(nullif(item->>'rawId',''),split_part(item->>'id',':',2)) ref
     FROM jsonb_array_elements(candidates) item
@@ -72,7 +126,7 @@ BEGIN
   WHERE (source='formation_france' AND EXISTS(SELECT 1 FROM public.formation_france f WHERE f.id::text=ref))
     OR (source='ecoles_partenaires' AND EXISTS(SELECT 1 FROM public.ecoles_partenaires f WHERE f.id::text=ref))
   ORDER BY source,ref
-  ON CONFLICT (event_key) DO UPDATE SET sharing_version=excluded.sharing_version,
+  ON CONFLICT (event_key) DO UPDATE SET sharing_version=excluded.sharing_version,orientation_liked=excluded.orientation_liked,
     sharing_granted_at=CASE WHEN school_portal_events.sharing_version=excluded.sharing_version THEN school_portal_events.sharing_granted_at ELSE excluded.sharing_granted_at END;
 END $$;
 
@@ -91,6 +145,13 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
     WINDOW w AS (PARTITION BY CASE WHEN e.channel='questionnaire' THEN e.user_id::text||':'||e.source||':'||e.formation_ref ELSE e.event_key END)
     ORDER BY CASE WHEN e.channel='questionnaire' THEN e.user_id::text||':'||e.source||':'||e.formation_ref ELSE e.event_key END,
       e.recommendation_only
+  ), primary_partner_impressions AS (
+    SELECT DISTINCT ON (user_id) event_key
+    FROM events e
+    WHERE e.recommendation_only AND e.source='ecoles_partenaires'
+      AND NOT EXISTS(SELECT 1 FROM events chosen WHERE chosen.user_id=e.user_id
+        AND chosen.source=e.source AND chosen.channel='questionnaire' AND NOT chosen.recommendation_only)
+    ORDER BY user_id,first_date,event_key
   ), grouped AS (
     SELECT CASE WHEN e.user_id IS NOT NULL THEN 'user:'||e.user_id::text ELSE 'request:'||e.request_id::text END lead_key,
       e.user_id,min(e.first_date) created_at,
@@ -99,10 +160,9 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
       coalesce(bool_or(e.sharing_version='orientation-dossier-v1'),false) detailed_request,
       bool_or(e.source='formation_france') natural,bool_or(e.source='ecoles_partenaires') sponsored,
       array_agg(DISTINCT e.channel) channels,
-      bool_or(e.channel='questionnaire' AND NOT e.recommendation_only) highlighted,
+      bool_or(e.orientation_liked) highlighted,
       bool_or(e.channel='questionnaire' AND e.source='ecoles_partenaires' AND NOT e.recommendation_only) wants_partner_recontact,
       jsonb_agg(jsonb_build_object('source',e.source,'reference',e.formation_ref,'channel',e.channel,'campus',e.campus,
-        'isHighlighted',e.channel='questionnaire' AND NOT e.recommendation_only,
         'date',e.first_date,'title',coalesce(f.nmc,p.formation_name,'Formation indisponible'),
         'link',coalesce(f.etab_url,f.fiche,p.link)) ORDER BY e.first_date,e.event_key) actions,
       max(r.email) guest_email,max(r.first_name) guest_first,max(r.last_name) guest_last
@@ -110,6 +170,8 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
     LEFT JOIN public.formation_france f ON e.source='formation_france' AND f.id::text=e.formation_ref
     LEFT JOIN public.ecoles_partenaires p ON e.source='ecoles_partenaires' AND p.id::text=e.formation_ref
     LEFT JOIN public.formation_info_requests r ON r.id=e.request_id
+    WHERE NOT e.recommendation_only OR e.source<>'ecoles_partenaires'
+      OR e.event_key IN (SELECT event_key FROM primary_partner_impressions)
     GROUP BY 1,e.user_id
   ), info AS (
     SELECT g.*,g.user_id IS NOT NULL AND g.contact_allowed AND (g.detailed_request OR EXISTS(
@@ -142,7 +204,7 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
     'moyenne',CASE WHEN g.questionnaire THEN g.extra->>'orientation_grade_confidence' ELSE '' END,
     'preference_geo',CASE WHEN g.questionnaire THEN g.extra->>'orientation_study_location' ELSE '' END,
     'matieres_fortes',CASE WHEN g.questionnaire THEN g.extra->>'orientation_strong_subjects' ELSE '' END,
-    'formations_choisies_ecole',(SELECT string_agg(a->>'title',' / ') FROM jsonb_array_elements(g.actions) a),
+    'formations_choisies_ecole',(SELECT string_agg(DISTINCT a->>'title',' / ' ORDER BY a->>'title') FROM jsonb_array_elements(g.actions) a),
     'nb_demandes_infos_ecole',jsonb_array_length(g.actions))
   FROM info g LEFT JOIN public.profiles p ON p.id=g.user_id LEFT JOIN auth.users u ON u.id=g.user_id
   LEFT JOIN public.school_lead_status s ON s.company_id=p_company AND s.lead_key=g.lead_key;

@@ -1627,11 +1627,13 @@ export default function OrientationFlow() {
   }, [currentFormations, earlierFormations])
   const formationCandidates = useMemo(() => [...retainedFormations, ...currentFormations], [retainedFormations, currentFormations])
   const displayedFormations = useMemo(() => [
-    ...retainedFormations,
+    ...retainedFormations.map((formation) => ({ formation, primaryPartnerOffer: false })),
     ...suggestions.flatMap(({ formation, offers }) => offers
-      ? offers.filter((offer, index) => index === 0 || openedOfferIds.has(offer.id)).map(normalizePartnerFormation)
-      : [formation])
-  ].filter(({ id }) => !dismissedFormations.has(id)), [retainedFormations, suggestions, openedOfferIds, dismissedFormations])
+      ? offers.flatMap((offer, index) => index === 0 || openedOfferIds.has(offer.id)
+        ? [{ formation: normalizePartnerFormation(offer), primaryPartnerOffer: index === 0 }]
+        : [])
+      : [{ formation }])
+  ].filter(({ formation }) => !dismissedFormations.has(formation.id)), [retainedFormations, suggestions, openedOfferIds, dismissedFormations])
   const selectedFormations = formationCandidates.filter((candidate) => likedFormationIds.has(candidate.id))
   const selectionConfirmed = confirmedSelectionKey === selectionKey(likedFormationIds)
   const selectionBusy = savingSelection || syncingLikes
@@ -2463,11 +2465,11 @@ export default function OrientationFlow() {
   useEffect(() => {
     if (phase !== 'results' || formationsBusy || advisorOpen || !displayedFormations.length) return
     const attemptId = getStoredJson(RESULTS_SESSION_KEY, null, sessionStorage)?.attemptId
-    const candidates = displayedFormations.map((candidate) => {
-      const { requestMoreInformation, sharingVersion, ...recommendation } = serializeFinalCandidate(candidate, false)
-      return recommendation
+    const candidates = displayedFormations.map(({ formation, primaryPartnerOffer }) => {
+      const { requestMoreInformation, sharingVersion, ...recommendation } = serializeFinalCandidate(formation, false)
+      return formation.sourceTable === 'ecoles_partenaires' ? { ...recommendation, primaryPartnerOffer } : recommendation
     })
-    const payloadKey = JSON.stringify([attemptId, candidates.map(({ id }) => id)])
+    const payloadKey = JSON.stringify([attemptId, candidates.map(({ id, primaryPartnerOffer }) => [id, primaryPartnerOffer])])
     let mounted = true
     setRecommendationsSaveError('')
     const save = async () => {

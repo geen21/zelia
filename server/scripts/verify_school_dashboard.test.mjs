@@ -319,7 +319,6 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     const passive = await leadFor(1)
     assert.equal(redactLead(passive).isActiveStudent, true)
     assert.equal(passive.isHighlighted, false)
-    assert.equal(passive.actions[0].isHighlighted, false)
     assert.equal(passive.wantsPartnerRecontact, false)
     assert.equal(passive.canReveal, false)
     assert.equal(passive.email, '')
@@ -333,7 +332,6 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     const highlighted = await leadFor(1)
     assert.equal(highlighted.isHighlighted, true)
     assert.equal(highlighted.actions.length, 1)
-    assert.equal(highlighted.actions[0].isHighlighted, true)
     assert.equal(highlighted.inscrit_le, passive.inscrit_le)
     assert.equal(highlighted.canReveal, true)
     await vote({ ...first, requestMoreInformation: false })
@@ -343,10 +341,52 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.deepEqual(await record(first), [], 'A delayed display write cannot resurrect the dismissed lead')
     assert.equal(await leadFor(1), undefined)
     assert.equal(redactLead(await leadFor(2)).isActiveStudent, true)
+
+    const secondaryId = '11111111-1111-4111-8111-000000000001'
+    await db.query(`INSERT INTO ecoles_partenaires(id,school_name,formation_name,city,department,is_active,show_in_results)
+      VALUES($1,'School','Bachelor secondaire','Lille','59',true,true)`, [secondaryId])
+    const mainOffer = { ...first, sourceTable: 'ecoles_partenaires', rawId: partner, primaryPartnerOffer: true }
+    const secondaryOffer = { ...mainOffer, rawId: secondaryId, primaryPartnerOffer: false }
+    assert.deepEqual(await record(secondaryOffer), [], 'Opening only a secondary offer never creates a lead')
+    assert.equal(await leadFor(1), undefined)
+    assert.deepEqual(await record(mainOffer, secondaryOffer), [1])
+    assert.deepEqual(await record({ ...secondaryOffer, primaryPartnerOffer: true }), [], 'A later batch does not add another passive offer for the same school')
+    assert.equal((await leadFor(1)).formations_choisies_ecole, 'Bachelor partenaire')
+
+    await vote({ ...secondaryOffer, requestMoreInformation: true, attemptId: undefined })
+    assert.equal((await leadFor(1)).wantsPartnerRecontact, true)
+    assert.equal((await leadFor(1)).isHighlighted, false, 'A historical request is not a thumbs-up')
+    await vote({ ...secondaryOffer, requestMoreInformation: true })
+    const preferred = await leadFor(1)
+    assert.equal(preferred.isHighlighted, true)
+    assert.equal(preferred.formations_choisies_ecole, 'Bachelor secondaire')
+    assert.deepEqual(preferred.actions.map(({ reference }) => reference), [secondaryId])
+    assert.equal((await leadFor(2)).isHighlighted, false, 'A like does not highlight the lead for another school')
+
+    // Simulate records already stored by the earlier migration and replay it.
+    await db.query(`WITH snapshot AS (
+      INSERT INTO informations_complementaires(user_id,question_id,question_text,answer_text)
+      VALUES($1,'orientation_recommendations','Formations affichees',$4) RETURNING created_at
+    )
+    INSERT INTO school_portal_events(event_key,user_id,source,formation_ref,channel,recipient_company_id,occurred_at,recommendation_only)
+    SELECT 'recommendation:'||$1::text||':ecoles_partenaires:'||offer.ref,$1,'ecoles_partenaires',offer.ref,'questionnaire',1,created_at,true
+    FROM snapshot CROSS JOIN unnest(ARRAY[$2,$3]::text[]) offer(ref)
+    ON CONFLICT(event_key) DO UPDATE SET occurred_at=excluded.occurred_at`, [
+      viewer, partner, secondaryId, JSON.stringify([{ ...mainOffer, primaryPartnerOffer: undefined }, { ...secondaryOffer, primaryPartnerOffer: undefined }])
+    ])
+    await db.query('UPDATE school_portal_events SET orientation_liked=false WHERE user_id=$1', [viewer])
+    await db.exec(leadsMigration)
+    assert.equal((await leadFor(1)).isHighlighted, true, 'An already recorded scoped vote keeps its highlight after the upgrade')
+    const remaining = await db.query("SELECT formation_ref FROM school_portal_events WHERE user_id=$1 AND source='ecoles_partenaires' AND recommendation_only", [viewer])
+    assert.deepEqual(remaining.rows, [{ formation_ref: partner }], 'Replaying the migration retains the first displayed offer, not the lowest UUID')
+    await vote({ ...secondaryOffer, requestMoreInformation: false })
+    assert.equal((await leadFor(1)).formations_choisies_ecole, 'Bachelor partenaire')
+    assert.equal((await leadFor(1)).isHighlighted, false)
+
     await db.query('INSERT INTO contact_submitted(user_id,formation_id) VALUES($1,$2)', [viewer, partner])
-    const partnerRecommendation = { ...first, sourceTable: 'ecoles_partenaires', rawId: partner }
-    await record(partnerRecommendation)
-    await vote({ ...partnerRecommendation, requestMoreInformation: false, recommendationDismissed: true })
+    assert.equal((await leadFor(1)).formations_choisies_ecole, 'Bachelor partenaire', 'Repeated titles do not repeat in the list')
+    await vote({ ...mainOffer, requestMoreInformation: false, recommendationDismissed: true })
+    assert.deepEqual(await record(secondaryOffer), [], 'A dismissed primary does not promote a secondary offer')
     assert.deepEqual((await leadFor(1)).channels, ['partner_submission'], 'Dismissal leaves independent requests in place')
     await db.query('UPDATE orientation_attempts SET current_attempt=false WHERE user_id=$1', [viewer])
     await assert.rejects(record(next), /ORIENTATION_RECOMMENDATIONS_SUPERSEDED/)

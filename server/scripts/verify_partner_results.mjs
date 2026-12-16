@@ -129,7 +129,8 @@ const db = {
     if (name === 'school_record_orientation_recommendations') {
       if (args.p_attempt !== attemptId) return { error: { message: 'ORIENTATION_RECOMMENDATIONS_SUPERSEDED' } }
       assert.equal(args.p_user, student.id)
-      assert.deepEqual(args.p_candidates.map(({ id }) => id), ['formation-42'])
+      assert.deepEqual(args.p_candidates.map(({ id, primaryPartnerOffer }) => [id, primaryPartnerOffer]),
+        [['formation-42', undefined], [`partner-${newPartnerId}`, false]])
       assert.ok(args.p_candidates.every((item) => item.requestMoreInformation === undefined && item.sharingVersion === undefined))
       return { data: [1] }
     }
@@ -464,7 +465,7 @@ try {
   const notificationsBeforeDisplay = notificationClaims.length
   assert.equal((await showOffers(attemptId, [liveNational, liveNational])).status, 400)
   assert.equal((await showOffers(student.id, [liveNational])).status, 409)
-  assert.equal((await showOffers(attemptId, [liveNational])).status, 200)
+  assert.equal((await showOffers(attemptId, [liveNational, { ...livePartner, primaryPartnerOffer: false }])).status, 200)
   assert.notDeepEqual(await schoolActivity(), schoolBeforeDisplay)
   assert.equal(notificationClaims.length, notificationsBeforeDisplay, 'Recording impressions wakes the affected school but does not notify it')
   assert.deepEqual((await snapshotAdmin.json()).recommendations,storedSnapshot)

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { PiArrowDown, PiArrowRight, PiCaretLeft, PiCaretRight, PiLockKey, PiPhone, PiUsersThree } from 'react-icons/pi'
+import { PiArrowDown, PiArrowRight, PiCaretLeft, PiCaretRight, PiLockKey, PiPhone, PiThumbsUpFill, PiUsersThree } from 'react-icons/pi'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
 import { useSelectionActivity } from '../../lib/selectionActivity'
 import SchoolPortalFilters, { CHANNEL_LABELS, ORIGIN_LABELS, STATUS_LABELS, formatSchoolLevel } from './SchoolPortalFilters'
@@ -81,14 +81,14 @@ export default function SchoolPortalLeads() {
         <PiUsersThree aria-hidden="true" /><strong>Aucun lead pour ces filtres</strong><p>Essayez une autre recherche. Vérifiez également les rattachements du catalogue et les autorisations de partage.</p>
       </div> : data && <div className="sp-table-wrap"><table className="sp-table sp-leads-table">
         <thead><tr><th scope="col">Élève / contact</th><th scope="col">Formation / projet</th><th scope="col">Origine</th><th scope="col">Statut</th><th scope="col">Première demande</th><th scope="col"><span className="sp-muted">Dossier</span></th></tr></thead>
-        <tbody>{data.leads.map((lead) => <tr key={lead.leadKey} className={lead.isHighlighted || lead.wantsPartnerRecontact ? 'sp-lead-recontact' : undefined}>
+        <tbody>{data.leads.map((lead) => <tr key={lead.leadKey} className={lead.isHighlighted === true ? 'sp-lead-highlighted' : undefined}>
           <td><div className="sp-person"><span className="sp-avatar" aria-hidden="true">{lead.prenom?.slice(0, 1)}{lead.nom?.slice(0, 1)}</span><div>
             <strong>{lead.prenom} {lead.nom}</strong><span className="sp-cell-secondary">{lead.email}</span>
             {lead.isActiveStudent && <span className="sp-badge sp-badge-status-converti">Actif</span>}
             {lead.wantsPartnerRecontact && <span className="sp-badge sp-badge-recontact"><PiPhone aria-hidden="true" /> Souhaite être recontacté</span>}
             {!lead.revealed && lead.canReveal !== false && !readOnly && <div className="sp-cell-actions"><button className="sp-btn sp-btn-sm" disabled={saving || loading} onClick={() => mutate(() => api.reveal(lead.leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler</button></div>}
           </div></div></td>
-          <td data-label="Formation / projet"><span>{lead.formations_choisies_ecole || 'Formation non renseignée'}</span><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
+          <td data-label="Formation / projet"><span>{lead.isHighlighted === true && <PiThumbsUpFill className="sp-lead-thumb" role="img" aria-label="Pouce haut" />}{lead.formations_choisies_ecole || 'Formation non renseignée'}</span><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
           <td data-label="Origine"><span className={`sp-badge sp-badge-${lead.origin}`}>{ORIGIN_LABELS[lead.origin] || ORIGIN_LABELS.unknown}</span><span className="sp-cell-secondary">{CHANNEL_LABELS[lead.source] || lead.source}</span></td>
           <td data-label="Suivi"><select className="sp-status-select" aria-label={`Statut de ${lead.prenom}`} disabled={readOnly || saving || loading} value={lead.status}
             onChange={(event) => mutate(() => api.updateLeadStatus(lead.leadKey, { status: event.target.value }), 'Statut enregistré.')}>

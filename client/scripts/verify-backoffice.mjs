@@ -127,7 +127,7 @@ const userDetails = { user,profile:{ ...user,age:17,phone_number:'',department:'
 ],schools:[school],memberships:[],protectedAdmin:false,orientationResponses,orientationAnalysis:{ id:1,job_recommendations:[{ title:'Menuisier' },{ title:'Mécanicien' },'Électricien'],updated_at:analysis.updated_at } }
 const recommendationRows = recommendationFixtures.map((item) => ({ ...user,id:item.id,user_id:user.id,source:isPartnerFormation(item) ? 'partner' : 'national',formation_name:item.title,school_name:item.schoolName || item.subtitle,city:item.city,detail:{ link:formationHref(item) } }))
 const savedChoices = [
-  { ...user,id:'orientation-1',user_id:user.id,source:'orientation',formation_name:'BTS Informatique',school_name:'Université Exemple',city:'Paris',link:'https://example.com/formation' },
+  { ...user,id:'orientation-1',user_id:user.id,source:'orientation',choice_state:'liked',formation_name:'BTS Informatique',school_name:'Université Exemple',city:'Paris',link:'https://example.com/formation' },
   { ...user,id:'partner-1',user_id:user.id,source:'partner',formation_name:partner.formation_name,school_name:partner.school_name,city:partner.city,detail:{ link:partner.link } },
   { ...user,id:'orientation-partner-1',user_id:user.id,source:'orientation',formation_name:'Licence professionnelle CPMM',school_name:'Lycée Jean Guéhenno',city:'Flers',link:'https://example.com/cpmm' },
   ...Array.from({ length:50 },(_,index) => ({ ...user,id:`choice-${index}`,user_id:`55555555-5555-4555-8555-${String(index).padStart(12,'0')}`,email:`choice-${index}@example.com`,source:'orientation',formation_name:`Formation fixture ${index}`,school_name:'Université Exemple',city:'Lyon' }))
@@ -143,7 +143,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
   const scriptErrors = []
   const tracking = []
   const campusPartners = []
-  const live = { btsSelected: true }
+  const live = { btsSelected: true, displayedOnly: false }
   page.on('pageerror',(error) => { scriptErrors.push(error.message); console.error('Back-office browser error:',error.stack) })
   page.on('request',(request) => { if (/googletagmanager|hotjar/i.test(request.url())) tracking.push(request.url()) })
   await context.addInitScript(({ session,authenticated }) => {
@@ -180,7 +180,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
       if (path.endsWith('/revoke')) school.approved_at = null
       data = { item:{ id:1 } }
     } else if (path === '/me') data = { user:admin }
-    else if (path === '/selection-activity') data = { revision: `${user.is_active_student}:${live.btsSelected}` }
+    else if (path === '/selection-activity') data = { revision: `${user.is_active_student}:${user.is_super_active_student}:${live.btsSelected}:${live.displayedOnly}` }
     else if (path === '/overview') data = { users:51,suspendedUsers:0,schools:1,approvedSchools:0,nationalFormations:127000,customFormations:1,partnerFormations:1,results:1,recentActions:[] }
     else if (path === '/student-growth') {
       const days = Number(url.searchParams.get('days') || 30)
@@ -200,7 +200,7 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const offset = Number(url.searchParams.get('offset')) || 0
       const department = url.searchParams.get('department') || ''
       const activity = url.searchParams.get('activity') || 'all'
-      const allRows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com`,department:index < 10 ? '75' : '69',department_code:index < 10 ? '75' : '69',is_active_student:index % 2 === 0 }))]
+      const allRows = [user,...Array.from({ length:50 },(_,index) => ({ ...user,id:`fixture-${index}`,email:`student-${index}@example.com`,department:index < 10 ? '75' : '69',department_code:index < 10 ? '75' : '69',is_active_student:index % 2 === 0,is_super_active_student:false }))]
       const rows = allRows.filter((row) => (!department || row.department_code === department) && (activity === 'all' || row.is_active_student === (activity === 'active')))
       data = { items:rows.slice(offset,offset+50),total:rows.length }
     } else if (path.startsWith('/users/')) data = live.btsSelected ? userDetails : {
@@ -232,7 +232,11 @@ async function prepare(viewport,authenticated = true,denied = false) {
       const userId = url.searchParams.get('user_id')
       const offset = Number(url.searchParams.get('offset')) || 0
       const limit = Number(url.searchParams.get('limit')) || 50
-      const rows = savedChoices.filter((row) => (live.btsSelected || row.id !== 'orientation-1') && (!userId || row.user_id === userId) && (source === 'all' || row.source === source) && [row.formation_name,row.school_name,row.email,row.first_name,row.last_name,row.city].join(' ').toLowerCase().includes(search))
+      const choices = live.displayedOnly ? [
+        { ...savedChoices[0], choice_state: 'selected' },
+        { ...savedChoices[2], choice_state: 'dismissed' }
+      ] : savedChoices
+      const rows = choices.filter((row) => (live.btsSelected || live.displayedOnly || row.id !== 'orientation-1') && (!userId || row.user_id === userId) && (source === 'all' || row.source === source) && [row.formation_name,row.school_name,row.email,row.first_name,row.last_name,row.city].join(' ').toLowerCase().includes(search))
       data = { items:rows.slice(offset,offset+limit),total:rows.length,totalUsers:new Set(rows.map((row) => row.user_id)).size }
     }
     else if (path === '/results') data = { items:[analysis],total:1 }
@@ -346,7 +350,8 @@ try {
   await expect(page.locator('.bo-selections').getByRole('cell',{ name:/^BTS Informatique/ })).toBeVisible()
   const recommendedPartnerRow = page.locator('.bo-selections tbody tr').filter({ hasText:'Licence professionnelle CPMM' })
   await expect(recommendedPartnerRow).toContainText('Lycée Jean Guéhenno')
-  await expect(recommendedPartnerRow).toContainText('Retenue pour informations')
+  await expect(recommendedPartnerRow).toContainText('Retenue')
+  await expect(page.locator('.bo-selections tr.bo-row-liked')).toContainText('Likée')
   await expectFormationLink(recommendedPartnerRow.getByRole('link',{ name:'Licence professionnelle CPMM',exact:true }),'https://example.com/cpmm')
   for (const [name,href] of [['BTS Informatique','https://example.com/formation'],[partner.formation_name,partner.link]]) {
     const link = page.locator('.bo-selections').getByRole('link',{ name,exact:true })
@@ -415,9 +420,12 @@ try {
   await page.getByRole('button',{ name:'Page suivante',exact:true }).click()
   await expect(page.getByText('51–51')).toBeVisible()
   await page.getByRole('button',{ name:'Page précédente',exact:true }).click()
+  user.is_super_active_student = true
+  await expect(page.locator('tr.bo-row-liked').getByText('Super Actif',{ exact:true })).toBeVisible()
   await page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true }).click()
   const profile = page.getByRole('dialog',{ name:'Camille Martin',exact:true })
   await expect(profile.getByRole('heading',{ name:'Profil',exact:true })).toBeVisible()
+  await expect(profile.getByText('Super Actif',{ exact:true })).toBeVisible()
   await expect(profile.getByText('Souhaite être recontacté', { exact:true })).toHaveCount(0)
   await expectFormationLink(profile.getByRole('link',{ name:'BTS Informatique',exact:true }),'https://example.com/formation')
   await expectFormationLink(profile.getByRole('region',{ name:'Formations sélectionnées',exact:true }).getByRole('link',{ name:'Licence professionnelle CPMM',exact:true }),'https://example.com/cpmm')
@@ -441,13 +449,18 @@ try {
   await expect(feedback.getByText('14/12/2026',{ exact:true })).toBeVisible()
   await profile.getByLabel('Prénom',{ exact:true }).fill('Camille corrigée')
   user.is_active_student = false
+  user.is_super_active_student = false
   desktop.live.btsSelected = false
   await expect(profile.getByText('Non actif',{ exact:true })).toBeVisible()
-  await expect(profile.getByText('Aucune formation retenue enregistrée.')).toBeVisible()
+  await expect(profile.getByRole('region',{ name:'Formations sélectionnées',exact:true }).getByText('Likée',{ exact:true })).toHaveCount(0)
   await expect(profile.getByLabel('Prénom',{ exact:true })).toHaveValue('Camille corrigée')
   user.is_active_student = true
+  desktop.live.displayedOnly = true
   await expect(profile.locator('.bo-facts').getByText('Actif',{ exact:true })).toBeVisible()
-  await expect(profile.getByText('Aucune formation retenue enregistrée.')).toBeVisible()
+  const displayedChoices = profile.getByRole('region',{ name:'Formations sélectionnées',exact:true })
+  await expect(displayedChoices.getByText('Sélectionnée',{ exact:true })).toBeVisible()
+  await expect(displayedChoices.getByText('Écartée',{ exact:true })).toBeVisible()
+  desktop.live.displayedOnly = false
   desktop.live.btsSelected = true
   await profile.getByRole('button',{ name:'Enregistrer',exact:true }).click()
   await expect(profile.getByRole('status')).toHaveText('Modifications enregistrées.')
@@ -532,7 +545,8 @@ try {
   await page.getByRole('link',{ name:'Analyses de cet utilisateur',exact:true }).click()
   await expect(page.getByRole('heading',{ name:'Analyses',exact:true })).toBeVisible()
   await page.getByRole('button',{ name:`Ouvrir la fiche ${user.email}`,exact:true }).click()
-  await expect(page.getByRole('dialog').getByText('Demande d’informations',{ exact:true })).toHaveCount(2)
+  await expect(page.getByRole('dialog').getByText('Likée',{ exact:true })).toHaveCount(1)
+  await expect(page.getByRole('dialog').getByText('Retenue',{ exact:true })).toHaveCount(1)
   await expect(page.getByRole('dialog').getByText('BTS Informatique',{ exact:true })).toBeVisible()
   await expectFormationLink(page.getByRole('dialog').getByRole('link',{ name:'BTS Informatique',exact:true }),'https://example.com/formation')
   assert.equal(await page.getByRole('dialog').getByText('Licence Histoire',{ exact:true }).count(),0)

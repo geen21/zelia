@@ -176,8 +176,11 @@
 .sp-shell .sp-badge-sponsored { border-color: var(--sp-line); background: var(--sp-pink); color: var(--sp-ink); }
 .sp-shell .sp-badge-recontact { max-width: 100%; margin-top: 4px; white-space: normal; border-color: var(--sp-success); color: var(--sp-success); background: var(--sp-success-soft); }
 .sp-shell .sp-badge-recontact svg { flex: none; }
-.sp-shell .sp-leads-table tbody tr.sp-lead-highlighted { background: var(--sp-lilac); box-shadow: inset 4px 0 var(--sp-violet); }
-.sp-shell .sp-lead-thumb { color: var(--sp-violet); margin-inline-end: 6px; vertical-align: text-bottom; }
+.sp-shell .sp-leads-table tbody tr.sp-lead-highlighted { background: color-mix(in srgb, var(--sp-lilac) 26%, var(--sp-surface)); }
+.sp-shell .sp-lead-formations { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sp-shell .sp-lead-formations > :first-child { font-weight: 700; }
+.sp-shell .sp-lead-formations .sp-cell-secondary { flex-basis: 100%; margin-top: 0; }
+.sp-shell .sp-badge-liked { background: var(--sp-lilac); border-color: var(--sp-rule); color: var(--sp-ink); }
 .sp-shell .sp-badge-mixed { border-color: var(--sp-violet); background: var(--sp-lilac); color: var(--sp-ink); }
 .sp-shell .sp-badge-status-a_contacter { border-color: var(--sp-warning); background: var(--sp-warning-soft); color: var(--sp-warning); }
 .sp-shell .sp-badge-status-contacte { border-color: var(--sp-violet); background: var(--sp-lilac); color: var(--sp-ink); }

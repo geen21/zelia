@@ -149,8 +149,6 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
     SELECT DISTINCT ON (user_id) event_key
     FROM events e
     WHERE e.recommendation_only AND e.source='ecoles_partenaires'
-      AND NOT EXISTS(SELECT 1 FROM events chosen WHERE chosen.user_id=e.user_id
-        AND chosen.source=e.source AND chosen.channel='questionnaire' AND NOT chosen.recommendation_only)
     ORDER BY user_id,first_date,event_key
   ), grouped AS (
     SELECT CASE WHEN e.user_id IS NOT NULL THEN 'user:'||e.user_id::text ELSE 'request:'||e.request_id::text END lead_key,
@@ -163,6 +161,7 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
       bool_or(e.orientation_liked) highlighted,
       bool_or(e.channel='questionnaire' AND e.source='ecoles_partenaires' AND NOT e.recommendation_only) wants_partner_recontact,
       jsonb_agg(jsonb_build_object('source',e.source,'reference',e.formation_ref,'channel',e.channel,'campus',e.campus,
+        'choiceState',CASE WHEN e.orientation_liked THEN 'liked' WHEN e.recommendation_only THEN 'selected' END,
         'date',e.first_date,'title',coalesce(f.nmc,p.formation_name,'Formation indisponible'),
         'link',coalesce(f.etab_url,f.fiche,p.link)) ORDER BY e.first_date,e.event_key) actions,
       max(r.email) guest_email,max(r.first_name) guest_first,max(r.last_name) guest_last

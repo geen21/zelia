@@ -26,7 +26,7 @@ const user = { id: uuid, aud: 'authenticated', email: 'school@example.com', fact
 const session = { access_token: `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${claims()}.c2lnbmF0dXJl`, refresh_token: 'fixture-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user }
 const company = { id: 1, name: 'École Exemple', email: user.email, approved: true, approved_at: '2026-10-01', isOwner: true }
 const lead = { leadKey: `user:${uuid}`, user_id: uuid, isActiveStudent: true, prenom: 'Camille', nom: 'Martin', email: 'camille@example.com', source: 'questionnaire', origin: 'mixed', classe_actuelle: '1ere',
-  inscrit_le: '2026-10-01', status: 'nouveau', note: '', detailedAllowed: false, revealed: false, formations_choisies_ecole: 'Bachelor', actions: [{ source: 'formation_france', reference: '7', title: 'Bachelor', campus: 'Paris', date: '2026-10-01' }] }
+  inscrit_le: '2026-10-01', status: 'nouveau', note: '', detailedAllowed: false, revealed: false, formations_choisies_ecole: 'Bachelor', actions: [{ source: 'formation_france', reference: '7', title: 'Bachelor', campus: 'Paris', date: '2026-10-01', choiceState: 'selected' }] }
 const browser = await chromium.launch({ headless: true })
 const screenshots = process.env.SCHOOL_PORTAL_SCREENSHOTS
 if (screenshots) await mkdir(screenshots, { recursive: true })
@@ -226,7 +226,7 @@ try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     const { context, page, state } = await prepare(viewport, { leadOverrides: {
       wantsPartnerRecontact: true, formations_choisies_ecole: 'Bachelor / BTS Informatique',
-      actions: [...lead.actions, { source: 'ecoles_partenaires', reference: uuid, title: 'BTS Informatique', campus: 'Lyon', date: '2026-10-02', isHighlighted: true }]
+      actions: [...lead.actions, { source: 'ecoles_partenaires', reference: uuid, title: 'BTS Informatique', campus: 'Lyon', date: '2026-10-02' }]
     } })
     await page.goto(`${base}/espace-ecoles/leads`)
     await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
@@ -275,10 +275,13 @@ try {
       await expect(panel.getByLabel('Note interne', { exact: true })).toHaveValue('Brouillon préservé')
       await expect(panel.getByLabel('Statut du dossier de Camille', { exact: true })).toHaveValue('a_contacter')
       state.leadOverrides.isHighlighted = true
+      state.leadOverrides.actions = [{ ...lead.actions[0], choiceState: 'liked' }]
       state.activity = 'saved-recommendation'
-      await expect(page.locator('tr.sp-lead-highlighted').getByRole('img', { name: 'Pouce haut' })).toBeVisible()
+      await expect(page.locator('tr.sp-lead-highlighted').getByText('Likée', { exact: true })).toBeVisible()
+      await expect(panel.getByText(/Likée ·/)).toBeVisible()
       await expect(panel.getByRole('img', { name: 'Pouce haut' })).toHaveCount(0)
       state.leadOverrides.isHighlighted = false
+      delete state.leadOverrides.actions
       state.total = 0
       state.activity = 'last-unlike'
       await expect(panel).toHaveCount(0)
@@ -408,7 +411,7 @@ try {
       await expect(page.locator('tr.sp-lead-highlighted')).toHaveCount(0)
       state.leadOverrides.isHighlighted = true
       state.activity = 'admin-saved-recommendation'
-      await expect(page.locator('tr.sp-lead-highlighted').getByRole('img', { name: 'Pouce haut' })).toBeVisible()
+      await expect(page.locator('tr.sp-lead-highlighted').getByText('Super Actif', { exact: true })).toBeVisible()
       state.leadOverrides.wantsPartnerRecontact = true
       state.activity = 'confirmed-call'
     }

@@ -30,8 +30,9 @@ try {
     CREATE TABLE public.ecoles_partenaires (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), school_name text NOT NULL,
       formation_name text NOT NULL, city text NOT NULL, domain text, diploma_level text, description text, link text, contact_email text);
     CREATE TABLE public.contact_submitted (id uuid DEFAULT gen_random_uuid(), user_id uuid, formation_id uuid, submitted_at timestamptz);
-    CREATE TABLE public.school_portal_events (user_id uuid, channel text, recommendation_only boolean NOT NULL DEFAULT false);
-    CREATE TABLE public.formation_france (id bigint PRIMARY KEY, etab_nom text);
+    CREATE TABLE public.school_portal_events (user_id uuid, channel text, source text, formation_ref text, occurred_at timestamptz,
+      recommendation_only boolean NOT NULL DEFAULT false, orientation_liked boolean NOT NULL DEFAULT false);
+    CREATE TABLE public.formation_france (id bigint PRIMARY KEY, etab_nom text, nmc text, commune text, fiche text, etab_url text);
     CREATE TABLE public.user_results (id bigint PRIMARY KEY, user_id uuid, questionnaire_type text,
       created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
     ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -51,7 +52,7 @@ try {
     INSERT INTO auth.users(id,email) SELECT gen_random_uuid(), 'fixture-' || series || '@example.com' FROM generate_series(1,1001) series;
     INSERT INTO public.profiles(id,first_name) VALUES ('${student}','Original');
     INSERT INTO public.companies(name,email,owner_id) VALUES ('School','school@example.com','${student}');
-    INSERT INTO public.formation_france VALUES(1,'School');
+    INSERT INTO public.formation_france(id,etab_nom) VALUES(1,'School');
     INSERT INTO public.ecoles_partenaires(id,school_name,formation_name,city) VALUES('${partner}','School','Bachelor','Paris');
     INSERT INTO public.user_results(id,user_id,questionnaire_type) VALUES(1,'${student}','inscription');
   `)
@@ -216,6 +217,8 @@ try {
   await db.query('UPDATE ecoles_partenaires SET link=$1 WHERE id=$2',['https://example.com/partner-request',partner])
   const storedSelectionsBefore = (await db.query('SELECT * FROM informations_complementaires WHERE user_id=$1 ORDER BY id',[student])).rows
   const selectionLinksMigration = await readFile(new URL('../database/migration_backoffice_selection_links.sql',import.meta.url),'utf8')
+  const schoolMigration = await readFile(new URL('../database/migration_partner_dashboards.sql',import.meta.url),'utf8')
+  await db.exec(schoolMigration.match(/CREATE OR REPLACE FUNCTION public\.school_selection_array\([\s\S]*?\nEND \$\$;/)[0])
   await db.exec(selectionLinksMigration)
   await db.exec(selectionLinksMigration)
   assert.deepEqual((await db.query('SELECT * FROM informations_complementaires WHERE user_id=$1 ORDER BY id',[student])).rows,storedSelectionsBefore,'the fix must not rewrite existing selections')

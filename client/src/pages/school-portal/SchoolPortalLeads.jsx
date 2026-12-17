@@ -9,6 +9,17 @@ import SchoolPortalDialog from './SchoolPortalDialog'
 
 const PAGE_SIZE = 50
 
+function LeadFormations({ lead }) {
+  const liked = lead.actions.filter((action) => action.choiceState === 'liked')
+  const titles = [...new Set([...liked, ...lead.actions].map((action) => action.title).filter(Boolean))]
+  if (!titles.length) return lead.formations_choisies_ecole || 'Formation non renseignée'
+  return <div className="sp-lead-formations">
+    <span>{titles[0]}</span>
+    {liked.length > 0 && <span className="sp-badge sp-badge-liked"><PiThumbsUpFill aria-hidden="true" />Likée</span>}
+    {titles.length > 1 && <span className="sp-cell-secondary">+{titles.length - 1} autre{titles.length > 2 ? 's' : ''}</span>}
+  </div>
+}
+
 export default function SchoolPortalLeads() {
   const { company, api = schoolPortalAPI, readOnly = false } = useOutletContext()
   const [data, setData] = useState(null)
@@ -84,11 +95,13 @@ export default function SchoolPortalLeads() {
         <tbody>{data.leads.map((lead) => <tr key={lead.leadKey} className={lead.isHighlighted === true ? 'sp-lead-highlighted' : undefined}>
           <td><div className="sp-person"><span className="sp-avatar" aria-hidden="true">{lead.prenom?.slice(0, 1)}{lead.nom?.slice(0, 1)}</span><div>
             <strong>{lead.prenom} {lead.nom}</strong><span className="sp-cell-secondary">{lead.email}</span>
-            {lead.isActiveStudent && <span className="sp-badge sp-badge-status-converti">Actif</span>}
+            {lead.isActiveStudent && (readOnly && lead.isHighlighted
+              ? <span className="sp-badge sp-badge-liked"><PiThumbsUpFill aria-hidden="true" />Super Actif</span>
+              : <span className="sp-badge sp-badge-status-converti">Actif</span>)}
             {lead.wantsPartnerRecontact && <span className="sp-badge sp-badge-recontact"><PiPhone aria-hidden="true" /> Souhaite être recontacté</span>}
             {!lead.revealed && lead.canReveal !== false && !readOnly && <div className="sp-cell-actions"><button className="sp-btn sp-btn-sm" disabled={saving || loading} onClick={() => mutate(() => api.reveal(lead.leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler</button></div>}
           </div></div></td>
-          <td data-label="Formation / projet"><span>{lead.isHighlighted === true && <PiThumbsUpFill className="sp-lead-thumb" role="img" aria-label="Pouce haut" />}{lead.formations_choisies_ecole || 'Formation non renseignée'}</span><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
+          <td data-label="Formation / projet"><LeadFormations lead={lead} /><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
           <td data-label="Origine"><span className={`sp-badge sp-badge-${lead.origin}`}>{ORIGIN_LABELS[lead.origin] || ORIGIN_LABELS.unknown}</span><span className="sp-cell-secondary">{CHANNEL_LABELS[lead.source] || lead.source}</span></td>
           <td data-label="Suivi"><select className="sp-status-select" aria-label={`Statut de ${lead.prenom}`} disabled={readOnly || saving || loading} value={lead.status}
             onChange={(event) => mutate(() => api.updateLeadStatus(lead.leadKey, { status: event.target.value }), 'Statut enregistré.')}>

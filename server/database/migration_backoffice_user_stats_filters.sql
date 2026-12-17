@@ -55,7 +55,7 @@ RETURNS TABLE(user_id uuid) LANGUAGE sql STABLE SET search_path = '' AS $$
   UNION
   SELECT e.user_id
   FROM public.school_portal_events e
-  WHERE e.channel = 'questionnaire' AND e.recommendation_only
+  WHERE e.channel = 'questionnaire' AND (e.recommendation_only OR e.orientation_liked)
     AND (p_user_id IS NULL OR e.user_id = p_user_id)
 $$;
 
@@ -305,6 +305,8 @@ BEGIN
       department_scope.department_codes,
       department_scope.department_codes[1] AS department_code,
       (act.user_id IS NOT NULL) AS is_active_student,
+      EXISTS (SELECT 1 FROM public.school_portal_events e
+        WHERE e.user_id=au.id AND e.channel='questionnaire' AND e.orientation_liked) AS is_super_active_student,
       coalesce(bs.is_suspended, false) AS is_suspended,
       coalesce(bs.sync_pending, false) AS sync_pending,
       CASE WHEN EXISTS (SELECT 1 FROM public.companies c WHERE c.owner_id = au.id)

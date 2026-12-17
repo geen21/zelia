@@ -126,6 +126,9 @@
 .bo-app .bo-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; color: var(--bo-muted); font-size: 12px; }
 .bo-app .bo-badge { display: inline-flex; align-items: center; background: var(--bo-pink); color: var(--bo-ink); border: 1px solid var(--bo-line); font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
 .bo-app .bo-badge-active { background: var(--bo-success-soft); color: var(--bo-success); border-color: var(--bo-success); }
+.bo-app .bo-badge-liked { gap: 5px; background: var(--ui-lilac); border-color: var(--ui-rule); }
+.bo-app .bo-badge-dismissed { gap: 5px; background: var(--ui-surface); border-color: var(--ui-rule); color: var(--ui-muted); }
+.bo-app .bo-table tbody .bo-row-liked { background: color-mix(in srgb, var(--ui-lilac) 26%, var(--ui-surface)); }
 .bo-app .bo-error { padding: 12px 14px; border: 2px solid var(--bo-error); border-left-width: 4px; border-radius: var(--ui-radius-sm); background: var(--bo-error-soft); color: var(--bo-error); overflow-wrap: anywhere; }
 .bo-app .bo-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .bo-app .bo-metric { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 20px; border: 2px solid var(--bo-line); border-radius: var(--ui-radius); min-height: 132px; background: var(--bo-surface); box-shadow: var(--ui-shadow); }

@@ -301,6 +301,7 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     await db.exec('RESET ROLE')
 
     await db.exec(leadsMigration)
+    await db.exec(await readFile(new URL('../database/migration_backoffice_selection_links.sql', import.meta.url), 'utf8'))
 
     const viewer = '44444444-4444-4444-8444-444444444444'
     const attempt = '33333333-3333-4333-8333-000000000001'
@@ -317,12 +318,14 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     const adminActivity = async () => (await db.query(`SELECT backoffice_users(p_user_id => $1) AS detail,
       backoffice_users(p_user_id => $1,p_activity => 'active') AS active, backoffice_student_growth() AS growth`, [viewer])).rows[0]
     const beforeDisplay = await adminActivity()
-    const checkViewerActivity = async (active) => {
+    const checkViewerActivity = async (active, superActive = false) => {
       const state = await adminActivity()
       assert.equal(state.detail.items[0].is_active_student, active)
+      assert.equal(state.detail.items[0].is_super_active_student, superActive)
       assert.equal(state.active.total, Number(active))
       assert.equal(state.growth.activeStudents, beforeDisplay.growth.activeStudents + Number(active))
     }
+    const choices = async () => (await db.query("SELECT backoffice_selections(p_user_id => $1) AS result", [viewer])).rows[0].result.items
 
     await checkViewerActivity(false)
     assert.deepEqual(await record(first), [1])
@@ -330,6 +333,8 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     const passive = await leadFor(1)
     assert.equal(redactLead(passive).isActiveStudent, true)
     assert.equal(passive.isHighlighted, false)
+    assert.equal(passive.actions[0].choiceState, 'selected')
+    assert.deepEqual((await choices()).map((choice) => choice.choice_state), ['selected'])
     assert.equal(passive.wantsPartnerRecontact, false)
     assert.equal(passive.canReveal, false)
     assert.equal(passive.email, '')
@@ -341,15 +346,20 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.equal((await leadFor(1)).actions.length, 1)
 
     await vote({ ...first, requestMoreInformation: true })
+    await checkViewerActivity(true, true)
     const highlighted = await leadFor(1)
     assert.equal(highlighted.isHighlighted, true)
     assert.equal(highlighted.actions.length, 1)
+    assert.equal(highlighted.actions[0].choiceState, 'liked')
+    assert.deepEqual((await choices()).map(({ choice_state }) => choice_state).sort(), ['liked', 'selected'])
     assert.equal(highlighted.inscrit_le, passive.inscrit_le)
     assert.equal(highlighted.canReveal, true)
     await vote({ ...first, requestMoreInformation: false })
+    await checkViewerActivity(true)
     assert.equal((await leadFor(1)).isHighlighted, false, 'Toggling the positive vote off returns to an active recommendation')
     await vote({ ...first, requestMoreInformation: false, recommendationDismissed: true })
     assert.equal(await leadFor(1), undefined)
+    assert.deepEqual((await choices()).map(({ choice_state }) => choice_state).sort(), ['dismissed', 'selected'])
     assert.deepEqual(await record(first), [], 'A delayed display write cannot resurrect the dismissed lead')
     assert.equal(await leadFor(1), undefined)
     assert.equal(redactLead(await leadFor(2)).isActiveStudent, true)
@@ -381,9 +391,14 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     await vote({ ...secondaryOffer, requestMoreInformation: true })
     const preferred = await leadFor(1)
     assert.equal(preferred.isHighlighted, true)
-    assert.equal(preferred.formations_choisies_ecole, 'Bachelor secondaire')
-    assert.deepEqual(preferred.actions.map(({ reference }) => reference), [secondaryId])
+    assert.equal(preferred.formations_choisies_ecole, 'Bachelor partenaire / Bachelor secondaire')
+    assert.deepEqual(preferred.actions.map(({ reference, choiceState }) => [reference, choiceState]), [[partner, 'selected'], [secondaryId, 'liked']])
     assert.equal(await leadFor(2), undefined, 'A like does not restore a lead for another school')
+    await vote({ ...secondaryOffer, requestMoreInformation: false, recommendationDismissed: true })
+    assert.deepEqual((await leadFor(1)).actions.map(({ reference, choiceState }) => [reference, choiceState]), [[partner, 'selected']])
+    assert.deepEqual((await choices()).map(({ choice_state }) => choice_state).sort(), ['dismissed', 'selected'])
+    await checkViewerActivity(true)
+    await vote({ ...secondaryOffer, requestMoreInformation: true })
 
     // Simulate records already stored by the earlier migration and replay it.
     await db.query(`WITH snapshot AS (

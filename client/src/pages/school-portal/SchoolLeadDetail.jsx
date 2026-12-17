@@ -83,9 +83,10 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
         {!readOnly && !data.lead.revealed && data.lead.canReveal !== false && <div className="sp-form-footer"><button className="sp-btn" disabled={busy} onClick={() => perform(() => api.reveal(leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler le contact</button></div>}
       </div>
       <div className="sp-detail-section"><h3>Profil scolaire et projet</h3><Facts values={data.lead} labels={leadLabels} /></div>
-      <div className="sp-detail-section"><h3>Formation / projet</h3>
+      <div className="sp-detail-section"><h3>Formations sélectionnées</h3>
         <ul className="sp-timeline">{data.lead.actions.map((action, index) => <li key={`${action.source}:${action.reference}:${index}`}>
-          <strong>{action.title}</strong><span className="sp-cell-secondary">{action.campus || 'Campus non renseigné'} · {action.source === 'formation_france' ? 'Naturel' : 'Sponsorisé'}</span><span className="sp-cell-secondary">{new Date(action.date).toLocaleDateString('fr-FR')}</span>
+          <strong>{action.title}</strong><span className="sp-cell-secondary">{action.campus || 'Campus non renseigné'} · {action.source === 'formation_france' ? 'Naturel' : 'Sponsorisé'}</span>
+          <span className="sp-cell-secondary">{action.choiceState === 'liked' ? 'Likée · ' : action.choiceState === 'selected' ? 'Sélectionnée · ' : ''}{new Date(action.date).toLocaleDateString('fr-FR')}</span>
         </li>)}</ul>
       </div>
       {data.requestMessage && <div className="sp-detail-section"><h3>Message envoyé avec la demande</h3><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.requestMessage}</p></div>}

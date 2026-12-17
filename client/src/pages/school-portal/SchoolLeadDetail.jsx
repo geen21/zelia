@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { PiLockKey, PiPhone } from 'react-icons/pi'
 import { useSelectionActivity } from '../../lib/selectionActivity'
-import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS } from './SchoolPortalFilters'
+import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS, leadName } from './SchoolPortalFilters'
 
 const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: "N'importe où", both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
 const profileLabels = { first_name: 'Prénom', last_name: 'Nom', age: 'Âge', department: 'Département', school: 'Établissement actuel', phone_number: 'Téléphone' }
@@ -68,9 +68,9 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
     {message && <p className="sp-alert sp-alert-success" role="status">{message}</p>}
     {!data ? !error && <p role="status">Chargement du dossier…</p> : <>
       <div className="sp-detail-section">
-        <div className="sp-section-head"><div><p className="sp-section-title">{data.lead.prenom} {data.lead.nom}</p><span className="sp-cell-secondary">Origine : {ORIGIN_LABELS[data.lead.origin]}</span></div><span className={`sp-badge sp-badge-${data.lead.origin}`}>{ORIGIN_LABELS[data.lead.origin]}</span></div>
+        <div className="sp-section-head"><div><p className="sp-section-title">{leadName(data.lead)}</p><span className="sp-cell-secondary">Origine : {ORIGIN_LABELS[data.lead.origin]}</span></div><span className={`sp-badge sp-badge-${data.lead.origin}`}>{ORIGIN_LABELS[data.lead.origin]}</span></div>
         {data.lead.isActiveStudent && <span className="sp-badge sp-badge-status-converti">Actif</span>}
-        <label className="sp-field">Statut du dossier<select aria-label={`Statut du dossier de ${data.lead.prenom}`} value={data.lead.status} disabled={readOnly || busy} onChange={(event) => perform(() => api.updateLeadStatus(leadKey, { status: event.target.value }), 'Statut enregistré.')}>
+        <label className="sp-field">Statut du dossier<select aria-label={`Statut du dossier de ${data.lead.prenom || leadName(data.lead)}`} value={data.lead.status} disabled={readOnly || busy} onChange={(event) => perform(() => api.updateLeadStatus(leadKey, { status: event.target.value }), 'Statut enregistré.')}>
           {Object.entries(STATUS_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
       </div>

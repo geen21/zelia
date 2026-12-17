@@ -97,7 +97,9 @@ export function redactLead(lead, admin = false) {
   const redacted = { ...lead, isActiveStudent }
   delete redacted.genre
   delete redacted.gender
-  if (lead.canReveal === false) return { ...redacted, prenom: '', nom: '', email: '', telephone: '', revealed: false }
+  if (lead.canReveal === false) {
+    return { ...redacted, ...(!admin && { prenom: '', nom: '' }), email: '', telephone: '', revealed: false }
+  }
   if (lead.revealed || admin) return redacted
   return {
     ...redacted,

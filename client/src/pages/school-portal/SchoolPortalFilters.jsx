@@ -6,6 +6,9 @@ export const CHANNEL_LABELS = { questionnaire: 'Questionnaire', direct_request: 
 export const STATUS_LABELS = { nouveau: 'Nouveau', a_contacter: 'À contacter', contacte: 'Contacté', converti: 'Converti', archive: 'Archivé' }
 export { SCHOOL_LEVEL_LABELS, formatSchoolLevel } from '../../lib/schoolSharing'
 
+export const leadName = (lead) => [lead.prenom, lead.nom].filter(Boolean).join(' ')
+  || (lead.canReveal === false ? 'Élève anonyme' : 'Contact sans nom')
+
 export default function SchoolPortalFilters({ value, onChange, campuses = [], leads = false }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -13,7 +16,7 @@ export default function SchoolPortalFilters({ value, onChange, campuses = [], le
   const active = Object.entries(value).filter(([key, item]) => key !== 'search' && item).length
   return <section className="sp-card sp-filter-card" aria-label="Filtres des résultats">
     <div className="sp-search-row">
-      {leads ? <div className="sp-search"><PiMagnifyingGlass aria-hidden="true" /><input className="sp-control" type="search" aria-label="Rechercher un lead" placeholder="Rechercher un élève, un email…" value={value.search || ''} onChange={change('search')} /></div>
+      {leads ? <div className="sp-search"><PiMagnifyingGlass aria-hidden="true" /><input className="sp-control" type="search" aria-label="Rechercher un lead" placeholder="Rechercher un élève ou une formation…" value={value.search || ''} onChange={change('search')} /></div>
         : <h2 className="sp-section-title">Affiner les statistiques</h2>}
       <button type="button" className="sp-btn sp-filter-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <PiSlidersHorizontal aria-hidden="true" />Filtres{active > 0 && <span className="sp-filter-count">{active}</span>}

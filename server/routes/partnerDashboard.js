@@ -119,7 +119,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
     res.type('text/csv; charset=utf-8').attachment(`leads-${req.school.id}.csv`).send(`\uFEFF${csv}`)
   }))
   router.get('/lead/:key', portalHandler(async (req, res) => {
-    const data = await dashboard(db, req.school.id, { leadKey: req.params.key }, 1)
+    const data = await dashboard(db, req.school.id, { ...requestedFilters({}), leadKey: req.params.key }, 1)
     const [baseLead] = await withLeadSchoolLevels(db, data.leads)
     if (!baseLead) throw portalError('Lead introuvable ou partage retiré.', 404)
     let lead = baseLead

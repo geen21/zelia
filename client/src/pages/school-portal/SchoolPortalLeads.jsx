@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { PiArrowDown, PiArrowRight, PiCaretLeft, PiCaretRight, PiLockKey, PiPhone, PiThumbsUpFill, PiUsersThree } from 'react-icons/pi'
+import { PiArrowDown, PiArrowRight, PiCaretLeft, PiCaretRight, PiLockKey, PiPhone, PiThumbsUpFill, PiUser, PiUsersThree } from 'react-icons/pi'
 import { schoolPortalAPI } from '../../lib/schoolPortalApi'
 import { useSelectionActivity } from '../../lib/selectionActivity'
-import SchoolPortalFilters, { CHANNEL_LABELS, ORIGIN_LABELS, STATUS_LABELS, formatSchoolLevel } from './SchoolPortalFilters'
+import SchoolPortalFilters, { CHANNEL_LABELS, ORIGIN_LABELS, STATUS_LABELS, formatSchoolLevel, leadName } from './SchoolPortalFilters'
 import SchoolLeadDetail from './SchoolLeadDetail'
 import SchoolPortalDialog from './SchoolPortalDialog'
 
@@ -93,8 +93,8 @@ export default function SchoolPortalLeads() {
       </div> : data && <div className="sp-table-wrap"><table className="sp-table sp-leads-table">
         <thead><tr><th scope="col">Élève / contact</th><th scope="col">Formation / projet</th><th scope="col">Origine</th><th scope="col">Statut</th><th scope="col">Première demande</th><th scope="col"><span className="sp-muted">Dossier</span></th></tr></thead>
         <tbody>{data.leads.map((lead) => <tr key={lead.leadKey} className={lead.isHighlighted === true ? 'sp-lead-highlighted' : undefined}>
-          <td><div className="sp-person"><span className="sp-avatar" aria-hidden="true">{lead.prenom?.slice(0, 1)}{lead.nom?.slice(0, 1)}</span><div>
-            <strong>{lead.prenom} {lead.nom}</strong><span className="sp-cell-secondary">{lead.email}</span>
+          <td><div className="sp-person"><span className="sp-avatar" aria-hidden="true">{lead.prenom || lead.nom ? `${lead.prenom?.slice(0, 1) || ''}${lead.nom?.slice(0, 1) || ''}` : <PiUser size={18} />}</span><div>
+            <strong>{leadName(lead)}</strong>{lead.email && <span className="sp-cell-secondary">{lead.email}</span>}
             {lead.isActiveStudent && (readOnly && lead.isHighlighted
               ? <span className="sp-badge sp-badge-liked"><PiThumbsUpFill aria-hidden="true" />Super Actif</span>
               : <span className="sp-badge sp-badge-status-converti">Actif</span>)}
@@ -103,7 +103,7 @@ export default function SchoolPortalLeads() {
           </div></div></td>
           <td data-label="Formation / projet"><LeadFormations lead={lead} /><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
           <td data-label="Origine"><span className={`sp-badge sp-badge-${lead.origin}`}>{ORIGIN_LABELS[lead.origin] || ORIGIN_LABELS.unknown}</span><span className="sp-cell-secondary">{CHANNEL_LABELS[lead.source] || lead.source}</span></td>
-          <td data-label="Suivi"><select className="sp-status-select" aria-label={`Statut de ${lead.prenom}`} disabled={readOnly || saving || loading} value={lead.status}
+          <td data-label="Suivi"><select className="sp-status-select" aria-label={`Statut de ${lead.prenom || leadName(lead)}`} disabled={readOnly || saving || loading} value={lead.status}
             onChange={(event) => mutate(() => api.updateLeadStatus(lead.leadKey, { status: event.target.value }), 'Statut enregistré.')}>
             {Object.entries(STATUS_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></td>
@@ -117,7 +117,7 @@ export default function SchoolPortalLeads() {
       <button className="sp-btn sp-btn-sm" disabled={loading || offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>Suivant<PiCaretRight aria-hidden="true" /></button>
     </div></div>
     <p className="sp-notice" style={{ marginTop: 24 }}><PiLockKey aria-hidden="true" />Les coordonnées non révélées restent masquées. Le dossier détaillé dépend de l’autorisation de partage de l’élève.</p>
-    {selected && <SchoolPortalDialog title={`Dossier de ${selected.prenom}`} onClose={() => setSelected(null)}>
+    {selected && <SchoolPortalDialog title={selected.prenom ? `Dossier de ${selected.prenom}` : leadName(selected)} onClose={() => setSelected(null)}>
       <SchoolLeadDetail key={selected.leadKey} leadKey={selected.leadKey} initialLead={selected} api={api} readOnly={readOnly} onUpdated={() => setRevision((value) => value + 1)} onUnavailable={closeUnavailableLead} />
     </SchoolPortalDialog>}
   </>

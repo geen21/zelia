@@ -20,6 +20,8 @@
    Essayer aussi un parcours sans intérêt positif : il doit exiger au moins un univers à la dernière étape.
 
 Pour les leads à l'affichage du bilan, appliquer ou **rejouer** [migration_orientation_recommendation_leads.sql](server/database/migration_orientation_recommendation_leads.sql) après les migrations des passages d'orientation et des dashboards partenaires (dont le retrait du téléphone de recontact). Rejouer ensuite [migration_backoffice_user_stats_filters.sql](server/database/migration_backoffice_user_stats_filters.sql) et [migration_backoffice_selection_links.sql](server/database/migration_backoffice_selection_links.sql), après les anciennes migrations de statistiques et de sélections. Puis déployer le serveur et le client ensemble. En recette, vérifier le statut **Actif** sans vote, **Super Actif** après un pouce haut, le détail des offres sélectionnées et likées dans les deux espaces et la visibilité du pouce bas uniquement dans l'administration. Déplier les offres secondaires d'un partenaire ne doit pas créer de lead supplémentaire.
+
+Après ces migrations, appliquer [migration_school_recommendation_lead_visibility.sql](server/database/migration_school_recommendation_lead_visibility.sql) avant de déployer le serveur et le client. Elle rend les leads sans vote repérables par leur formation côté école et par leur nom dans l'aperçu admin, sans transmettre de coordonnées. Les leads déjà enregistrés sont affichés immédiatement, sans nouveau test ni vote.
    Pour un profil avec plusieurs univers, vérifier plusieurs formations dans le département
    choisi : les pistes secondaires gardent un score inférieur à 80 et ne reçoivent pas le
    badge de meilleure correspondance. Le bilan doit conserver au moins trois couples

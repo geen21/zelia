@@ -107,7 +107,7 @@ function fixture() {
       if (name === 'school_crm_enqueue_backfill') return { data: { queued: 2, from: args.p_from, to: args.p_to } }
       if (name !== 'school_dashboard') throw new Error(`Unexpected RPC ${name}`)
       const items = String(args.p_company) === '1' && (!args.p_filters.leadKey || args.p_filters.leadKey === lead.leadKey)
-        ? [{ ...lead, canReveal: state.canReveal, detailedAllowed: state.detailed, revealed: tables.school_lead_reveals.some((row) => row.lead_key === lead.leadKey) }] : []
+        ? [{ ...lead, ...(state.canReveal === false && !args.p_filters.unmasked && { prenom: '', nom: '' }), canReveal: state.canReveal, detailedAllowed: state.detailed, revealed: tables.school_lead_reveals.some((row) => row.lead_key === lead.leadKey) }] : []
       return { data: { leads: items, total: items.length, campuses: ['Paris'], byOrigin: { natural: items.length, sponsored: 0, mixed: 0, unknown: 0 } } }
     },
     auth: { admin: {
@@ -182,8 +182,14 @@ test('portal HTTP: isolation, consent, read-only preview, public routes and MFA'
     state.canReveal = false
     assert.equal((await call(`/school-portal/lead/${lead.leadKey}/reveal`, 'owner', 'POST')).status, 403)
     assert.equal(tables.school_lead_reveals.length, 0, 'An automatic lead cannot be revealed or sent to the CRM')
+    const automaticSchool = await (await call('/school-portal/leads?unmasked=true')).json()
+    assert.equal(automaticSchool.leads[0].prenom, '')
+    assert.equal(automaticSchool.leads[0].email, '')
+    const automaticAdminList = await (await call('/admin/schools/1/dashboard/leads', 'admin')).json()
+    assert.equal(automaticAdminList.leads[0].prenom, lead.prenom)
     const automaticPreview = await (await call(`/admin/schools/1/dashboard/lead/${lead.leadKey}`, 'admin')).json()
     assert.equal(automaticPreview.lead.isActiveStudent, true)
+    assert.equal(automaticPreview.lead.nom, lead.nom)
     assert.equal(automaticPreview.lead.email, '')
     assert.equal(state.profileReads, 0, 'The preview must not look up a phone on a recommendation-only lead')
     state.canReveal = undefined

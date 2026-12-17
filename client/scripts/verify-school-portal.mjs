@@ -92,6 +92,9 @@ async function prepare(viewport, options = {}) {
       const visibleLead = { ...lead, ...state.leadOverrides, revealed: state.revealed, detailedAllowed: state.detailed, status: state.status, note: state.note, preference_geo: 'near_home', matieres_fortes: '["maths","eco","anglais"]',
         nom: state.revealed || url.pathname.includes('/admin/') ? state.leadOverrides?.nom || lead.nom : 'M***',
         email: state.revealed || url.pathname.includes('/admin/') ? state.leadOverrides?.email || lead.email : '***@***' }
+      if (visibleLead.canReveal === false) {
+        Object.assign(visibleLead, { email: '', revealed: false, ...(url.pathname.includes('/admin/') ? {} : { prenom: '', nom: '' }) })
+      }
       if (url.pathname.endsWith('/reveal')) { state.revealed = true; return send({ revealed: true }) }
       if (url.pathname.endsWith('/status')) {
         const body = request.postDataJSON()
@@ -230,6 +233,14 @@ try {
     } })
     await page.goto(`${base}/espace-ecoles/leads`)
     await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
+    state.leadOverrides.canReveal = false
+    state.activity = 'passive-lead'
+    const neutral = page.getByRole('row').filter({ hasText: 'Élève anonyme' })
+    await expect(neutral.getByText('Actif', { exact: true })).toBeVisible()
+    await expect(neutral.getByText('Bachelor', { exact: true })).toBeVisible()
+    await expect(neutral.getByRole('button', { name: 'Révéler', exact: true })).toHaveCount(0)
+    state.leadOverrides.canReveal = true
+    state.activity = 'contactable-lead'
     await expect(page.getByText('***@***', { exact: true })).toBeVisible()
     await expect(page.getByText('Actif', { exact: true })).toBeVisible()
     await expect(page.getByText('Souhaite être recontacté')).toBeVisible()

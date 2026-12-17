@@ -302,11 +302,15 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
 
     await db.exec(leadsMigration)
     await db.exec(await readFile(new URL('../database/migration_backoffice_selection_links.sql', import.meta.url), 'utf8'))
+    const visibilityMigration = await readFile(new URL('../database/migration_school_recommendation_lead_visibility.sql', import.meta.url), 'utf8')
+    await db.exec(visibilityMigration)
+    await db.exec(visibilityMigration)
 
     const viewer = '44444444-4444-4444-8444-444444444444'
     const attempt = '33333333-3333-4333-8333-000000000001'
     await db.query("INSERT INTO school_catalog_links(company_id,source,formation_ref,validated_by) VALUES(2,'formation_france','1234',$1)", [owner])
-    await db.query("INSERT INTO auth.users(id,email) VALUES($1,'viewer@example.com')", [viewer])
+    await db.query(`INSERT INTO auth.users(id,email,raw_user_meta_data)
+      VALUES($1,'viewer@example.com','{"first_name":"Alex","last_name":"Exemple"}')`, [viewer])
     await db.query("INSERT INTO orientation_attempts(user_id,attempt_id,state) VALUES($1,$2,'saved')", [viewer, attempt])
     await db.query("SELECT school_set_sharing($1,true)", [viewer])
     const first = { type: 'formation', sourceTable: 'formation_france', rawId: '9007199254740993', attemptId: attempt }
@@ -384,6 +388,16 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.deepEqual(await record(mainOffer, secondaryOffer), [1])
     assert.deepEqual(await record({ ...secondaryOffer, primaryPartnerOffer: true }), [], 'A later batch does not add another passive offer for the same school')
     assert.equal((await leadFor(1)).formations_choisies_ecole, 'Bachelor partenaire')
+    const viewerScope = { leadKey: `user:${viewer}` }
+    const schoolResult = await dashboard(1, { ...viewerScope, search: 'Bachelor partenaire' })
+    assert.equal(schoolResult.total, 1, 'The school can find the anonymous automatic lead by its formation')
+    assert.equal(schoolResult.leads[0].prenom, '')
+    assert.equal((await dashboard(1, { ...viewerScope, search: 'Alex Exemple' })).total, 0)
+    const adminResult = await dashboard(1, { ...viewerScope, search: 'Alex Exemple', unmasked: true })
+    assert.equal(adminResult.total, 1, 'The admin can find an automatic lead by name without a vote')
+    assert.deepEqual([adminResult.leads[0].prenom, adminResult.leads[0].nom, adminResult.leads[0].email, adminResult.leads[0].canReveal],
+      ['Alex', 'Exemple', '', false])
+    assert.equal((await dashboard(2, { ...viewerScope, unmasked: true })).total, 0)
 
     await vote({ ...secondaryOffer, requestMoreInformation: true, attemptId: undefined })
     assert.equal((await leadFor(1)).wantsPartnerRecontact, true)

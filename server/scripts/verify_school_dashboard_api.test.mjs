@@ -107,7 +107,9 @@ function fixture() {
       if (name === 'school_crm_enqueue_backfill') return { data: { queued: 2, from: args.p_from, to: args.p_to } }
       if (name !== 'school_dashboard') throw new Error(`Unexpected RPC ${name}`)
       const items = String(args.p_company) === '1' && (!args.p_filters.leadKey || args.p_filters.leadKey === lead.leadKey)
-        ? [{ ...lead, ...(state.canReveal === false && !args.p_filters.unmasked && { prenom: '', nom: '' }), canReveal: state.canReveal, detailedAllowed: state.detailed, revealed: tables.school_lead_reveals.some((row) => row.lead_key === lead.leadKey) }] : []
+        ? [{ ...lead, ...(state.canReveal === false && !state.directProfileAccess && !args.p_filters.unmasked && { prenom: '', nom: '' }),
+          canReveal: state.canReveal, directProfileAccess: state.directProfileAccess, detailedAllowed: state.detailed,
+          revealed: tables.school_lead_reveals.some((row) => row.lead_key === lead.leadKey) }] : []
       return { data: { leads: items, total: items.length, campuses: ['Paris'], byOrigin: { natural: items.length, sponsored: 0, mixed: 0, unknown: 0 } } }
     },
     auth: { admin: {
@@ -192,6 +194,16 @@ test('portal HTTP: isolation, consent, read-only preview, public routes and MFA'
     assert.equal(automaticPreview.lead.nom, lead.nom)
     assert.equal(automaticPreview.lead.email, '')
     assert.equal(state.profileReads, 0, 'The preview must not look up a phone on a recommendation-only lead')
+    state.directProfileAccess = true
+    state.detailed = true
+    const shared = (await (await call(`/school-portal/lead/${lead.leadKey}`)).json())
+    assert.equal(shared.lead.email, lead.email)
+    assert.equal(shared.detail.profile.phone_number, '0600000000')
+    assert.equal(shared.detail.answers[0].response, 'Sciences')
+    assert.equal(shared.detailLocked, false)
+    assert.equal(tables.school_lead_reveals.length, 0)
+    state.directProfileAccess = false
+    state.profileReads = 0
     state.canReveal = undefined
     state.detailed = true
     assert.equal((await (await call('/school-portal/leads')).json()).leads[0].classe_actuelle, '1ere', 'consented leads expose classe_actuelle directly on the main leads list')

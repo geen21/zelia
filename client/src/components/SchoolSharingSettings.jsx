@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { usersAPI } from '../lib/api'
-import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
+import { RECOMMENDATION_SHARING_VERSION, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import './SchoolSharingSettings.css'
 
 export default function SchoolSharingSettings() {
@@ -34,6 +34,7 @@ export default function SchoolSharingSettings() {
     } finally { setSaving(false) }
   }
   const granted = Boolean(data?.consent && !data.consent.revoked_at)
+  const recommendationGranted = Boolean(data?.recommendationConsent?.granted_at && !data.recommendationConsent.revoked_at)
   return (
     <section id="profile-sharing" className="school-sharing" aria-label="Partage avec les écoles" aria-busy={saving || loading}>
       <header className="ss-heading">
@@ -71,6 +72,19 @@ export default function SchoolSharingSettings() {
             <p id="school-sharing-description">Ce dossier contient ton profil scolaire, tes réponses au questionnaire et ton bilan d'orientation.</p>
             <span className={`ss-badge${granted ? ' ss-badge--active' : ''}`}>{granted ? 'Accord général actif' : 'Accord général désactivé'}</span>
           </div>
+          <div className="ss-consent">
+            <strong>Mon dossier pour les écoles recommandées</strong>
+            <p id="recommendation-sharing-description">Dès 15 ans, tu peux autoriser les écoles de tes recommandations déjà affichées ou à venir à consulter tes coordonnées, ton profil scolaire, tes réponses et ton bilan, sans attendre un vote.</p>
+            <button type="button" className="ss-school-action" aria-label="Partager mon dossier avec les écoles recommandées"
+                aria-describedby="recommendation-sharing-description" aria-pressed={recommendationGranted} disabled={saving}
+                onClick={() => {
+                  const checked = !recommendationGranted
+                  change(() => usersAPI.setSchoolSharing({ granted: checked, version: RECOMMENDATION_SHARING_VERSION }),
+                    checked ? 'Partage avec les écoles recommandées activé.' : 'Partage avec les écoles recommandées retiré.')
+                }}>
+              {recommendationGranted ? 'Retirer cet accord' : 'Autoriser ce partage'}
+            </button>
+          </div>
           <div className="ss-schools">
             <h3>École par école</h3>
             <p>Tu peux retirer ou rétablir tout partage avec chaque école, indépendamment de l'accord général.</p>
@@ -86,7 +100,7 @@ export default function SchoolSharingSettings() {
                 </button>
               </li>
             ))}</ul>
-            {!data.schools.length && <p className="ss-no-schools"><i className="ph ph-buildings" aria-hidden="true" />Aucune école sollicitée et rattachée à un espace partenaire pour le moment.</p>}
+            {!data.schools.length && <p className="ss-no-schools"><i className="ph ph-buildings" aria-hidden="true" />Aucune école sollicitée ou recommandée avec un espace partenaire pour le moment.</p>}
           </div>
         </>
       )}

@@ -1,4 +1,5 @@
 export const SCHOOL_SHARING_VERSION = 'orientation-dossier-v1'
+export const RECOMMENDATION_SHARING_VERSION = 'orientation-recommendations-v1'
 
 export const SCHOOL_LEVEL_LABELS = {
   '3e': '3e',

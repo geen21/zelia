@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { PiArrowLeft } from 'react-icons/pi'
 import { supabase } from '../lib/supabase'
+import { usersAPI } from '../lib/api'
 import {
   buildProfileFromSupabaseUser,
   getOnboardingCache,
@@ -11,7 +12,7 @@ import {
   rememberRegistrationConsent
 } from '../lib/authFlow'
 import './Login.css'
-import { SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
+import { RECOMMENDATION_SHARING_VERSION, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import { DEPARTMENTS, getDepartmentCodes } from '../lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
@@ -41,6 +42,7 @@ export default function Register() {
     try { return JSON.parse(localStorage.getItem('registration_department') || '{}')?.code || '' } catch { return '' }
   })
   const [acceptTerms, setAcceptTerms] = useState(false)
+  const [shareWithRecommendations, setShareWithRecommendations] = useState(false)
   const acceptDataTransfer = acceptTerms
   const [createdAccountEmail, setCreatedAccountEmail] = useState(() => localStorage.getItem('pending_registration_email') || '')
   const [error, setError] = useState('')
@@ -177,6 +179,10 @@ export default function Register() {
           }
         })
       })
+      const { data: sharing } = await usersAPI.setSchoolSharing({
+        granted: shareWithRecommendations, version: RECOMMENDATION_SHARING_VERSION
+      })
+      if (sharing?.saved !== true) throw new Error("L'autorisation pour les écoles recommandées n'a pas été enregistrée. Réessaie.")
       if (after === 'orientation-analysis' || hasOrientationCache) {
         localStorage.setItem(ORIENTATION_PROFILE_IDENTITY_KEY, JSON.stringify(completeIdentity))
         localStorage.setItem(ORIENTATION_PROFILE_IDENTITY_COMPLETE_KEY, 'true')
@@ -297,6 +303,13 @@ export default function Register() {
                 <small>J'autorise les écoles que je sollicite à recevoir mes coordonnées, mon profil scolaire, mes réponses au questionnaire et mon bilan d’orientation pour me recontacter. Je peux retirer cet accord depuis mon profil.</small>
               </span>
             </label>
+            <p className="register-consent-note">
+              Dès 15 ans, tu peux autoriser les écoles recommandées à consulter tes coordonnées, ton profil scolaire, tes réponses et ton bilan, même sans vote.{' '}
+              <button type="button" aria-label="Autoriser le partage avec les écoles recommandées" aria-pressed={shareWithRecommendations}
+                onClick={() => setShareWithRecommendations((granted) => !granted)}>
+                {shareWithRecommendations ? 'Autorisé · Annuler' : 'Autoriser (facultatif)'}
+              </button>
+            </p>
           </div>
 
           {error && <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>}

@@ -1,4 +1,5 @@
 export const SHARING_VERSION = 'orientation-dossier-v1'
+export const RECOMMENDATION_SHARING_VERSION = 'orientation-recommendations-v1'
 export const leadStatuses = ['nouveau', 'a_contacter', 'contacte', 'converti', 'archive']
 export const partnerPortalMessages = {
   PARTNER_PORTAL_CONFLICT: 'Plusieurs espaces sont possibles pour ce partenaire. Vérifiez les rattachements existants avant de poursuivre.',
@@ -97,6 +98,7 @@ export function redactLead(lead, admin = false) {
   const redacted = { ...lead, isActiveStudent }
   delete redacted.genre
   delete redacted.gender
+  if (lead.directProfileAccess === true) return redacted
   if (lead.canReveal === false) {
     return { ...redacted, ...(!admin && { prenom: '', nom: '' }), email: '', telephone: '', revealed: false }
   }

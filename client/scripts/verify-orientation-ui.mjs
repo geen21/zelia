@@ -1240,7 +1240,9 @@ async function verifyQuestionnaire() {
       await expect(page.getByLabel('Département', { exact: true })).toBeVisible()
       await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
+      const recommendationSharing = page.getByRole('button', { name: 'Autoriser le partage avec les écoles recommandées' })
       await expect(checkboxes).toHaveCount(1)
+      await expect(recommendationSharing).toHaveAttribute('aria-pressed', 'false')
       await expect(checkboxes.nth(0)).not.toBeChecked()
       await expect(page.getByRole('button', { name: 'Tout valider' })).toHaveCount(0)
       const registrationPhone = failure === null ? ' 06 12 34 56 78 ' : ''
@@ -1250,6 +1252,7 @@ async function verifyQuestionnaire() {
       assert.equal(state.registrations.length, 0)
       assert.equal(await checkboxes.nth(0).evaluate((input) => input.validity.valueMissing), true)
       await checkboxes.nth(0).check()
+      if (failure === 'sharing') await recommendationSharing.click()
       state.failProfile = failure === 'profile'
       state.failSharing = failure === 'sharing'
       state.invalidSharing = failure === 'invalid-sharing'
@@ -1267,6 +1270,8 @@ async function verifyQuestionnaire() {
           await expect(page.getByLabel('Email', { exact: true })).toHaveValue('camille@example.com')
           await fillRegistration(page, { phone: registrationPhone })
           await page.getByRole('checkbox').first().check()
+          await expect(recommendationSharing).toHaveAttribute('aria-pressed', 'false')
+          await recommendationSharing.click()
         }
         await page.getByRole('button', { name: 'Réessayer et continuer' }).click()
       }
@@ -1287,10 +1292,13 @@ async function verifyQuestionnaire() {
       assert.equal(profile.institution_data.accept_data_transfer, true)
       assert.equal(Object.hasOwn(profile.institution_data, 'newsletter_opt_in'), false)
       assert.ok(Number.isFinite(Date.parse(profile.institution_data.terms_accepted_at)))
-      assert.deepEqual(state.sharing.at(-1), { granted: true, version: 'orientation-dossier-v1' })
+      assert.deepEqual(state.sharing.slice(-2), [
+        { granted: true, version: 'orientation-dossier-v1' },
+        { granted: failure === 'sharing', version: 'orientation-recommendations-v1' }
+      ])
       assert.equal(await page.evaluate(() => localStorage.getItem('pending_registration_email')), null)
       assert.deepEqual(state.errors, [])
-      console.log(`registration-${failure || 'success'}: one required consent, persisted agreement and recovery verified.`)
+      console.log(`registration-${failure || 'success'}: optional recommendation sharing, persisted agreements and recovery verified.`)
     } finally {
       releaseAnalysis()
       await context.close()

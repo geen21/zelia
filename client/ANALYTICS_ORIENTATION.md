@@ -166,6 +166,13 @@ Code changes alone do not update the remote container. In GTM Preview:
    Add `source_event`, `funnel_name=orientation`, `funnel_stage` and
    `funnel_stage_order` to these events. They are reporting aliases: the raw
    application events must continue to be sent as well.
+
+   TikTok reuses the two `affichage_resultat` triggers with a separate
+   `ViewContent` Pixel event. Keep the Pixel base initialization separate:
+   `ViewContent` must fire once on the first result display and once when
+   `/app/results` is reopened. Do not route a catch-all `^.+$` custom-event
+   trigger or `{{Event}}` to TikTok: SPA event names such as
+   `orientation_step_viewed` are rejected by TikTok's event format validation.
 6. Add a separate custom trigger for the other site events:
 
    ```text

@@ -60,7 +60,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
   }
 
   const phoneNumber = String(data?.lead?.telephone || data?.detail?.profile?.phone_number || '').trim()
-  const isUnmaskedPhone = Boolean(phoneNumber) && (data?.lead?.revealed || readOnly) && !phoneNumber.includes('•')
+  const isUnmaskedPhone = Boolean(phoneNumber) && (data?.lead?.revealed || data?.lead?.directProfileAccess || readOnly) && !phoneNumber.includes('•')
   const profileValues = Object.fromEntries(Object.entries(data?.detail?.profile || {}).filter(([key]) => !['phone_number', 'gender', 'genre'].includes(key)))
 
   return <section aria-label="Dossier élève">
@@ -80,7 +80,7 @@ export default function SchoolLeadDetail({ leadKey, initialLead, api, readOnly =
           <div><dt>Email</dt><dd>{data.lead.email}</dd></div>
           {phoneNumber && <div><dt>Téléphone</dt><dd>{isUnmaskedPhone ? <a href={`tel:${phoneNumber.replace(/[^\d+]/g, '')}`}>{phoneNumber}</a> : phoneNumber}</dd></div>}
         </dl>
-        {!readOnly && !data.lead.revealed && data.lead.canReveal !== false && <div className="sp-form-footer"><button className="sp-btn" disabled={busy} onClick={() => perform(() => api.reveal(leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler le contact</button></div>}
+        {!readOnly && !data.lead.revealed && !data.lead.directProfileAccess && data.lead.canReveal !== false && <div className="sp-form-footer"><button className="sp-btn" disabled={busy} onClick={() => perform(() => api.reveal(leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler le contact</button></div>}
       </div>
       <div className="sp-detail-section"><h3>Profil scolaire et projet</h3><Facts values={data.lead} labels={leadLabels} /></div>
       <div className="sp-detail-section"><h3>Formations sélectionnées</h3>

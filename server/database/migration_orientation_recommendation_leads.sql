@@ -4,6 +4,42 @@ ALTER TABLE public.school_portal_events
   ADD COLUMN IF NOT EXISTS recommendation_only boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS orientation_liked boolean NOT NULL DEFAULT false;
 
+CREATE TABLE IF NOT EXISTS public.school_recommendation_consents (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  version text NOT NULL CHECK (version='orientation-recommendations-v1'),
+  granted_at timestamptz,
+  revoked_at timestamptz,
+  CHECK (granted_at IS NOT NULL OR revoked_at IS NOT NULL)
+);
+ALTER TABLE public.school_recommendation_consents ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.school_recommendation_consents FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.school_recommendation_consents TO service_role;
+
+CREATE OR REPLACE FUNCTION public.school_set_recommendation_sharing(p_user uuid,p_granted boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE recipients jsonb;
+BEGIN
+  IF p_granted IS NULL THEN RAISE EXCEPTION 'INVALID_RECOMMENDATION_CONSENT'; END IF;
+  IF p_granted AND EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=p_user AND p.age<15) THEN
+    RAISE EXCEPTION 'RECOMMENDATION_SHARING_MINIMUM_AGE';
+  END IF;
+  INSERT INTO public.school_recommendation_consents(user_id,version,granted_at,revoked_at)
+  VALUES(p_user,'orientation-recommendations-v1',CASE WHEN p_granted THEN now() END,CASE WHEN NOT p_granted THEN now() END)
+  ON CONFLICT(user_id) DO UPDATE SET
+    granted_at=CASE WHEN p_granted AND school_recommendation_consents.revoked_at IS NOT NULL THEN excluded.granted_at
+      ELSE school_recommendation_consents.granted_at END,
+    revoked_at=excluded.revoked_at
+  WHERE (school_recommendation_consents.revoked_at IS NULL) IS DISTINCT FROM p_granted;
+  IF NOT FOUND THEN RETURN '[]'::jsonb; END IF;
+
+  SELECT coalesce(jsonb_agg(DISTINCT l.company_id),'[]'::jsonb) INTO recipients
+  FROM public.school_portal_events e
+  JOIN public.school_catalog_links l ON l.source=e.source AND l.formation_ref=e.formation_ref
+    AND (e.recipient_company_id IS NULL OR e.recipient_company_id=l.company_id)
+  WHERE e.user_id=p_user AND (e.recommendation_only OR e.orientation_liked);
+  RETURN recipients;
+END $$;
+
 -- Repair impressions recorded before the primary offer was sent separately.
 WITH partner_impressions AS MATERIALIZED (
   SELECT e.event_key,e.user_id,l.company_id,e.occurred_at,e.formation_ref,first_offer.ref primary_ref
@@ -135,7 +171,7 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
   WITH events AS (
     -- One questionnaire action per offer, preferring the explicit choice to the impression.
     SELECT DISTINCT ON (CASE WHEN e.channel='questionnaire' THEN e.user_id::text||':'||e.source||':'||e.formation_ref ELSE e.event_key END)
-      e.*,l.campus,min(e.occurred_at) OVER w first_date
+      e.*,l.campus,min(e.occurred_at) OVER w first_date,bool_or(e.recommendation_only) OVER w was_recommended
     FROM public.school_portal_events e
     JOIN public.school_catalog_links l ON l.source=e.source AND l.formation_ref=e.formation_ref AND l.company_id=p_company
       AND (e.recipient_company_id IS NULL OR e.recipient_company_id=p_company)
@@ -155,6 +191,7 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
       e.user_id,min(e.first_date) created_at,
       bool_or(e.channel IN ('questionnaire','legacy_contact') AND NOT e.recommendation_only) questionnaire,
       bool_or(NOT e.recommendation_only) contact_allowed,
+      bool_or(e.was_recommended OR e.orientation_liked) has_recommendation,
       coalesce(bool_or(e.sharing_version='orientation-dossier-v1'),false) detailed_request,
       bool_or(e.source='formation_france') natural,bool_or(e.source='ecoles_partenaires') sponsored,
       array_agg(DISTINCT e.channel) channels,
@@ -173,7 +210,10 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
       OR e.event_key IN (SELECT event_key FROM primary_partner_impressions)
     GROUP BY 1,e.user_id
   ), info AS (
-    SELECT g.*,g.user_id IS NOT NULL AND g.contact_allowed AND (g.detailed_request OR EXISTS(
+    SELECT g.*,g.has_recommendation AND EXISTS(SELECT 1 FROM public.school_recommendation_consents c
+      WHERE c.user_id=g.user_id AND c.granted_at IS NOT NULL AND c.revoked_at IS NULL)
+      AND NOT EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=g.user_id AND p.age<15) direct_access,
+      g.user_id IS NOT NULL AND g.contact_allowed AND (g.detailed_request OR EXISTS(
       SELECT 1 FROM public.school_sharing_consents c WHERE c.user_id=g.user_id AND c.revoked_at IS NULL)) detailed_allowed,
       coalesce((SELECT jsonb_object_agg(i.question_id,i.answer_text) FROM (
         SELECT DISTINCT ON (question_id) question_id,answer_text FROM public.informations_complementaires
@@ -185,24 +225,25 @@ RETURNS SETOF jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS
   )
   SELECT jsonb_build_object(
     'leadKey',g.lead_key,'user_id',g.user_id,
-    'prenom',CASE WHEN g.contact_allowed THEN coalesce(nullif(p.first_name,''),u.raw_user_meta_data->>'first_name',g.guest_first,'') ELSE '' END,
-    'nom',CASE WHEN g.contact_allowed THEN coalesce(nullif(p.last_name,''),u.raw_user_meta_data->>'last_name',g.guest_last,'') ELSE '' END,
-    'email',CASE WHEN g.contact_allowed THEN coalesce(u.email,g.guest_email,'') ELSE '' END,
-    'telephone',CASE WHEN g.contact_allowed THEN coalesce(nullif(to_jsonb(p)->>'phone_number',''),nullif(u.raw_user_meta_data->>'phone_number',''),'') ELSE '' END,
+    'prenom',CASE WHEN g.contact_allowed OR g.direct_access THEN coalesce(nullif(p.first_name,''),u.raw_user_meta_data->>'first_name',g.guest_first,'') ELSE '' END,
+    'nom',CASE WHEN g.contact_allowed OR g.direct_access THEN coalesce(nullif(p.last_name,''),u.raw_user_meta_data->>'last_name',g.guest_last,'') ELSE '' END,
+    'email',CASE WHEN g.contact_allowed OR g.direct_access THEN coalesce(u.email,g.guest_email,'') ELSE '' END,
+    'telephone',CASE WHEN g.contact_allowed OR g.direct_access THEN coalesce(nullif(to_jsonb(p)->>'phone_number',''),nullif(u.raw_user_meta_data->>'phone_number',''),'') ELSE '' END,
     'canReveal',g.contact_allowed,'isHighlighted',g.highlighted,'wantsPartnerRecontact',g.wants_partner_recontact,
     'source',CASE WHEN cardinality(g.channels)=1 THEN g.channels[1] ELSE 'multiple' END,
     'channels',to_jsonb(g.channels),'origin',CASE WHEN g.natural AND g.sponsored THEN 'mixed' WHEN g.natural THEN 'natural' ELSE 'sponsored' END,
     'actions',g.actions,'inscrit_le',g.created_at,'status',coalesce(s.status,'nouveau'),'note',coalesce(s.note,''),
     'revealed',g.contact_allowed AND EXISTS(SELECT 1 FROM public.school_lead_reveals rv WHERE rv.company_id=p_company AND rv.lead_key=g.lead_key),
-    'detailedAllowed',g.detailed_allowed,
-    'genre',CASE WHEN g.questionnaire THEN p.gender ELSE '' END,'age',CASE WHEN g.questionnaire THEN p.age END,
-    'departement',CASE WHEN g.questionnaire THEN coalesce(g.extra->>'orientation_department_name',p.department) ELSE '' END,
-    'classe_actuelle',CASE WHEN g.questionnaire OR g.detailed_allowed THEN coalesce(g.extra->>'orientation_school_level','') ELSE '' END,
-    'niveau_vise',CASE WHEN g.questionnaire THEN g.extra->>'orientation_target_level' ELSE '' END,
-    'budget',CASE WHEN g.questionnaire THEN g.extra->>'orientation_budget' ELSE '' END,
-    'moyenne',CASE WHEN g.questionnaire THEN g.extra->>'orientation_grade_confidence' ELSE '' END,
-    'preference_geo',CASE WHEN g.questionnaire THEN g.extra->>'orientation_study_location' ELSE '' END,
-    'matieres_fortes',CASE WHEN g.questionnaire THEN g.extra->>'orientation_strong_subjects' ELSE '' END,
+    'detailedAllowed',g.detailed_allowed OR g.direct_access,'directProfileAccess',g.direct_access,
+    'genre',CASE WHEN g.questionnaire THEN p.gender ELSE '' END,
+    'age',CASE WHEN g.questionnaire OR g.direct_access THEN p.age END,
+    'departement',CASE WHEN g.questionnaire OR g.direct_access THEN coalesce(g.extra->>'orientation_department_name',p.department) ELSE '' END,
+    'classe_actuelle',CASE WHEN g.questionnaire OR g.detailed_allowed OR g.direct_access THEN coalesce(g.extra->>'orientation_school_level','') ELSE '' END,
+    'niveau_vise',CASE WHEN g.questionnaire OR g.direct_access THEN g.extra->>'orientation_target_level' ELSE '' END,
+    'budget',CASE WHEN g.questionnaire OR g.direct_access THEN g.extra->>'orientation_budget' ELSE '' END,
+    'moyenne',CASE WHEN g.questionnaire OR g.direct_access THEN g.extra->>'orientation_grade_confidence' ELSE '' END,
+    'preference_geo',CASE WHEN g.questionnaire OR g.direct_access THEN g.extra->>'orientation_study_location' ELSE '' END,
+    'matieres_fortes',CASE WHEN g.questionnaire OR g.direct_access THEN g.extra->>'orientation_strong_subjects' ELSE '' END,
     'formations_choisies_ecole',(SELECT string_agg(DISTINCT a->>'title',' / ' ORDER BY a->>'title') FROM jsonb_array_elements(g.actions) a),
     'nb_demandes_infos_ecole',jsonb_array_length(g.actions))
   FROM info g LEFT JOIN public.profiles p ON p.id=g.user_id LEFT JOIN auth.users u ON u.id=g.user_id
@@ -211,5 +252,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.school_record_orientation_recommendations(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.school_record_orientation_recommendations(uuid,uuid,jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.school_set_recommendation_sharing(uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.school_set_recommendation_sharing(uuid,boolean) TO service_role;
 
 COMMIT;

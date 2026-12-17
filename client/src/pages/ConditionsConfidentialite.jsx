@@ -16,9 +16,9 @@ export default function ConditionsConfidentialite() {
         <header className="legal-page__hero">
           <p className="legal-page__eyebrow">Documents contractuels</p>
           <h1>CGU, CGV &amp; Politique de confidentialité</h1>
-          <p className="legal-page__updated">Dernière mise à jour : 13 octobre 2025</p>
+          <p className="legal-page__updated">Dernière mise à jour : 17 décembre 2026</p>
           <p className="legal-page__intro">
-            Nous avons regroupé l'ensemble des informations légales et contractuelles relatives à l'utilisation de la plateforme Zélia. Vous trouverez ci-dessous les conditions générales d'utilisation (CGU), les conditions générales de vente (CGV) applicables aux offres payantes, ainsi que notre politique de confidentialité conforme au RGPD.
+            Cette page présente les conditions d’utilisation de Zélia, les conditions de vente aux établissements et la politique de confidentialité, notamment les règles de partage du dossier d’orientation.
           </p>
         </header>
 
@@ -44,6 +44,7 @@ export default function ConditionsConfidentialite() {
               "Aucun contenu vidéo ou média externe n'est hébergé directement par les utilisateurs." ]} />
             <SectionBlock title="6. Données personnelles" content={[
               "Les données sont collectées et traitées conformément à la Politique de confidentialité décrite ci-après.",
+              "Accepter les CGU n’active pas le partage du dossier avec les écoles recommandées. L’élève peut refuser ce partage, ou le retirer dans Profil → Mes autorisations, et continuer à utiliser son bilan.",
               "Les utilisateurs disposent d'un droit d'accès, de rectification, d'opposition et de suppression de leurs données." ]} />
             <SectionBlock title="7. Sécurité et modération" content={[
               "L'équipe Zélia met en place des mesures pour garantir un environnement respectueux.",
@@ -67,7 +68,7 @@ export default function ConditionsConfidentialite() {
             </p>
             <SectionBlock title="1. Objet des prestations et description du service" content={[
               "Les présentes CGV ont pour objet de définir les conditions contractuelles, financières et juridiques dans lesquelles zélia fournit à l'Établissement son service B2B d’intermédiation et de transmission de profils de prospects (« leads »).",
-              "zélia fournit une plateforme web d'orientation gamifiée pour les jeunes de 15 à 25 ans. Dans le cadre de ce parcours, et uniquement lorsque l'élève a formellement et explicitement consenti via une case à cocher (« opt-in ») à la transmission de ses données aux écoles recommandées, zélia transmet les données dudit profil à l'Établissement partenaire.",
+              "L’affichage d’une formation peut générer un lead dans l’espace de l’Établissement qui y est rattaché. Sans autorisation de l’élève, cette recommandation n’ouvre pas l’accès à son nom, à ses coordonnées ou à son dossier. L’Établissement ne peut consulter le dossier détaillé que si une autorisation spécifique couvre ce partage.",
               "Le service se limite strictement à la mise en relation technique : il appartient exclusivement à l’Établissement de prendre contact par la suite avec les élèves transmis afin de poursuivre les démarches de recrutement ou d'inscription." ]} />
             <SectionBlock title="2. Processus de commande et contractualisation" content={[
               "Les offres et modalités de tarification des prestations de zélia (volume de leads, critères de ciblage, récurrence) sont formalisées par le biais d'un bon de commande écrit, d'un devis ou d'un contrat de partenariat direct signé entre zélia et l'Établissement.",
@@ -90,9 +91,9 @@ export default function ConditionsConfidentialite() {
               "En tout état de cause, si la responsabilité de zélia devait être engagée par l'Établissement, le montant total des indemnités à la charge de zélia sera strictement limité et plafonné aux sommes effectivement payées par l'Établissement à zélia au cours des trois (3) derniers mois précédant le fait générateur du litige." ]} />
             <SectionBlock title="6. Protection des données personnelles (Conformité RGPD B2B)" content={[
               "La transmission des données des élèves de la plateforme zélia vers l'Établissement s'effectue dans le strict respect du Règlement Général sur la Protection des Données (RGPD) et de la loi Informatique et Libertés.",
-              "Base légale : zélia s'engage à ne transmettre à l'Établissement que les profils des élèves ayant formellement exprimé leur consentement préalable (opt-in) via la case à cocher prévue à cet effet sur la plateforme. zélia conserve la preuve de ce consentement.",
-              "Responsabilité autonome : Dès la réception et le téléchargement des données des élèves par l'Établissement, ce dernier devient Responsable Autonome du Traitement pour ses propres finalités de prospection, de sélection et d'inscription.",
-              "Obligations de l'Établissement : L'Établissement s'engage formellement à : Traiter les données reçues en totale conformité avec le RGPD ; Fournir aux élèves sa propre information relative au traitement des données dès le premier contact ; Respecter scrupuleusement les demandes d'accès, de rectification ou d'opposition (retrait de consentement) formulées par les élèves ; Ne jamais revendre, louer ou transférer à un tiers les données transmises par zélia.",
+              "Partage d’un dossier : il repose sur l’accord préalable, spécifique et facultatif de l’élève, distinct de l’acceptation des CGU. Zélia enregistre la version de l’autorisation ainsi que les dates d’activation et de retrait. Une recommandation affichée ou un vote ne remplace pas l’accord de partage avec les écoles recommandées.",
+              "Responsabilité autonome : pour ses propres usages des données reçues, notamment informer l’élève sur la formation concernée et gérer une éventuelle candidature, l’Établissement agit comme responsable de traitement indépendant.",
+              "Obligations de l’Établissement : limiter l’accès aux personnes habilitées et l’usage à la mise en relation et à la candidature concernées ; informer l’élève de ses propres traitements et permettre l’exercice de ses droits ; sécuriser les données, respecter les retraits et oppositions applicables et ne pas revendre ni louer les dossiers. Toute réutilisation, notamment à des fins commerciales distinctes, doit disposer de sa propre base légale.",
               "L'Établissement garantit zélia contre toute réclamation, contrôle de la CNIL ou action judiciaire d'un élève résultant d'un mauvais usage ou d'un traitement illicite des données personnelles par l'Établissement après leur transmission." ]} />
             <SectionBlock title="7. Propriété intellectuelle" content={[
               "L'accès aux services de zélia n'emporte aucune cession de droits de propriété intellectuelle au profit de l'Établissement. Tous les éléments de la plateforme zélia (algorithmes, interfaces, contenus pédagogiques, marques, logos, concepts gamifiés) demeurent la propriété exclusive de zélia.",
@@ -109,7 +110,7 @@ export default function ConditionsConfidentialite() {
               "EN CAS DE LITIGE ET À DÉFAUT D'ACCORD AMIABLE, COMPÉTENCE EXCLUSIVE EST ATTRIBUÉE AUX TRIBUNAUX DE STRASBOURG, NONOBSTANT PLURALITÉ DE DÉFENDEURS OU APPEL EN GARANTIE." ]} />
           </DocumentSection>
 
-          <DocumentSection title="Politique de Confidentialité (RGPD) – Plateforme zélia">
+          <DocumentSection id="confidentialite" title="Politique de Confidentialité (RGPD) – Plateforme zélia">
             <SectionBlock title="1. Responsable du traitement" content={[
               "Le responsable du traitement des données est : Monsieur Nicolas WIEGELE, agissant en qualité d'éditeur de la plateforme zélia. Email de contact : nicolas.wiegele@zelia.io" ]} />
             <SectionBlock title="2. Données collectées" content={[
@@ -117,7 +118,7 @@ export default function ConditionsConfidentialite() {
               "Données d’identification : nom, prénom, adresse email, âge, numéro de téléphone si fournis.",
               "Données d’usage et d'orientation : réponses aux quiz, préférences d’études, compétences ciblées, contenus des missions (CV, lettres de motivation générés), historiques des parcours.",
               "Interactions avec l'IA : historiques des conversations et données textuelles échangées avec l'IA conversationnelle.",
-              "Données techniques : adresse IP, logs de connexion, type de navigateur, données de consentement (horodatage de l'opt-in).",
+              "Données techniques et de suivi : adresse IP, journaux de connexion, type de navigateur, formations affichées ou évaluées, version et dates d’activation et de retrait des autorisations.",
               "Données audio : enregistrements des réponses vocales (uniquement si l’élève active et utilise cette fonctionnalité optionnelle pour la prise de parole)." ]} />
             <SectionBlock title="3. Finalités du traitement" content={[
               "Les données sont collectées et traitées pour les finalités explicites suivantes :",
@@ -125,12 +126,12 @@ export default function ConditionsConfidentialite() {
               "Générer des recommandations automatisées de métiers et d'études personnalisées (via l'usage d'outils d'intelligence artificielle).",
               "Assurer la mise en relation directe avec les établissements d'enseignement supérieur (écoles post-bac) partenaires, afin de permettre à ces derniers de recontacter l'élève pour l'accompagner dans son projet d'études.",
               "Assurer le bon fonctionnement technique, la sécurité et l’amélioration de la plateforme.",
-              "Communiquer with l’utilisateur concernant la gestion de son compte ou l'évolution des services.",
+              "Communiquer avec l’utilisateur concernant la gestion de son compte ou l’évolution des services.",
               "Réaliser des analyses statistiques anonymisées." ]} />
             <SectionBlock title="4. Base légale du traitement" content={[
-              "Le traitement des données repose sur :",
-              "Le consentement explicite de l’utilisateur : matérialisé par l'acceptation des CGU et, de manière spécifique et distincte, par le biais d'une case à cocher (« opt-in ») dédiée pour la transmission des données aux écoles partenaires.",
-              "L’accord parental ou des représentants légaux : requis pour les mineurs de moins de 15 ans conformément à la législation française sur la majorité numérique." ]} />
+              "La gestion du compte et la fourniture du bilan demandé reposent sur l’exécution du service ; la prévention des abus et la sécurité relèvent de l’intérêt légitime de Zélia.",
+              "Le partage facultatif du dossier avec les écoles recommandées repose sur un accord spécifique donné par une action distincte. Accepter les CGU, consulter son bilan ou voter sur une formation ne vaut pas accord pour ce partage.",
+              "En France, pour les services en ligne directement proposés aux mineurs, lorsqu’un traitement repose sur le consentement, avant 15 ans l’accord doit être donné conjointement par l’enfant et le ou les titulaires de l’autorité parentale. L’élève de moins de 15 ans ne peut pas activer seul le partage du dossier avec les écoles recommandées." ]} />
             <SectionBlock title="5. Durée de conservation" content={[
               "Les données personnelles de l'élève sont conservées pendant une durée de trois (3) ans à compter de la dernière activité de l’utilisateur sur son compte (par exemple, sa dernière connexion). À l'issue de ce délai, les données sont soit supprimées définitivement, soit anonymisées de manière irréversible à des fins statistiques." ]} />
             <SectionBlock title="6. Hébergement et Sous-traitance" content={[
@@ -138,12 +139,12 @@ export default function ConditionsConfidentialite() {
               "Pour l’optimisation des parcours et la pertinence des résultats d'orientation, zélia utilise des API d'intelligences artificielles tierces (telles que Gemini, Claude ou ChatGPT). zélia s'assure que ces passerelles techniques sont configurées de manière sécurisée et que les données transmises aux modèles ne sont pas réutilisées par ces tiers pour l'entraînement de leurs propres algorithmes." ]} />
             <SectionBlock title="7. Partage et transfert des données (Mise en relation)" content={[
               "Aucune donnée personnelle n’est vendue ou louée à des tiers à des fins de prospection publicitaire de masse.",
-              "Le dossier d’orientation détaillé comprend les coordonnées renseignées, le profil scolaire, les réponses au questionnaire et le bilan enregistré. Il est accessible aux écoles sollicitées uniquement si un accord explicite couvre ce partage. Un accord historique limité au contact ne donne pas automatiquement accès aux réponses détaillées.",
+              "Le dossier d’orientation comprend le nom, les coordonnées renseignées, le profil et les préférences scolaires, les réponses au questionnaire et le bilan enregistré. Avec l’autorisation facultative, les équipes habilitées des écoles rattachées aux formations recommandées et affichées peuvent le consulter directement dans leur espace pour informer l’élève et le recontacter au sujet de la formation. Aucun pouce haut n’est nécessaire. Pour les partenaires, seule l’offre de tête est sélectionnée automatiquement ; déplier les autres offres ne crée pas de nouveau partage.",
+              "Sans cette autorisation, l’affichage d’une recommandation ne fournit à l’école ni le nom, ni les coordonnées, ni le dossier détaillé : elle voit une fiche sans identité pour la formation concernée. Les demandes adressées à une école et les anciens accords restent distincts. Un pouce bas retire la recommandation de l’espace école ; ce retour apparaît seulement dans l’administration de Zélia et ne retire pas une demande indépendante déjà adressée à l’établissement.",
               "Sur une fiche formation, le formulaire « Demande d’informations » envoie à Zélia le nom, l’adresse e-mail, la formation concernée et le message renseigné. Avec un accord spécifique, ces seules informations sont aussi transmises à l’établissement indiqué pour qu’il puisse répondre, sans transmission du bilan.",
-              "L’inscription ne demande pas de numéro. Lorsque l’élève confirme son intérêt pour une ou plusieurs écoles partenaires dans le bilan, le numéro renseigné à cette étape est mis à la disposition de ces seules écoles pour leur permettre de le rappeler.",
-              "Le rappel avec un conseiller Zélia est facultatif et distinct du contact avec les écoles. Zélia utilise le créneau réservé et, si disponible, le numéro déjà donné lors du bilan. Si l’élève saisit un numéro pour le rendez-vous, il sert uniquement à cet appel et n’est pas transmis aux écoles. Aucun numéro n’est inclus dans le fichier d’agenda.",
-              "Le profil permet de retirer l’accord général ou de bloquer tout partage avec une école. Une autorisation donnée directement à une école est distincte de l’accord général. Le retrait bloque les nouvelles consultations et exportations concernées, mais ne rappelle pas les fichiers déjà téléchargés par un établissement.",
-              "Toutefois, les données d’identification et de profil de l’élève sont transmises aux établissements d'enseignement post-bac partenaires (les écoles recommandées), sous réserve stricte que l’élève ait coché la case de consentement lors de son inscription ou de son parcours. Dès réception de ces données, l'école partenaire devient Responsable Autonome de son propre traitement. Il lui appartient de contacter l'élève dans le respect du RGPD et de gérer les éventuelles demandes de retrait de consentement ou de suppression de données qui lui sont directement adressées." ]} />
+              "Le numéro de téléphone du profil est facultatif. Le numéro renseigné pour un rappel avec un conseiller Zélia sert uniquement à ce rendez-vous et n’est ni transmis aux écoles ni ajouté au fichier d’agenda.",
+              "Dans Profil → Mes autorisations, l’élève peut retirer séparément l’accord pour les écoles recommandées et celui pour les écoles sollicitées, ou bloquer tout partage avec un établissement. Le retrait ferme l’accès et les nouveaux exports couverts par cet accord, sans annuler les traitements déjà effectués ni rappeler les fichiers déjà téléchargés.",
+              "L’établissement qui reçoit des données est responsable des traitements qu’il réalise pour son propre compte. Pour les données qu’il a déjà reçues, l’élève peut aussi exercer ses droits auprès de cet établissement. Le bilan aide à s’orienter ; il ne décide pas d’une admission." ]} />
             <SectionBlock title="8. Droits des utilisateurs" content={[
               "Conformément à la réglementation européenne (RGPD) et à la loi Informatique et Libertés, chaque utilisateur (ou son représentant légal) dispose des droits suivants sur ses données :",
               "Droit d’accès, de rectification et de mise à jour.",
@@ -168,9 +169,9 @@ export default function ConditionsConfidentialite() {
   )
 }
 
-function DocumentSection({ title, children }) {
+function DocumentSection({ id, title, children }) {
   return (
-    <section className="legal-document">
+    <section className="legal-document" id={id}>
       <h2>{title}</h2>
       <div className="legal-document__blocks">{children}</div>
     </section>

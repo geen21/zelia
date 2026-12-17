@@ -62,8 +62,15 @@ async function prepare(viewport, options = {}) {
       state.calls.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), method: request.method(), body: request.postData() ? request.postDataJSON() : null })
       if (url.pathname.endsWith('/users/school-sharing/1')) { state.schoolBlocked = request.postDataJSON().blocked; return send({ saved: true }) }
       if (url.pathname.endsWith('/users/school-sharing')) {
-        if (request.method() === 'POST') { state.sharingGranted = request.postDataJSON().granted; return send({ saved: true }) }
-        return send({ consent: state.sharingGranted ? { version: 'orientation-dossier-v1', revoked_at: null } : null, schools: [{ id: 1, name: company.name, blocked: state.schoolBlocked }] })
+        if (request.method() === 'POST') {
+          const { granted, version } = request.postDataJSON()
+          if (version === 'orientation-recommendations-v1') state.recommendationSharingGranted = granted
+          else state.sharingGranted = granted
+          return send({ saved: true })
+        }
+        return send({ consent: state.sharingGranted ? { version: 'orientation-dossier-v1', revoked_at: null } : null,
+          recommendationConsent: state.recommendationSharingGranted ? { version: 'orientation-recommendations-v1', granted_at: '2026-12-17', revoked_at: null } : null,
+          schools: [{ id: 1, name: company.name, blocked: state.schoolBlocked }] })
       }
       if (url.pathname.endsWith('/users/profile')) return send({ profile: { id: uuid, first_name: 'Camille', last_name: 'Martin' } })
       if (url.pathname.endsWith('/users/me')) return send({ user })
@@ -480,12 +487,21 @@ try {
     await sharing.click()
     await expect(sharing).toBeChecked()
     await expect.poll(() => activation.state.sharingGranted).toBe(true)
+    const recommendedSharing = activation.page.getByRole('button', { name: 'Partager mon dossier avec les écoles recommandées' })
+    await expect(recommendedSharing).toHaveAttribute('aria-pressed', 'false')
+    await recommendedSharing.click()
+    await expect(recommendedSharing).toHaveAttribute('aria-pressed', 'true')
+    assert.equal(activation.state.recommendationSharingGranted, true)
     await activation.page.getByRole('button', { name: 'Retirer tout partage avec cette école' }).click()
     await expect(activation.page.getByRole('button', { name: 'Rétablir le partage' })).toBeVisible()
     assert.equal(activation.state.schoolBlocked, true)
     await sharing.click()
     await expect(sharing).not.toBeChecked()
     await expect.poll(() => activation.state.sharingGranted).toBe(false)
+    await expect(recommendedSharing).toHaveAttribute('aria-pressed', 'true')
+    await recommendedSharing.click()
+    await expect(recommendedSharing).toHaveAttribute('aria-pressed', 'false')
+    assert.equal(activation.state.recommendationSharingGranted, false)
     assert.deepEqual(activation.state.errors, [])
     await activation.context.close()
   }

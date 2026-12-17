@@ -398,6 +398,27 @@ test('dashboard SQL: consent, attribution, isolation, exact totals and replay', 
     assert.deepEqual([adminResult.leads[0].prenom, adminResult.leads[0].nom, adminResult.leads[0].email, adminResult.leads[0].canReveal],
       ['Alex', 'Exemple', '', false])
     assert.equal((await dashboard(2, { ...viewerScope, unmasked: true })).total, 0)
+    const shareRecommendations = async (granted) => (await db.query('SELECT school_set_recommendation_sharing($1,$2) companies', [viewer, granted])).rows[0].companies
+    await db.query('INSERT INTO profiles(id,age) VALUES($1,14)', [viewer])
+    await assert.rejects(shareRecommendations(true), /RECOMMENDATION_SHARING_MINIMUM_AGE/)
+    await db.query('UPDATE profiles SET age=15 WHERE id=$1', [viewer])
+    assert.deepEqual(await shareRecommendations(true), [1])
+    assert.deepEqual(await shareRecommendations(true), [], 'Retrying a grant does not change it or republish activity')
+    const shared = (await dashboard(1, { ...viewerScope, search: 'Alex Exemple' })).leads[0]
+    assert.equal(shared.directProfileAccess, true)
+    assert.equal(shared.detailedAllowed, true)
+    assert.equal(shared.isHighlighted, false, 'Consent does not count as a vote')
+    assert.equal(shared.revealed, false, 'Direct access must not create a CRM reveal')
+    assert.equal(redactLead(shared).email, 'viewer@example.com')
+    assert.equal((await dashboard(2, viewerScope)).total, 0)
+    await db.query('INSERT INTO school_sharing_blocks(user_id,company_id) VALUES($1,1)', [viewer])
+    assert.equal(await leadFor(1), undefined)
+    await db.query('DELETE FROM school_sharing_blocks WHERE user_id=$1', [viewer])
+    assert.deepEqual(await shareRecommendations(false), [1])
+    const revoked = await leadFor(1)
+    assert.equal(revoked.directProfileAccess, false)
+    assert.equal(revoked.detailedAllowed, false, 'Revoking the new scope restores anonymity even with an existing general agreement')
+    assert.equal(revoked.email, '')
 
     await vote({ ...secondaryOffer, requestMoreInformation: true, attemptId: undefined })
     assert.equal((await leadFor(1)).wantsPartnerRecontact, true)

@@ -16,7 +16,7 @@ export default function MentionsLegales() {
           <header className="legal-page__hero">
             <p className="legal-page__eyebrow">Mentions légales</p>
             <h1>Zélia</h1>
-            <p className="legal-page__updated">Dernière mise à jour : 13 octobre 2025</p>
+            <p className="legal-page__updated">Dernière mise à jour : 17 décembre 2026</p>
           </header>
 
           <div className="legal-page__sections">
@@ -48,6 +48,12 @@ export default function MentionsLegales() {
                 "Réclamations officielles : merci de préciser l'objet de la demande et les éléments probants."
               ]}
             />
+
+            <section className="legal-copy-card">
+              <h2>Protection des données personnelles</h2>
+              <p>Nicolas Wiegele est le responsable du traitement pour Zélia. Pour exercer vos droits ou poser une question, écrivez à <a href="mailto:nicolas.wiegele@zelia.io">nicolas.wiegele@zelia.io</a>.</p>
+              <p>Le partage du dossier avec les écoles recommandées est facultatif et révocable depuis <strong>Profil → Mes autorisations</strong>. La <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link> précise les données, les destinataires, les modalités de retrait et le droit de réclamation auprès de la CNIL.</p>
+            </section>
 
             <Section
               title="Propriété intellectuelle"

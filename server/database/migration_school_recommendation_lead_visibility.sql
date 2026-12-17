@@ -9,6 +9,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     ) ELSE lead END row
     FROM public.school_dashboard_rows(p_company) lead
     LEFT JOIN auth.users u ON p_filters->'unmasked'='true'::jsonb AND lead->'canReveal'='false'::jsonb
+      AND lead->'directProfileAccess' IS DISTINCT FROM 'true'::jsonb
       AND u.id=(lead->>'user_id')::uuid
     LEFT JOIN public.profiles p ON p.id=u.id
   ), filtered AS MATERIALIZED (
@@ -22,8 +23,8 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND (coalesce(p_filters->>'from','')='' OR (row->>'inscrit_le')::timestamptz >= (p_filters->>'from')::date)
       AND (coalesce(p_filters->>'to','')='' OR (row->>'inscrit_le')::timestamptz < (p_filters->>'to')::date+interval '1 day')
       AND (coalesce(p_filters->>'search','')='' OR concat_ws(' ',row->>'prenom',
-        CASE WHEN (row->>'revealed')::boolean OR p_filters->'unmasked'='true'::jsonb THEN row->>'nom' END,
-        CASE WHEN (row->>'revealed')::boolean OR p_filters->'unmasked'='true'::jsonb THEN row->>'email' END,
+        CASE WHEN row->'revealed'='true'::jsonb OR row->'directProfileAccess'='true'::jsonb OR p_filters->'unmasked'='true'::jsonb THEN row->>'nom' END,
+        CASE WHEN row->'revealed'='true'::jsonb OR row->'directProfileAccess'='true'::jsonb OR p_filters->'unmasked'='true'::jsonb THEN row->>'email' END,
         row->>'formations_choisies_ecole') ILIKE '%'||(p_filters->>'search')||'%')
       AND (coalesce(p_filters->>'niveauVise','')='' OR row->>'niveau_vise'=p_filters->>'niveauVise')
       AND (coalesce(p_filters->>'budget','')='' OR row->>'budget'=p_filters->>'budget')

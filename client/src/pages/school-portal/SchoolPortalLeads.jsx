@@ -99,7 +99,7 @@ export default function SchoolPortalLeads() {
               ? <span className="sp-badge sp-badge-liked"><PiThumbsUpFill aria-hidden="true" />Super Actif</span>
               : <span className="sp-badge sp-badge-status-converti">Actif</span>)}
             {lead.wantsPartnerRecontact && <span className="sp-badge sp-badge-recontact"><PiPhone aria-hidden="true" /> Souhaite être recontacté</span>}
-            {!lead.revealed && lead.canReveal !== false && !readOnly && <div className="sp-cell-actions"><button className="sp-btn sp-btn-sm" disabled={saving || loading} onClick={() => mutate(() => api.reveal(lead.leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler</button></div>}
+            {!lead.revealed && !lead.directProfileAccess && lead.canReveal !== false && !readOnly && <div className="sp-cell-actions"><button className="sp-btn sp-btn-sm" disabled={saving || loading} onClick={() => mutate(() => api.reveal(lead.leadKey), 'Contact révélé.')}><PiLockKey aria-hidden="true" />Révéler</button></div>}
           </div></div></td>
           <td data-label="Formation / projet"><LeadFormations lead={lead} /><span className="sp-cell-secondary">{formatSchoolLevel(lead.classe_actuelle) || 'Niveau non renseigné'} · {lead.budget || 'Budget non renseigné'}</span></td>
           <td data-label="Origine"><span className={`sp-badge sp-badge-${lead.origin}`}>{ORIGIN_LABELS[lead.origin] || ORIGIN_LABELS.unknown}</span><span className="sp-cell-secondary">{CHANNEL_LABELS[lead.source] || lead.source}</span></td>

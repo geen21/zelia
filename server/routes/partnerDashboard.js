@@ -3,10 +3,10 @@ import express from 'express'
 import rateLimit from 'express-rate-limit'
 import {
   accessibleCompany, auditPortal, checked, csvCell, dashboard, filtersFor, leadStatuses, notifyPortalLeads,
-  pageFor, portalError, portalHandler, readAll, redactLead, requireVerifiedMfa, SHARING_VERSION
+  pageFor, portalError, portalHandler, readAll, redactLead, requireVerifiedMfa, RECOMMENDATION_SHARING_VERSION, SHARING_VERSION
 } from '../utils/schoolDashboard.js'
 import { schoolInvitationEmail } from '../utils/emailTemplates.js'
-import { waitForSelectionActivity } from '../utils/selectionActivity.js'
+import { publishSelectionActivity, waitForSelectionActivity } from '../utils/selectionActivity.js'
 import { normalizePhoneNumber } from '../utils/userRegistration.js'
 import {
   activateSchoolGrimp, configureSchoolGrimp, disconnectSchoolGrimp, enqueueSchoolGrimpBackfill,
@@ -124,7 +124,8 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
     if (!baseLead) throw portalError('Lead introuvable ou partage retiré.', 404)
     let lead = baseLead
     let detail = null
-    if (lead.detailedAllowed && (lead.revealed || admin)) {
+    const canReadDetail = admin || lead.revealed || lead.directProfileAccess === true
+    if (lead.detailedAllowed && canReadDetail) {
       const [profile, answers, extraInfo, analysis] = await Promise.all([
         checked(db.from('profiles').select('first_name,last_name,age,department,school,phone_number').eq('id', lead.user_id).maybeSingle()),
         readAll(() => db.from('user_responses').select('id,question_id,response,questions(content)').eq('user_id', lead.user_id).eq('questionnaire_type', 'inscription').order('question_id').order('id')),
@@ -151,7 +152,7 @@ export function createPartnerDashboardRouter({ db, authenticateToken, admin = fa
         .eq('id', lead.leadKey.slice(8)).eq('recipient_company_id', req.school.id).is('sharing_withdrawn_at', null).maybeSingle())
       requestMessage = request?.message || ''
     }
-    res.json({ lead: redactLead(lead, admin), detail, requestMessage, detailLocked: lead.detailedAllowed && !lead.revealed && !admin })
+    res.json({ lead: redactLead(lead, admin), detail, requestMessage, detailLocked: lead.detailedAllowed && !canReadDetail })
   }))
   router.get('/catalog', portalHandler(async (req, res) => {
     const { limit, offset } = pageFor(req.query)
@@ -243,10 +244,11 @@ export function createSchoolSharingRouter({ db, authenticateToken }) {
   const router = express.Router()
   router.use(authenticateToken)
   router.get('/', portalHandler(async (req, res) => {
-    const [consent, links, events, blocks] = await Promise.all([
+    const [consent, recommendationConsent, links, events, blocks] = await Promise.all([
       checked(db.from('school_sharing_consents').select('version,granted_at,revoked_at').eq('user_id', req.user.id).maybeSingle()),
+      checked(db.from('school_recommendation_consents').select('version,granted_at,revoked_at').eq('user_id', req.user.id).maybeSingle()),
       readAll(() => db.from('school_catalog_links').select('company_id,source,formation_ref,companies(name)').order('source').order('formation_ref')),
-      readAll(() => db.from('school_portal_events').select('source,formation_ref,recipient_company_id,companies(name)').eq('user_id', req.user.id).eq('recommendation_only', false).order('event_key')),
+      readAll(() => db.from('school_portal_events').select('source,formation_ref,recipient_company_id,companies(name)').eq('user_id', req.user.id).order('event_key')),
       readAll(() => db.from('school_sharing_blocks').select('company_id,companies(name)').eq('user_id', req.user.id).order('company_id'))
     ])
     const eventKeys = new Set(events.filter((event) => event.recipient_company_id == null).map((event) => `${event.source}:${event.formation_ref}`))
@@ -257,11 +259,22 @@ export function createSchoolSharingRouter({ db, authenticateToken }) {
     ]
     const schools = [...new Map(recipients.map((recipient) => [String(recipient.company_id),
       { id: recipient.company_id, name: recipient.companies?.name, blocked: blocks.some((block) => String(block.company_id) === String(recipient.company_id)) }])).values()]
-    res.json({ consent, schools })
+    res.json({ consent, recommendationConsent, schools })
   }))
   router.post('/', portalHandler(async (req, res) => {
-    if (req.body.version !== SHARING_VERSION || typeof req.body.granted !== 'boolean') throw portalError('Confirmation de partage invalide.')
-    await checked(db.rpc('school_set_sharing', { p_user: req.user.id, p_granted: req.body.granted }))
+    const { granted, version } = req.body || {}
+    if (![SHARING_VERSION, RECOMMENDATION_SHARING_VERSION].includes(version) || typeof granted !== 'boolean') throw portalError('Confirmation de partage invalide.')
+    const args = { p_user: req.user.id, p_granted: granted }
+    if (version === RECOMMENDATION_SHARING_VERSION) {
+      const { data: recipients, error } = await db.rpc('school_set_recommendation_sharing', args)
+      if (error?.message === 'RECOMMENDATION_SHARING_MINIMUM_AGE') {
+        throw portalError('Tu ne peux pas activer ce partage seul avant 15 ans.')
+      }
+      if (error) throw error
+      if (recipients.length) publishSelectionActivity(recipients)
+    } else {
+      await checked(db.rpc('school_set_sharing', args))
+    }
     res.json({ saved: true })
   }))
   router.post('/:companyId', portalHandler(async (req, res) => {
@@ -269,6 +282,7 @@ export function createSchoolSharingRouter({ db, authenticateToken }) {
     const companyId = identifier(req.params.companyId)
     if (req.body.blocked) await checked(db.from('school_sharing_blocks').upsert({ user_id: req.user.id, company_id: companyId }))
     else await checked(db.from('school_sharing_blocks').delete().eq('user_id', req.user.id).eq('company_id', companyId))
+    publishSelectionActivity([companyId])
     res.json({ saved: true })
   }))
   return router

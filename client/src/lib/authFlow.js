@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { usersAPI } from './api'
-import { SCHOOL_SHARING_VERSION } from './schoolSharing'
+import { RECOMMENDATION_SHARING_VERSION, SCHOOL_SHARING_VERSION } from './schoolSharing'
 import { currentProgressAnswers } from './orientationBank.js'
 import { readOrientationAttempt } from './orientationAttempt.js'
 import { getDepartmentCodes } from './departments.js'
@@ -136,7 +136,7 @@ export function clearOnboardingCache() {
   localStorage.removeItem(AUTH_AFTER_KEY)
 }
 
-export async function persistAuthSessionAndOnboarding({ after = '', profileData = null } = {}) {
+export async function persistAuthSessionAndOnboarding({ after = '', profileData = null, recommendationSharing } = {}) {
   const { data } = await supabase.auth.getSession()
   const session = data?.session
   if (!session?.access_token) throw new Error('Session Supabase introuvable')
@@ -180,6 +180,10 @@ export async function persistAuthSessionAndOnboarding({ after = '', profileData 
   if (cache.registrationConsent?.accept_data_transfer === true && cache.registrationConsent.sharing_version === SCHOOL_SHARING_VERSION) {
     const response = await usersAPI.setSchoolSharing({ granted: true, version: SCHOOL_SHARING_VERSION })
     if (response?.data?.saved !== true) throw new Error("L'accord de partage n'a pas été enregistré. Réessaie pour continuer.")
+  }
+  if (typeof recommendationSharing === 'boolean') {
+    const response = await usersAPI.setSchoolSharing({ granted: recommendationSharing, version: RECOMMENDATION_SHARING_VERSION })
+    if (response?.data?.saved !== true) throw new Error("Le choix de partage avec les écoles recommandées n'a pas été enregistré. Réessaie.")
   }
   const microEntries = buildMicroProfileEntries({
     ...cache.microProfile,

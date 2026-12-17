@@ -285,13 +285,24 @@ test('user registration no longer requires a phone; existing clients can still s
           first_name: 'Alex',
           last_name: 'Dupont',
           department: '69'
-      }))
+      }, { acceptDataTransfer: false }))
     })
     assert.equal(withoutPhoneRes.status, 201)
     const userWithoutPhone = (await withoutPhoneRes.json()).user
     assert.equal(fixture.createdUsers.length, 2)
     assert.equal(Object.hasOwn(fixture.createdUsers[1].user_metadata, 'phone_number'), false)
-    assert.equal((await fixture.pg.query('SELECT phone_number FROM profiles WHERE id=$1', [userWithoutPhone.id])).rows[0].phone_number, '')
+    assert.equal(fixture.createdUsers[1].user_metadata.accept_data_transfer, false)
+    assert.deepEqual((await fixture.pg.query('SELECT phone_number, contact_preference FROM profiles WHERE id=$1', [userWithoutPhone.id])).rows[0],
+      { phone_number: '', contact_preference: false })
+
+    const withoutTerms = await fetch(`${fixture.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(registrationBody('without-terms@example.com', {}, { acceptTerms: false }))
+    })
+    assert.equal(withoutTerms.status, 400)
+    assert.equal((await withoutTerms.json()).code, 'CONSENT_REQUIRED')
+    assert.equal(fixture.createdUsers.length, 2)
 
     // Verify authenticated RLS & column-level GRANTs allow updating phone_number
     await fixture.pg.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userWithPhoneId])

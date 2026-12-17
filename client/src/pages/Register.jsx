@@ -4,7 +4,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { PiArrowLeft } from 'react-icons/pi'
 import { supabase } from '../lib/supabase'
-import { usersAPI } from '../lib/api'
 import {
   buildProfileFromSupabaseUser,
   getOnboardingCache,
@@ -12,7 +11,6 @@ import {
   rememberRegistrationConsent
 } from '../lib/authFlow'
 import './Login.css'
-import { RECOMMENDATION_SHARING_VERSION, SCHOOL_SHARING_VERSION } from '../lib/schoolSharing'
 import { ZELIA_LOGO_SRC } from '../lib/brandAssets.js'
 import { DEPARTMENTS, getDepartmentCodes } from '../lib/departments.js'
 import { isValidPhoneNumber, normalizePhoneNumber } from '../lib/phoneNumber.js'
@@ -41,9 +39,7 @@ export default function Register() {
   const [departmentCode, setDepartmentCode] = useState(() => {
     try { return JSON.parse(localStorage.getItem('registration_department') || '{}')?.code || '' } catch { return '' }
   })
-  const [acceptTerms, setAcceptTerms] = useState(false)
   const [shareWithRecommendations, setShareWithRecommendations] = useState(false)
-  const acceptDataTransfer = acceptTerms
   const [createdAccountEmail, setCreatedAccountEmail] = useState(() => localStorage.getItem('pending_registration_email') || '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState('')
@@ -69,16 +65,6 @@ export default function Register() {
     }
   }
 
-  function persistRegistrationBasics() {
-    persistDepartment()
-    rememberRegistrationConsent({
-      accept_terms: acceptTerms,
-      accept_data_transfer: acceptDataTransfer,
-      sharing_version: SCHOOL_SHARING_VERSION,
-      terms_accepted_at: new Date().toISOString()
-    })
-  }
-
   function normalizedIdentity() {
     return {
       firstName: String(identity.firstName || '').trim(),
@@ -100,11 +86,6 @@ export default function Register() {
       setError('Indique un numéro de téléphone valide ou laisse ce champ vide.')
       return null
     }
-    if (!acceptTerms) {
-      setError('Accepte les conditions du service et le partage avec les écoles que tu sollicites pour continuer.')
-      return null
-    }
-    persistRegistrationBasics()
     return completeIdentity
   }
 
@@ -127,6 +108,12 @@ export default function Register() {
     trackSiteEvent('registration_started', analyticsContext)
 
     try {
+      persistDepartment()
+      rememberRegistrationConsent({
+        accept_terms: true,
+        accept_data_transfer: false,
+        terms_accepted_at: new Date().toISOString()
+      })
       const onboardingCache = getOnboardingCache()
       const normalizedPhone = normalizePhoneNumber(phoneNumber)
       const userData = {
@@ -139,22 +126,20 @@ export default function Register() {
         } : {}),
         ...(registrationStudyLocation ? { study_location: registrationStudyLocation } : {}),
         study_departments: getDepartmentCodes(cache.microProfile?.study_department),
-        ...(normalizedPhone ? { phone_number: normalizedPhone } : {}),
-        accept_data_transfer: acceptDataTransfer,
-        accept_terms: acceptTerms,
-        termsAcceptedAt: new Date().toISOString()
+        ...(normalizedPhone ? { phone_number: normalizedPhone } : {})
       }
 
-      if (createdAccountEmail !== email.trim().toLowerCase()) {
+      const registeredEmail = email.trim().toLowerCase()
+      const retryingRegistration = createdAccountEmail === registeredEmail
+      if (!retryingRegistration) {
         await axios.post('/api/auth/register', {
           email,
           password,
           userData,
           avatarData: onboardingCache.avatarData,
-          acceptTerms,
-          acceptDataTransfer
+          acceptTerms: true,
+          acceptDataTransfer: false
         })
-        const registeredEmail = email.trim().toLowerCase()
         localStorage.setItem('pending_registration_email', registeredEmail)
         setCreatedAccountEmail(registeredEmail)
       }
@@ -164,25 +149,14 @@ export default function Register() {
 
       const target = await persistAuthSessionAndOnboarding({
         after,
+        recommendationSharing: retryingRegistration || shareWithRecommendations ? shareWithRecommendations : undefined,
         profileData: buildProfileFromSupabaseUser(signInData.user, {
           first_name: completeIdentity.firstName,
           last_name: completeIdentity.lastName,
-          contact_preference: acceptDataTransfer,
           ...(needsRegistrationDepartment && selectedDepartment.code ? { department: selectedDepartment.code } : {}),
-          ...(normalizedPhone ? { phone_number: normalizedPhone } : {}),
-          institution_data: {
-            profile_type: 'student',
-            ...(needsRegistrationDepartment && selectedDepartment.name ? { department_name: selectedDepartment.name } : {}),
-            accept_terms: acceptTerms,
-            accept_data_transfer: acceptDataTransfer,
-            terms_accepted_at: userData.termsAcceptedAt
-          }
+          ...(normalizedPhone ? { phone_number: normalizedPhone } : {})
         })
       })
-      const { data: sharing } = await usersAPI.setSchoolSharing({
-        granted: shareWithRecommendations, version: RECOMMENDATION_SHARING_VERSION
-      })
-      if (sharing?.saved !== true) throw new Error("L'autorisation pour les écoles recommandées n'a pas été enregistrée. Réessaie.")
       if (after === 'orientation-analysis' || hasOrientationCache) {
         localStorage.setItem(ORIENTATION_PROFILE_IDENTITY_KEY, JSON.stringify(completeIdentity))
         localStorage.setItem(ORIENTATION_PROFILE_IDENTITY_COMPLETE_KEY, 'true')
@@ -297,19 +271,12 @@ export default function Register() {
 
           <div className="register-consent">
             <label className="register-consent-row">
-              <input type="checkbox" required checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
+              <input type="checkbox" checked={shareWithRecommendations} onChange={(event) => setShareWithRecommendations(event.target.checked)} />
               <span>
-                J'accepte les <Link to="/legal/conditions">conditions du service et la politique de confidentialité</Link> (obligatoire).
-                <small>J'autorise les écoles que je sollicite à recevoir mes coordonnées, mon profil scolaire, mes réponses au questionnaire et mon bilan d’orientation pour me recontacter. Je peux retirer cet accord depuis mon profil.</small>
+                Je confirme avoir au moins 15 ans et j’autorise les écoles recommandées à recevoir mes coordonnées, mon profil scolaire, mes réponses et mon bilan, même sans vote (facultatif, révocable depuis mon profil).
               </span>
             </label>
-            <p className="register-consent-note">
-              Dès 15 ans, tu peux autoriser les écoles recommandées à consulter tes coordonnées, ton profil scolaire, tes réponses et ton bilan, même sans vote.{' '}
-              <button type="button" aria-label="Autoriser le partage avec les écoles recommandées" aria-pressed={shareWithRecommendations}
-                onClick={() => setShareWithRecommendations((granted) => !granted)}>
-                {shareWithRecommendations ? 'Autorisé · Annuler' : 'Autoriser (facultatif)'}
-              </button>
-            </p>
+            <p className="register-terms">En validant mon inscription, j’accepte les <Link to="/legal/conditions">conditions du service</Link> et je reconnais avoir lu la <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link>.</p>
           </div>
 
           {error && <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>}

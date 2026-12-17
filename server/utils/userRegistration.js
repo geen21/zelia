@@ -87,8 +87,11 @@ export function validateRegistrationRequest(body = {}) {
   if (password.length < 6 || password.length > 128) {
     throw registrationError('Le mot de passe doit contenir entre 6 et 128 caractères.', 'INVALID_PASSWORD')
   }
-  if (body.acceptTerms !== true || body.acceptDataTransfer !== true) {
-    throw registrationError('Tu dois accepter les conditions et le partage demandé.', 'CONSENT_REQUIRED')
+  if (body.acceptTerms !== true) {
+    throw registrationError('Tu dois accepter les conditions du service.', 'CONSENT_REQUIRED')
+  }
+  if (body.acceptDataTransfer !== undefined && typeof body.acceptDataTransfer !== 'boolean') {
+    throw registrationError('Le choix de partage est invalide.', 'INVALID_CONSENT')
   }
   const userData = isPlainObject(body.userData) ? body.userData : {}
   const requestedProfileType = String(userData.profile_type || 'student').trim().toLowerCase()
@@ -139,6 +142,7 @@ export function validateRegistrationRequest(body = {}) {
     password,
     firstName,
     lastName,
+    acceptDataTransfer: body.acceptDataTransfer === true,
     age,
     department,
     departmentName: DEPARTMENTS.find(([code]) => code === department)?.[1] || '',
@@ -188,7 +192,7 @@ export function createRegisterHandler({
         school: registration.school,
         ...(registration.phoneNumber ? { phone_number: registration.phoneNumber } : {}),
         accept_terms: true,
-        accept_data_transfer: true,
+        accept_data_transfer: registration.acceptDataTransfer,
         terms_accepted_at: termsAcceptedAt,
         ...(registration.studyLocation ? { study_location: registration.studyLocation } : {}),
         ...(registration.studyDepartments.length ? { study_departments: registration.studyDepartments } : {}),
@@ -217,6 +221,17 @@ export function createRegisterHandler({
       }
 
       const db = supabaseAdmin
+      if (!registration.acceptDataTransfer) {
+        const { error } = await db.from('profiles').update({ contact_preference: false }).eq('id', createdUserId)
+        if (error) {
+          console.error('Registration contact preference save failed:', error.code || error.name)
+          await deleteIncompleteRegistration(supabaseAdmin, createdUserId)
+          return res.status(503).json({
+            error: 'Le choix de partage n’a pas pu être enregistré. Réessaie.',
+            code: 'CONTACT_PREFERENCE_UNAVAILABLE'
+          })
+        }
+      }
       try {
         const { data: profileCheck } = await db
           .from('profiles')
@@ -246,6 +261,7 @@ export function createRegisterHandler({
                 age: registration.age,
                 department: registration.department,
                 school: registration.school,
+                contact_preference: registration.acceptDataTransfer,
                 ...profileFallbackUpdates,
                 updated_at: updatedAt
               })

@@ -331,20 +331,13 @@
   margin-top: 2px;
   accent-color: var(--ui-violet);
 }
-.register-consent-row a {
+.register-consent a {
   color: var(--ui-violet);
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.register-consent-row small {
-  display: block;
-  margin-top: 8px;
-  color: var(--ui-muted);
-  font-size: inherit;
-}
-.register-consent-note { margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
-.register-consent-note button { padding: 2px 0; border: 0; background: none; color: var(--ui-violet); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.register-terms { margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
 .register-submit {
   width: 100%;
   min-width: 0 !important;
@@ -398,7 +391,6 @@
   }
   .register-consent { padding: 10px; gap: 8px; }
   .register-consent-row { margin: 0; }
-  .register-consent-row small { margin-top: 4px; }
   .register-page .auth-switch { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

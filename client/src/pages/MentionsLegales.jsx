@@ -52,7 +52,7 @@ export default function MentionsLegales() {
             <section className="legal-copy-card">
               <h2>Protection des données personnelles</h2>
               <p>Nicolas Wiegele est le responsable du traitement pour Zélia. Pour exercer vos droits ou poser une question, écrivez à <a href="mailto:nicolas.wiegele@zelia.io">nicolas.wiegele@zelia.io</a>.</p>
-              <p>Le partage du dossier avec les écoles recommandées est facultatif et révocable depuis <strong>Profil → Mes autorisations</strong>. La <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link> précise les données, les destinataires, les modalités de retrait et le droit de réclamation auprès de la CNIL.</p>
+              <p>Le partage du dossier avec les écoles recommandées est facultatif, y compris à l’inscription. Il s’active et se désactive depuis <strong>Profil → Mes autorisations</strong>. La <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link> précise les données, les destinataires, les modalités de retrait et le droit de réclamation auprès de la CNIL.</p>
             </section>
 
             <Section

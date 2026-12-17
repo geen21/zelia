@@ -1219,7 +1219,7 @@ async function verifyQuestionnaire() {
         assert.equal(Object.hasOwn(state.registrations[0], 'newsletterOptIn'), false)
         assert.equal(Object.hasOwn(state.registrations[0].userData, 'gender'), false)
         assert.equal(Object.hasOwn(state.registrations[0].userData, 'newsletter_opt_in'), false)
-        assert.deepEqual(state.sharing[0], { granted: true, version: 'orientation-dossier-v1' })
+        assert.deepEqual(state.sharing, [{ granted: true, version: 'orientation-recommendations-v1' }])
         releaseAnalysis()
         await expect(page.getByRole('button', { name: 'Continuer', exact: true })).toBeEnabled()
       }
@@ -1240,19 +1240,17 @@ async function verifyQuestionnaire() {
       await expect(page.getByLabel('Département', { exact: true })).toBeVisible()
       await expect(page.getByLabel('Genre', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Je souhaite recevoir les nouveautés Zélia par email (facultatif).')).toHaveCount(0)
-      const recommendationSharing = page.getByRole('button', { name: 'Autoriser le partage avec les écoles recommandées' })
       await expect(checkboxes).toHaveCount(1)
-      await expect(recommendationSharing).toHaveAttribute('aria-pressed', 'false')
-      await expect(checkboxes.nth(0)).not.toBeChecked()
+      const recommendationSharing = page.getByRole('checkbox', { name: /Je confirme avoir au moins 15 ans/ })
+      await expect(recommendationSharing).not.toBeChecked()
+      await expect(page.getByText('En validant mon inscription', { exact: false })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Tout valider' })).toHaveCount(0)
       const registrationPhone = failure === null ? ' 06 12 34 56 78 ' : ''
       await fillRegistration(page, { phone: registrationPhone })
       await page.screenshot({ path: join(output, `registration-${failure || 'success'}.png`) })
-      await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
-      assert.equal(state.registrations.length, 0)
-      assert.equal(await checkboxes.nth(0).evaluate((input) => input.validity.valueMissing), true)
-      await checkboxes.nth(0).check()
-      if (failure === 'sharing') await recommendationSharing.click()
+      assert.equal(await recommendationSharing.evaluate((input) => input.required), false)
+      const sharesRecommendations = failure === 'sharing'
+      if (sharesRecommendations || failure === 'invalid-sharing') await recommendationSharing.check()
       state.failProfile = failure === 'profile'
       state.failSharing = failure === 'sharing'
       state.invalidSharing = failure === 'invalid-sharing'
@@ -1269,10 +1267,10 @@ async function verifyQuestionnaire() {
           await openJourneyPage(page)
           await expect(page.getByLabel('Email', { exact: true })).toHaveValue('camille@example.com')
           await fillRegistration(page, { phone: registrationPhone })
-          await page.getByRole('checkbox').first().check()
-          await expect(recommendationSharing).toHaveAttribute('aria-pressed', 'false')
-          await recommendationSharing.click()
+          await expect(recommendationSharing).not.toBeChecked()
+          await recommendationSharing.check()
         }
+        if (failure === 'invalid-sharing') await recommendationSharing.uncheck()
         await page.getByRole('button', { name: 'Réessayer et continuer' }).click()
       }
       await expect(page).toHaveURL(`${base}/orientation`)
@@ -1280,7 +1278,7 @@ async function verifyQuestionnaire() {
       assert.equal(state.registrations.length, 1, 'Retry must not create a second account.')
       const registration = state.registrations[0]
       assert.equal(registration.acceptTerms, true)
-      assert.equal(registration.acceptDataTransfer, true)
+      assert.equal(registration.acceptDataTransfer, false)
       assert.deepEqual(registration.userData.study_departments, [])
       assert.equal(Object.hasOwn(registration, 'newsletterOptIn'), false)
       assert.equal(registration.userData.phone_number, registrationPhone ? '06 12 34 56 78' : undefined)
@@ -1289,16 +1287,19 @@ async function verifyQuestionnaire() {
       const profile = state.profiles.findLast((item) => item.institution_data?.accept_terms)
       assert.equal(profile.phone_number, registrationPhone ? '06 12 34 56 78' : undefined)
       assert.equal(Object.hasOwn(profile, 'gender'), false)
-      assert.equal(profile.institution_data.accept_data_transfer, true)
+      assert.equal(profile.institution_data.accept_data_transfer, false)
+      assert.equal(profile.contact_preference, false)
       assert.equal(Object.hasOwn(profile.institution_data, 'newsletter_opt_in'), false)
       assert.ok(Number.isFinite(Date.parse(profile.institution_data.terms_accepted_at)))
-      assert.deepEqual(state.sharing.slice(-2), [
-        { granted: true, version: 'orientation-dossier-v1' },
-        { granted: failure === 'sharing', version: 'orientation-recommendations-v1' }
-      ])
+      if (failure) {
+        assert.deepEqual(state.sharing.at(-1), { granted: sharesRecommendations, version: 'orientation-recommendations-v1' })
+      } else {
+        assert.deepEqual(state.sharing, [], 'An unchecked box does not need a sharing request to create the account.')
+      }
+      assert.ok(state.sharing.every(({ version }) => version === 'orientation-recommendations-v1'), 'Registration must not grant the legacy agreement.')
       assert.equal(await page.evaluate(() => localStorage.getItem('pending_registration_email')), null)
       assert.deepEqual(state.errors, [])
-      console.log(`registration-${failure || 'success'}: optional recommendation sharing, persisted agreements and recovery verified.`)
+      console.log(`registration-${failure || 'success'}: single checkbox, scoped agreement and recovery verified.`)
     } finally {
       releaseAnalysis()
       await context.close()

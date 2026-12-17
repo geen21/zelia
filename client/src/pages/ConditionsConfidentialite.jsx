@@ -26,7 +26,7 @@ export default function ConditionsConfidentialite() {
           <DocumentSection title="Conditions Générales d'Utilisation (CGU)">
             <SectionBlock title="1. Objet" content={[
               "Les présentes CGU définissent les modalités d'accès et d'utilisation de la plateforme Zélia, accessible à l'adresse zelia.io.",
-              "En accédant au site ou en créant un compte, l'utilisateur reconnaît avoir pris connaissance des CGU et les accepter sans réserve." ]} />
+              "En validant la création de son compte, l’utilisateur accepte les CGU. Cette validation ne vaut pas consentement au partage du dossier avec les écoles recommandées." ]} />
             <SectionBlock title="2. Description du service" content={[
               "Zélia est une plateforme web dédiée à l'orientation et au développement personnel des jeunes de 15 à 20 ans.",
               "Le parcours propose des activités gamifiées, des quiz, des missions, des échanges avec une IA conversationnelle et des contenus éducatifs." ]} />
@@ -44,7 +44,7 @@ export default function ConditionsConfidentialite() {
               "Aucun contenu vidéo ou média externe n'est hébergé directement par les utilisateurs." ]} />
             <SectionBlock title="6. Données personnelles" content={[
               "Les données sont collectées et traitées conformément à la Politique de confidentialité décrite ci-après.",
-              "Accepter les CGU n’active pas le partage du dossier avec les écoles recommandées. L’élève peut refuser ce partage, ou le retirer dans Profil → Mes autorisations, et continuer à utiliser son bilan.",
+              "La case de partage lors de l’inscription est facultative et décochée par défaut. L’élève peut aussi activer ou retirer ce partage dans Profil → Mes autorisations, sans perdre l’accès à son bilan.",
               "Les utilisateurs disposent d'un droit d'accès, de rectification, d'opposition et de suppression de leurs données." ]} />
             <SectionBlock title="7. Sécurité et modération" content={[
               "L'équipe Zélia met en place des mesures pour garantir un environnement respectueux.",
@@ -130,7 +130,7 @@ export default function ConditionsConfidentialite() {
               "Réaliser des analyses statistiques anonymisées." ]} />
             <SectionBlock title="4. Base légale du traitement" content={[
               "La gestion du compte et la fourniture du bilan demandé reposent sur l’exécution du service ; la prévention des abus et la sécurité relèvent de l’intérêt légitime de Zélia.",
-              "Le partage facultatif du dossier avec les écoles recommandées repose sur un accord spécifique donné par une action distincte. Accepter les CGU, consulter son bilan ou voter sur une formation ne vaut pas accord pour ce partage.",
+              "Le partage du dossier avec les écoles recommandées repose sur un accord spécifique, donné en cochant la case facultative à l’inscription ou en activant ce partage depuis Profil → Mes autorisations. Cocher la case confirme aussi que l’élève déclare avoir au moins 15 ans. S’inscrire, consulter son bilan ou voter sur une formation ne vaut pas accord pour ce partage.",
               "En France, pour les services en ligne directement proposés aux mineurs, lorsqu’un traitement repose sur le consentement, avant 15 ans l’accord doit être donné conjointement par l’enfant et le ou les titulaires de l’autorité parentale. L’élève de moins de 15 ans ne peut pas activer seul le partage du dossier avec les écoles recommandées." ]} />
             <SectionBlock title="5. Durée de conservation" content={[
               "Les données personnelles de l'élève sont conservées pendant une durée de trois (3) ans à compter de la dernière activité de l’utilisateur sur son compte (par exemple, sa dernière connexion). À l'issue de ce délai, les données sont soit supprimées définitivement, soit anonymisées de manière irréversible à des fins statistiques." ]} />

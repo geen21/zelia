@@ -1774,7 +1774,7 @@ try {
         if (scenario.populated) assert.deepEqual(cardSources.slice(0, 6), Array(3).fill(
           nationalFirst ? ['national', 'partner'] : ['partner', 'national']
         ).flat())
-        await expect(partnerCards.locator('.formation-lead-partner-label')).toHaveText(Array(partnerCount).fill('Partenaire'))
+        await expect(partnerCards.locator('.formation-lead-partner-label')).toHaveText(Array(partnerCount).fill('Notre recommandation'))
         await expect(partnerCards.first()).toHaveClass(/formation-lead-card-partner/)
         await expect(partnerCards.first()).toHaveCSS('box-shadow', /inset.*6px|6px.*inset/)
         await expect(partnerCards.filter({ hasText: 'BTS Commerce' })).not.toHaveClass(/formation-lead-card-partner/)

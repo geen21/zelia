@@ -187,7 +187,7 @@ export default function FormationsEcoles() {
         const partner = card.source === 'partner'
         return <article key={card.key} id={partner ? `formation-${card.id}` : undefined} data-source={card.source} data-score={card.score ?? ''} className={`fe-card${partner ? ' fe-card-partner' : ''}${partner && card.raw.highlight_in_results !== false ? ' fe-card-highlight' : ''}${String(card.id) === anchorId ? ' fe-card-target' : ''}`}>
           <div className="fe-card-labels">
-            <span className={partner ? 'fe-partner-label' : 'fe-source'}>{partner ? <><i className="ph ph-handshake" aria-hidden="true" /> Partenaire</> : 'Catalogue national'}</span>
+            <span className={partner ? 'fe-partner-label' : 'fe-source'}>{partner ? <><i className="ph ph-handshake" aria-hidden="true" /> Notre recommandation</> : 'Catalogue national'}</span>
             {card.key === bestKey && <span className="fe-best-match">Là où tu peux exceller</span>}
             <span className={card.score != null ? 'fe-score' : 'fe-explore'}>{card.score != null ? `${card.score} % de correspondance` : 'À explorer'}</span>
           </div>

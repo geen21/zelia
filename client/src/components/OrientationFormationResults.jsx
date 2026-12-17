@@ -104,7 +104,7 @@ export default function OrientationFormationResults({ suggestions, retained, lik
       }
       return <div key={key} className={`formation-lead-card${partner && formation.highlight_in_results !== false ? ' formation-lead-card-partner' : ''}`} data-source={source}>
         {(partner || (showMainOffer && key === bestResultKey)) && <div className="formation-lead-badges">
-          {partner && <span className="formation-lead-partner-label"><PiHandshake aria-hidden="true" size={16} />Partenaire</span>}
+          {partner && <span className="formation-lead-partner-label"><PiHandshake aria-hidden="true" size={16} />Notre recommandation</span>}
           {showMainOffer && key === bestResultKey && <span className="formation-lead-best-match">Là où tu peux exceller</span>}
         </div>}
         {showMainOffer && renderOffer(formation)}

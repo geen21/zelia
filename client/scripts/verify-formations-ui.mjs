@@ -298,7 +298,7 @@ try {
       await expect(page.locator('#formation-partner-02')).not.toHaveClass(/fe-card-highlight/)
       await expect(page.locator('#formation-partner-03 a[href^="javascript:"]')).toHaveCount(0)
       await expect(page.locator('.fe-best-match')).toHaveCount(1)
-      await expect(page.locator('#formation-partner-02 .fe-partner-label')).toHaveText('Partenaire')
+      await expect(page.locator('#formation-partner-02 .fe-partner-label')).toHaveText('Notre recommandation')
       assert.equal(await page.locator('#formation-partner-02').evaluate((el) => getComputedStyle(el).backgroundColor), await page.locator('#formation-partner-00').evaluate((el) => getComputedStyle(el).backgroundColor), 'Every partner keeps the partner colour')
       assert.notEqual(await page.locator('#formation-partner-00').evaluate((el) => getComputedStyle(el).backgroundColor), await page.locator('.fe-card[data-source=national]').first().evaluate((el) => getComputedStyle(el).backgroundColor))
       await noOverflow(page)

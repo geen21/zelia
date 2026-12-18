@@ -62,7 +62,7 @@ export async function readAttempt(api, id, first = null) {
   }
 }
 
-export async function generateAndConfirm(api, id, orientationProfile, expectedUserId) {
+export async function generateAndConfirm(api, id, orientationProfile, expectedUserId, beforeIncompleteRetry) {
   let failure
   try {
     const { data } = await api.generateInitialAnalysis({ attemptId: id, orientationProfile, expectedUserId })
@@ -76,5 +76,10 @@ export async function generateAndConfirm(api, id, orientationProfile, expectedUs
   const data = await readAttempt(api, id)
   if (data.attempt.status === 'saved' && isSavedAnalysis(data.results?.inscriptionResults)) return data.results.inscriptionResults
   if (data.attempt.status === 'superseded') throw attemptError('ORIENTATION_ATTEMPT_SUPERSEDED')
+  if (beforeIncompleteRetry && data.attempt.status === 'failed' && data.attempt.code === 'ORIENTATION_ANALYSIS_INCOMPLETE') {
+    await beforeIncompleteRetry()
+    console.warn('Retrying incomplete orientation analysis', { attemptId: id })
+    return generateAndConfirm(api, id, orientationProfile, expectedUserId)
+  }
   throw failure || attemptError(data.attempt.code || 'ORIENTATION_ANALYSIS_UNAVAILABLE')
 }

@@ -145,7 +145,7 @@ async function prepareJourney(viewport, { authenticated = false, answered = fals
           return route.abort('connectionreset')
         }
         await analysisReady
-        if (state.analysisFailure) {
+        if (state.analysisFailure && (!state.failFirstAnalysisOnly || state.analyses === 1)) {
           const { status, ...error } = state.analysisFailure
           state.attempt = { id: state.attempt.id, status: 'failed', code: error.code }
           return route.fulfill({ status, json: error })
@@ -392,6 +392,7 @@ if (process.argv.includes('--followup-only')) {
 }
 
 async function verifyAnalysisWait() {
+  await verifyIncompleteAnalysisRecovery()
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const compact = reducedMotion === 'reduce'
     const { context, page, state, releaseAnalysis } = await prepareJourney({
@@ -487,6 +488,58 @@ async function verifyAnalysisWait() {
       await context.close()
     }
   }
+}
+
+async function verifyIncompleteAnalysisRecovery() {
+  for (const persistent of [false, true]) {
+    const { context, page, state, releaseAnalysis } = await prepareJourney({ width: 390, height: 844 }, { answered: true })
+    try {
+      state.analysisFailure = { status: 503, code: 'ORIENTATION_ANALYSIS_INCOMPLETE' }
+      state.failFirstAnalysisOnly = !persistent
+      await page.addInitScript(() => {
+        window.analysisErrorShown = false
+        new MutationObserver(() => {
+          if (document.querySelector('.orientation-error-message')) window.analysisErrorShown = true
+        }).observe(document, { childList: true, subtree: true })
+      })
+      await openJourneyPage(page, '/register?after=orientation-analysis')
+      await fillRegistration(page)
+      await page.getByRole('button', { name: 'Créer avec email', exact: true }).click()
+      await expect.poll(() => state.analyses, { timeout: 30000 }).toBe(1)
+      const profileWrites = state.profiles.length
+      releaseAnalysis()
+
+      const continueButton = page.getByRole('button', { name: 'Continuer', exact: true })
+      if (persistent) {
+        const error = page.getByRole('alert')
+        await expect(error).toContainText('Ton bilan n’a pas pu être terminé.')
+        await expect(error).toContainText('Tes réponses sont déjà enregistrées.')
+      } else {
+        await expect(continueButton).toBeEnabled()
+        assert.equal(await page.evaluate(() => window.analysisErrorShown), false, 'A recovered analysis must never show an error.')
+      }
+      assert.equal(state.analyses, 2, 'An incomplete analysis gets exactly one automatic retry.')
+      assert.deepEqual(state.analysisRequests[1], state.analysisRequests[0], 'The retry uses the same passage and profile.')
+      if (persistent) {
+        await openJourneyPage(page)
+        const retryButton = page.getByRole('button', { name: 'Réessayer', exact: true })
+        await expect(retryButton).toBeEnabled()
+        assert.equal(state.analyses, 2, 'Reloading a failed passage must not start another generation.')
+        state.analysisFailure = null
+        await retryButton.click()
+        await expect(continueButton).toBeEnabled()
+        assert.equal(state.analyses, 3)
+      }
+      assert.equal(state.registrations.length, 1)
+      assert.equal(state.submissions.length, 1)
+      assert.equal(state.profiles.length, profileWrites)
+      assert.deepEqual(state.errors, [])
+    } finally {
+      releaseAnalysis()
+      await context.close()
+    }
+  }
+  console.log('Incomplete analysis after registration: automatic recovery without an alert, bounded retry and safe reload verified.')
 }
 
 async function verifyAttemptLifecycle() {

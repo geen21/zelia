@@ -2005,7 +2005,10 @@ export default function OrientationFlow() {
       analysisStage = 'generate'
       setBusyMessage('Préparation de ton portrait et de tes pistes…')
       await checkCurrent()
-      const analysis = await generateAndConfirm(orientationAPI, attempt.id, attempt.orientationProfile, user.id)
+      const analysis = await generateAndConfirm(orientationAPI, attempt.id, attempt.orientationProfile, user.id, retry ? undefined : async () => {
+        await checkCurrent()
+        setBusyMessage('Vérification de ton bilan…')
+      })
       await checkCurrent()
       analysisStage = 'results'
       updateOrientationAttempt(attempt, { status: 'saved' })

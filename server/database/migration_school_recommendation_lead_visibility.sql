@@ -2,16 +2,12 @@ BEGIN;
 
 CREATE OR REPLACE FUNCTION public.school_dashboard(p_company bigint,p_filters jsonb DEFAULT '{}',p_limit int DEFAULT 50,p_offset int DEFAULT 0)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  -- Schools only see students who agreed to share with them: a recorded consent (detailedAllowed)
+  -- or a request or application the student sent to the school. A thumbs-up alone is not enough.
   WITH all_rows AS MATERIALIZED (
-    SELECT CASE WHEN u.id IS NOT NULL THEN lead || jsonb_build_object(
-      'prenom',coalesce(nullif(p.first_name,''),u.raw_user_meta_data->>'first_name',''),
-      'nom',coalesce(nullif(p.last_name,''),u.raw_user_meta_data->>'last_name','')
-    ) ELSE lead END row
-    FROM public.school_dashboard_rows(p_company) lead
-    LEFT JOIN auth.users u ON p_filters->'unmasked'='true'::jsonb AND lead->'canReveal'='false'::jsonb
-      AND lead->'directProfileAccess' IS DISTINCT FROM 'true'::jsonb
-      AND u.id=(lead->>'user_id')::uuid
-    LEFT JOIN public.profiles p ON p.id=u.id
+    SELECT lead row FROM public.school_dashboard_rows(p_company) lead
+    WHERE lead->'detailedAllowed'='true'::jsonb
+      OR lead->'channels' ?| ARRAY['direct_request','partner_submission','legacy_contact']
   ), filtered AS MATERIALIZED (
     SELECT row FROM all_rows WHERE
       (coalesce(p_filters->>'leadKey','')='' OR row->>'leadKey'=p_filters->>'leadKey')

@@ -5,7 +5,7 @@ import { ORIGIN_LABELS, SCHOOL_LEVEL_LABELS, STATUS_LABELS, leadName } from './S
 
 const VALUE_LABELS = { near_home: 'Près de chez moi', move_city: "N'importe où", both: "N'importe où", maths: 'Maths', francais: 'Français', anglais: 'Anglais', sciences: 'Sciences', eco: 'Éco', arts: 'Arts', numerique: 'Numérique', ...SCHOOL_LEVEL_LABELS }
 const profileLabels = { first_name: 'Prénom', last_name: 'Nom', age: 'Âge', department: 'Département', school: 'Établissement actuel', phone_number: 'Téléphone' }
-const leadLabels = { classe_actuelle: 'Classe actuelle', niveau_vise: 'Niveau visé', departement: 'Département', budget: 'Budget', moyenne: 'Moyenne', preference_geo: 'Préférence géographique', matieres_fortes: 'Matières fortes' }
+const leadLabels = { classe_actuelle: 'Classe actuelle', niveau_vise: 'Niveau visé', departement: 'Département', moyenne: 'Moyenne', preference_geo: 'Préférence géographique', matieres_fortes: 'Matières fortes' }
 
 function readable(value) {
   if (value == null || value === '') return 'Non renseigné'

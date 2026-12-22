@@ -16,7 +16,7 @@ export default function ConditionsConfidentialite() {
         <header className="legal-page__hero">
           <p className="legal-page__eyebrow">Documents contractuels</p>
           <h1>CGU, CGV &amp; Politique de confidentialité</h1>
-          <p className="legal-page__updated">Dernière mise à jour : 17 décembre 2026</p>
+          <p className="legal-page__updated">Dernière mise à jour : 22 décembre 2026</p>
           <p className="legal-page__intro">
             Cette page présente les conditions d’utilisation de Zélia, les conditions de vente aux établissements et la politique de confidentialité, notamment les règles de partage du dossier d’orientation.
           </p>
@@ -68,7 +68,7 @@ export default function ConditionsConfidentialite() {
             </p>
             <SectionBlock title="1. Objet des prestations et description du service" content={[
               "Les présentes CGV ont pour objet de définir les conditions contractuelles, financières et juridiques dans lesquelles zélia fournit à l'Établissement son service B2B d’intermédiation et de transmission de profils de prospects (« leads »).",
-              "L’affichage d’une formation peut générer un lead dans l’espace de l’Établissement qui y est rattaché. Sans autorisation de l’élève, cette recommandation n’ouvre pas l’accès à son nom, à ses coordonnées ou à son dossier. L’Établissement ne peut consulter le dossier détaillé que si une autorisation spécifique couvre ce partage.",
+              "L’affichage d’une formation ne génère un lead dans l’espace de l’Établissement qui y est rattaché que si l’élève a autorisé ce partage. Sans autorisation, l’élève n’y apparaît pas. L’Établissement ne peut consulter le dossier détaillé que si une autorisation spécifique couvre ce partage.",
               "Le service se limite strictement à la mise en relation technique : il appartient exclusivement à l’Établissement de prendre contact par la suite avec les élèves transmis afin de poursuivre les démarches de recrutement ou d'inscription." ]} />
             <SectionBlock title="2. Processus de commande et contractualisation" content={[
               "Les offres et modalités de tarification des prestations de zélia (volume de leads, critères de ciblage, récurrence) sont formalisées par le biais d'un bon de commande écrit, d'un devis ou d'un contrat de partenariat direct signé entre zélia et l'Établissement.",
@@ -140,7 +140,7 @@ export default function ConditionsConfidentialite() {
             <SectionBlock title="7. Partage et transfert des données (Mise en relation)" content={[
               "Aucune donnée personnelle n’est vendue ou louée à des tiers à des fins de prospection publicitaire de masse.",
               "Le dossier d’orientation comprend le nom, les coordonnées renseignées, le profil et les préférences scolaires, les réponses au questionnaire et le bilan enregistré. Avec l’autorisation facultative, les équipes habilitées des écoles rattachées aux formations recommandées et affichées peuvent le consulter directement dans leur espace pour informer l’élève et le recontacter au sujet de la formation. Aucun pouce haut n’est nécessaire. Pour les partenaires, seule l’offre de tête est sélectionnée automatiquement ; déplier les autres offres ne crée pas de nouveau partage.",
-              "Sans cette autorisation, l’affichage d’une recommandation ne fournit à l’école ni le nom, ni les coordonnées, ni le dossier détaillé : elle voit une fiche sans identité pour la formation concernée. Les demandes adressées à une école et les anciens accords restent distincts. Un pouce bas retire la recommandation de l’espace école ; ce retour apparaît seulement dans l’administration de Zélia et ne retire pas une demande indépendante déjà adressée à l’établissement.",
+              "Sans cette autorisation, l’affichage d’une recommandation ne transmet rien à l’école : l’élève n’apparaît pas dans son espace. Les demandes adressées à une école et les anciens accords restent distincts. Un pouce bas retire la recommandation de l’espace école ; ce retour apparaît seulement dans l’administration de Zélia et ne retire pas une demande indépendante déjà adressée à l’établissement.",
               "Sur une fiche formation, le formulaire « Demande d’informations » envoie à Zélia le nom, l’adresse e-mail, la formation concernée et le message renseigné. Avec un accord spécifique, ces seules informations sont aussi transmises à l’établissement indiqué pour qu’il puisse répondre, sans transmission du bilan.",
               "Le numéro de téléphone du profil est facultatif. Le numéro renseigné pour un rappel avec un conseiller Zélia sert uniquement à ce rendez-vous et n’est ni transmis aux écoles ni ajouté au fichier d’agenda.",
               "Dans Profil → Mes autorisations, l’élève peut retirer séparément l’accord pour les écoles recommandées et celui pour les écoles sollicitées, ou bloquer tout partage avec un établissement. Le retrait ferme l’accès et les nouveaux exports couverts par cet accord, sans annuler les traitements déjà effectués ni rappeler les fichiers déjà téléchargés.",

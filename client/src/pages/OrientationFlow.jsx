@@ -25,7 +25,6 @@ import {
   PiLaptop,
   PiLightbulb,
   PiMountains,
-  PiNotebook,
   PiPaintBrush,
   PiPalette,
   PiPath,
@@ -179,7 +178,6 @@ const MICRO_STEPS = [
     id: 'school_level',
     title: "Tu es aujourd'hui en...",
     options: [
-      { label: '3e', value: '3e', icon: PiNotebook },
       { label: '2nde', value: '2nde', icon: PiBackpack },
       { label: '1ère', value: '1ere', icon: PiBooks },
       { label: 'Terminale', value: 'terminale', icon: PiFlagCheckered },

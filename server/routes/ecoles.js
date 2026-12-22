@@ -1,13 +1,24 @@
 import express from 'express'
 import { supabaseAdmin } from '../config/supabase.js'
 import { authenticateToken } from '../middleware/auth.js'
-import { fetchActivePartnerFormations, rankPartnerFormations, readFormationMatchingContext } from '../utils/partnerMatching.js'
+import { fetchActivePartnerDirectory, fetchActivePartnerFormations, rankPartnerFormations, readFormationMatchingContext } from '../utils/partnerMatching.js'
 import { notifyPortalLeads, SHARING_VERSION } from '../utils/schoolDashboard.js'
 import { createFormationRequestRouter } from './formationRequests.js'
 
 const router = express.Router()
 
 router.use('/partenaires/:id/request-info', authenticateToken, createFormationRequestRouter({ db: supabaseAdmin, source: 'ecoles_partenaires' }))
+
+// GET /api/ecoles/liste-partenaires - Public list of active partners for the noindex page /legal/partenaires
+router.get('/liste-partenaires', async (req, res) => {
+  res.set('X-Robots-Tag', 'noindex')
+  try {
+    res.json({ partners: await fetchActivePartnerDirectory(supabaseAdmin) })
+  } catch (e) {
+    console.error('GET /ecoles/liste-partenaires error:', e)
+    res.status(500).json({ error: 'Failed to fetch partners' })
+  }
+})
 
 // GET /api/ecoles/partenaires - List all partner school formations
 router.get('/partenaires', authenticateToken, async (req, res) => {

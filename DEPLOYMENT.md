@@ -116,7 +116,7 @@ historiques du manifeste. Il ne soumet rien a Search Console.
   - Deployer le serveur et le client ensemble, puis remplacer le service statique de `/formations` dans le site actif par le proxy Express de l'annuaire et des fiches. Verifier avec `nginx -t` avant rechargement. Pas de changement des slugs, du flag de restauration historique ou de la base pour cette pagination.
   - Sans JavaScript, `/formations` et `/formations?page=2` doivent rendre des liens directs vers deux lots distincts de fiches et une canonical propre a chaque page. `?page=1` redirige vers `/formations`, les pages inexistantes renvoient `404`, et un catalogue indisponible renvoie `503` avec `Retry-After`. `/inscription` redirige vers `/register`.
   - Redirection `301` de `https://www.zelia.io` vers `https://zelia.io`.
-  - Service direct en `200` (sans redirection `301` vers un slash final) de `/blog`, `/blog/:slug`, `/orientation`, `/parents`, `/equipe`, `/formations`, `/login`, `/register`, `/legal/mentions-legales` et `/legal/conditions`.
+  - Service direct en `200` (sans redirection `301` vers un slash final) de `/blog`, `/blog/:slug`, `/orientation`, `/parents`, `/equipe`, `/formations`, `/login`, `/register`, `/legal/mentions-legales`, `/legal/conditions` et `/legal/partenaires`. Cette derniere (liste partenaires liee a l'inscription) doit repondre avec `X-Robots-Tag: noindex` et rester hors sitemap.
   - Retour d'un vrai `404` (`dist/404.html`) sur les chemins inconnus au lieu du repli SPA en `200`.
   - Suivre [la mise a jour du site Nginx actif](#6-configure-nginx). Un `git pull` et un `reload` seuls ne mettent pas a jour le fichier installe.
 

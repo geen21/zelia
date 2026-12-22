@@ -204,6 +204,7 @@ Connexion (/login)
 - Carte responsive dans la palette Zelia, connexion Google ou email, affichage/masquage du mot de passe et erreurs annoncees aux lecteurs d'ecran.
 - Les redirections `after`, le callback Google et la reprise du bilan existant restent geres par `authFlow.js`.
 - Les styles de `Login.css` sont limités aux écrans d’authentification et ne dépendent pas du CDN Tailwind. L’inscription reprend le logo noir des pages publiques. Les champs restent compacts (44 px de haut sur les petits écrans) et passent en une seule colonne pleine largeur jusqu’à 600 px. Les mentions d’accord restent visibles et la page peut défiler si nécessaire.
+- La mention légale de l'inscription renvoie aussi vers la liste partenaires (`/legal/partenaires`), alimentée par la base et jamais indexée (`noindex`).
 
 Verification de la connexion
 1. Avec le serveur Vite local sur le port 5187 : `npm run verify:login-ui`.

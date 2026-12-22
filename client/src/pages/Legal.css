@@ -131,6 +131,10 @@
   font-weight: 800;
 }
 
+.legal-page .legal-partners strong {
+  color: var(--ui-ink);
+}
+
 .legal-document__blocks {
   display: grid;
   gap: 28px;

@@ -268,6 +268,7 @@ export const waitlistAPI = {
 
 export const ecolesAPI = {
   partenaires: () => apiClient.get('/ecoles/partenaires'),
+  directory: () => apiClient.get('/ecoles/liste-partenaires'),
   formation: (id) => apiClient.get(`/ecoles/partenaires/${id}`),
   infoRecipient: (id, options) => apiClient.get(`/ecoles/partenaires/${id}/request-info`, options),
   requestInfo: (id, payload) => apiClient.post(`/ecoles/partenaires/${id}/request-info`, payload),

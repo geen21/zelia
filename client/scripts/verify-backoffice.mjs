@@ -119,7 +119,7 @@ const partner = { id:'44444444-4444-4444-8444-444444444444',school_name:'École 
 const school = { id:1,name:'École Numérique',email:'school@example.com',owner_id:user.id,approved_at:null,contact_first_name:'Camille',contact_last_name:'Martin',created_at:'2026-09-20T12:00:00Z' }
 const analysis = { id:1,user_id:user.id,email:user.email,first_name:user.first_name,last_name:user.last_name,questionnaire_type:'inscription',updated_at:'2026-09-20T12:00:00Z' }
 const orientationResponses = Array.from({ length:20 },(_,index) => ({ id:index+1,question_id:200+index,response:index % 2 ? 'Avec une équipe' : 'Construire un objet',questions:index === 19 ? null : { content:`Quel environnement préfères-tu pour l’activité ${index+1} ?` } }))
-const userDetails = { user,profile:{ ...user,age:17,phone_number:'',department:'75',school:'Lycée',contact_preference:false },extraInfo:[
+const userDetails = { user,recommendationSharing:true,profile:{ ...user,age:17,phone_number:'',department:'75',school:'Lycée',contact_preference:false },extraInfo:[
   { question_id:'orientation_recommendations',answer_text:JSON.stringify(recommendationFixtures) },
   { question_id:'orientation_results_feedback',answer_text:JSON.stringify({ answer:'no',reason:'Les formations ne correspondent pas à mes réponses.',attemptId:'attempt-1' }),created_at:'2026-12-14T10:00:00Z' },
   { question_id:'orientation_school_level',answer_text:'Terminale' },
@@ -457,6 +457,7 @@ try {
   user.is_active_student = true
   desktop.live.displayedOnly = true
   await expect(profile.locator('.bo-facts').getByText('Actif',{ exact:true })).toBeVisible()
+  await expect(profile.locator('.bo-facts').getByText('Oui (écoles recommandées)',{ exact:true })).toBeVisible()
   const displayedChoices = profile.getByRole('region',{ name:'Formations sélectionnées',exact:true })
   await expect(displayedChoices.getByText('Sélectionnée',{ exact:true })).toBeVisible()
   await expect(displayedChoices.getByText('Écartée',{ exact:true })).toBeVisible()

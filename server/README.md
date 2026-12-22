@@ -528,6 +528,8 @@ Verification geographique sans ecriture en base : depuis `server`, `node --test 
 
 Dans l'espace eleve, `/app/formations` affiche au contraire un catalogue commun sans plafond de trois partenaires ni deduplication des campus. `GET /api/ecoles/partenaires` lit tous les partenaires actifs par pages de 1000, dans l'ordre stable ecole/ville/id ; une erreur sur une page interrompt explicitement la reponse, sans renvoyer un catalogue partiel comme une reussite. Les formations masquees des recommandations restent consultables si elles sont actives.
 
+`GET /api/ecoles/liste-partenaires`, public, alimente la page `/legal/partenaires` liee a l'inscription : uniquement le nom et les villes des ecoles ayant au moins une offre active, sans contact ni detail d'offre, avec `X-Robots-Tag: noindex`. Archiver toutes les offres d'une ecole dans le back office la retire de la liste.
+
 La page recalcule les correspondances a chaque visite avec le bilan et le profil courants. Les partenaires sont enrichis par `/api/ecoles/matched` ; les autres restent "A explorer" sans pourcentage. La priorite ne change jamais le pourcentage ; dans cette grille elle departage seulement des partenaires de meme score. Ouvrir une fiche ou son formulaire ne cree aucune demande. Le choix explicite d'un departement limite la grille nationale et partenaire, avec une action pour elargir manuellement. Un timeout persistant de la recherche nationale renvoie `503`, et non une liste vide de succes.
 
 ### Rendez-vous et demandes sur les fiches

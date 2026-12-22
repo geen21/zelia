@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildPartnerMatchingProfile, fetchActivePartnerFormations, matchPartnerFormations } from '../utils/partnerMatching.js'
+import { buildPartnerMatchingProfile, fetchActivePartnerDirectory, fetchActivePartnerFormations, matchPartnerFormations } from '../utils/partnerMatching.js'
 import { BEST_MATCH_MIN_SCORE, buildFormationRelevanceProfile, scoreFormationRelevance } from '../../client/src/lib/formationRelevance.js'
 import { nationalExplorerCards } from '../../client/src/lib/formationExplorer.js'
 import { FORMATION_PREFERENCE_LEVELS, filterCandidatesByTargetStudyLevel, getTargetStudyLevel, inferFormationStudyLevel } from '../../client/src/lib/formationLevel.js'
@@ -101,6 +101,28 @@ test('the active partner catalogue reads every page and propagates intermediate 
   assert.equal((await fetchActivePartnerFormations(db, { resultsOnly: true, department })).length, 2005)
   fail = true
   await assert.rejects(fetchActivePartnerFormations(db), /Second page unavailable/)
+})
+
+test('the public partner directory lists each active school once with its campus cities only', async () => {
+  const rows = [
+    { id: 1, school_name: 'MyDigitalSchool', city: 'Paris', contact_email: 'private@example.com' },
+    { id: 2, school_name: 'ESCP', city: 'Paris' },
+    { id: 3, school_name: 'MyDigitalSchool ', city: 'Angers' },
+    { id: 4, school_name: 'MyDigitalSchool', city: 'Paris' },
+    { id: 5, school_name: ' ', city: 'Lyon' }
+  ]
+  const filters = []
+  const db = { from: () => ({
+    select() { return this },
+    eq(key, value) { filters.push([key, value]); return this },
+    order() { return this },
+    range: async () => ({ data: rows, error: null })
+  }) }
+  assert.deepEqual(await fetchActivePartnerDirectory(db), [
+    { name: 'ESCP', cities: ['Paris'] },
+    { name: 'MyDigitalSchool', cities: ['Angers', 'Paris'] }
+  ])
+  assert.deepEqual(filters, [['is_active', true]])
 })
 
 test('partners without a thematic match are hidden, even with a high priority or the same city', () => {

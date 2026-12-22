@@ -65,6 +65,7 @@ async function prepare(viewport, { cached = false, consent = false, reducedMotio
         }
         data = { profile: { ...user, first_name: 'Camille' } }
       } else if (path === '/users/me') data = { user }
+      else if (path === '/ecoles/liste-partenaires') data = { partners: [{ name: 'ESCP', cities: ['Paris'] }, { name: 'MyDigitalSchool', cities: ['Angers', 'Lyon'] }] }
       else if (path === '/questionnaire/submit') {
         state.submissions.push(request.postDataJSON())
         data = { success: true }
@@ -86,6 +87,22 @@ async function fillCredentials(page) {
 }
 
 try {
+  const directory = await prepare({ width: 390, height: 844 })
+  try {
+    await directory.page.goto(`${base}/register`)
+    await directory.page.getByRole('link', { name: 'liste partenaires', exact: true }).click()
+    await expect(directory.page).toHaveURL(`${base}/legal/partenaires`)
+    await expect(directory.page.locator('.legal-partners li')).toHaveText(['ESCP — Paris', 'MyDigitalSchool — Angers, Lyon'])
+    await expect(directory.page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(directory.page.locator('link[rel="canonical"]')).toHaveCount(0)
+    await assertSharedUX(directory.page)
+    await directory.page.screenshot({ path: join(output, 'partners-390.png'), fullPage: true })
+    assert.deepEqual(directory.state.errors, [])
+    console.log('Partner list: linked from registration, database entries shown and excluded from indexing.')
+  } finally {
+    await directory.context.close()
+  }
+
   for (const { cached, viewport } of [
     { cached: false, viewport: { width: 1440, height: 1000 } },
     { cached: false, viewport: { width: 390, height: 844 } },

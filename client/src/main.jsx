@@ -23,6 +23,7 @@ const FormationsEcoles = lazy(() => import('./pages/FormationsEcoles.jsx'))
 const Emplois = lazy(() => import('./pages/Emplois.jsx'))
 const MentionsLegales = lazy(() => import('./pages/MentionsLegales.jsx'))
 const ConditionsConfidentialite = lazy(() => import('./pages/ConditionsConfidentialite.jsx'))
+const PartnersList = lazy(() => import('./pages/PartnersList.jsx'))
 const Lettre = lazy(() => import('./pages/Lettre.jsx'))
 const AuthCallback = lazy(() => import('./pages/AuthCallback.jsx'))
 const BlogIndex = lazy(() => import('./pages/blog/BlogIndex.jsx'))
@@ -169,6 +170,7 @@ function App() {
         <Route path="/questionnaire" element={<Navigate to="/orientation" replace />} />
         <Route path="/legal/mentions-legales" element={<MentionsLegales />} />
         <Route path="/legal/conditions" element={<ConditionsConfidentialite />} />
+        <Route path="/legal/partenaires" element={<PartnersList />} />
     <Route path="/blog" element={<BlogIndex />} />
     <Route path="/metiers/*" element={<MetierPage />} />
     {EDITORIAL_SLUGS.map((slug) => (

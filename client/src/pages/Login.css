@@ -391,6 +391,7 @@
   }
   .register-consent { padding: 10px; gap: 8px; }
   .register-consent-row { margin: 0; }
+  .register-terms { line-height: 1.4; }
   .register-page .auth-switch { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

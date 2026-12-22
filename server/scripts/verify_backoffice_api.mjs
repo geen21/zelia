@@ -21,6 +21,7 @@ let orientationResponses = [{ id: 1,question_id: 200,response: 'Construire un ob
 let orientationAnalysis = { id: 10,job_recommendations: [{ title: 'Menuisier' },{ title: 'Mécanicien' }],updated_at: '2026-10-01T11:00:00Z' }
 let recordedSelections = []
 let recordedRecommendations = []
+let recommendationConsent = null
 const reads = []
 const db = {
   from(table) {
@@ -34,7 +35,7 @@ const db = {
       limit(value) { read.limit = value; return this },
       or() { return this },not() { return this },
       is() { return this },like() { return this },range() { return this },gte() { return this },lte() { return this },
-      maybeSingle: async () => ({ data: table === 'backoffice_account_suspensions' ? suspension : table === 'user_results' ? orientationAnalysis : null,error: table === 'backoffice_account_suspensions' ? statusError : null }),
+      maybeSingle: async () => ({ data: table === 'backoffice_account_suspensions' ? suspension : table === 'user_results' ? orientationAnalysis : table === 'school_recommendation_consents' ? recommendationConsent : null,error: table === 'backoffice_account_suspensions' ? statusError : null }),
       single: async () => ({ data: { id: 1,user_id: student.id },error: null }),
       then(resolve) { return Promise.resolve({ data: table === 'user_responses' ? orientationResponses : table === 'informations_complementaires' ? read.filters.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations') ? recordedRecommendations : recordedSelections : [],count: 0,error: table === 'user_responses' ? orientationReadError : null }).then(resolve) }
     }
@@ -127,6 +128,15 @@ try {
   assert.deepEqual(details.orientationResponses,orientationResponses)
   assert.deepEqual(details.orientationAnalysis,orientationAnalysis)
   assert.equal(Object.hasOwn(details, 'partnerRecontactPhone'), false)
+  assert.equal(details.recommendationSharing, false)
+  assert.deepEqual(reads.find((read) => read.table === 'school_recommendation_consents').filters,[['user_id',student.id]])
+  for (const [consent,expected] of [
+    [{ granted_at:'2026-12-18T10:00:00Z',revoked_at:null },true],
+    [{ granted_at:'2026-12-18T10:00:00Z',revoked_at:'2026-12-19T10:00:00Z' },false]
+  ]) {
+    recommendationConsent = consent
+    assert.equal((await (await request(`/users/${student.id}`)).json()).recommendationSharing,expected)
+  }
   const orientationInfoRead = reads.find((read) =>
     read.table === 'informations_complementaires' &&
     read.exclusions.some(([field,value]) => field === 'question_id' && value === 'orientation_recommendations'))

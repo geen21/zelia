@@ -28,6 +28,19 @@ export async function fetchActivePartnerFormations(db, { resultsOnly = false, de
   }
 }
 
+// Public list behind /legal/partenaires: school names and campus cities only, never contact details.
+export async function fetchActivePartnerDirectory(db) {
+  const schools = new Map()
+  for (const { school_name: schoolName, city } of await fetchActivePartnerFormations(db)) {
+    const name = String(schoolName || '').trim()
+    if (!name) continue
+    if (!schools.has(name)) schools.set(name, new Set())
+    if (city?.trim()) schools.get(name).add(city.trim())
+  }
+  const byName = (a, b) => a.localeCompare(b, 'fr')
+  return [...schools.keys()].sort(byName).map((name) => ({ name, cities: [...schools.get(name)].sort(byName) }))
+}
+
 function parseJsonArray(value) {
   if (Array.isArray(value)) return value
   if (typeof value !== 'string' || !value.trim()) return []

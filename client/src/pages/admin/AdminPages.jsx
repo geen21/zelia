@@ -268,6 +268,12 @@ function StudentGrowthChart() {
   </section>
 }
 
+// contact_preference covers the schools the student contacts; the optional registration checkbox is a separate consent.
+function sharingAuthorization({ profile, recommendationSharing }) {
+  const schools = [profile?.contact_preference && 'sollicitées', recommendationSharing && 'recommandées'].filter(Boolean)
+  return schools.length ? `Oui (écoles ${schools.join(' et ')})` : 'Non'
+}
+
 export function AdminUsers() {
   const [status,setStatus] = useState('all')
   const [type,setType] = useState('all')
@@ -277,7 +283,7 @@ export function AdminUsers() {
   const fields = [['first_name','Prénom'],['last_name','Nom'],['age','Âge','number'],['department','Département'],['school','Établissement'],['phone_number','Téléphone','tel']]
   return <><DataTable title="Utilisateurs" resource="/users" params={{ status,type,department,activity }} filters={<><StatusFilter value={status} onChange={setStatus} options={[['active','Actifs'],['suspended','Suspendus']]} /><select aria-label="Type de compte" value={type} onChange={(event) => setType(event.target.value)}><option value="all">Tous les comptes</option><option value="student">Élèves</option><option value="school">Écoles</option></select><DepartmentFilter value={department} onChange={setDepartment} /><ActivityFilter value={activity} onChange={setActivity} /></>} onView={(row,reload) => setSelected({ row,reload })} rowClassName={(row) => row.account_type === 'student' && row.is_super_active_student ? 'bo-row-liked' : undefined} columns={[{ key:'name',label:'Nom',render:nameLabel },{ key:'email',label:'Email' },{ key:'account_type',label:'Compte',render:(row) => row.account_type === 'school' ? 'École' : 'Élève' },{ key:'department',label:'Département',render:(row) => departmentLabel(row.department_codes?.length ? row.department_codes : row.department_code || row.department) },{ key:'activity',label:'Activité',render:(row) => <StudentActivity student={row} /> },{ key:'status',label:'Accès',render:(row) => <Badge active={!row.is_suspended}>{row.is_suspended ? 'Suspendu' : 'Actif'}</Badge> },{ key:'created_at',label:'Création',render:(row) => dateLabel(row.created_at) }]} />
     {selected && <RecordPanel key={selected.row.id} title={nameLabel(selected.row)} path={`/users/${selected.row.id}`} onClose={() => setSelected(null)}>{(data,refresh) => <>
-      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : <StudentActivity student={data.user} />}</dd><dt>Autorisation générale de partage</dt><dd>{data.profile?.contact_preference ? 'Oui' : 'Non'}</dd>
+      <dl className="bo-facts"><dt>Email de connexion</dt><dd>{data.user.email}</dd><dt>Dernière connexion</dt><dd>{dateLabel(data.user.last_sign_in_at)}</dd><dt>Activité</dt><dd>{data.user.account_type === 'school' ? 'Compte école' : <StudentActivity student={data.user} />}</dd><dt>Autorisation générale de partage</dt><dd>{sharingAuthorization(data)}</dd>
       </dl>
       <div className="bo-actions"><Link className="bo-button" to={`/admin/resultats?user_id=${data.user.id}`}>Formations sélectionnées</Link><ConfirmAction label={data.user.is_suspended ? 'Réactiver le compte' : 'Suspendre le compte'} danger={!data.user.is_suspended} disabled={data.protectedAdmin} description={data.protectedAdmin ? 'Compte administrateur protégé.' : data.user.email} action={(reason) => adminApi.post(`/users/${data.user.id}/${data.user.is_suspended ? 'reactivate' : 'suspend'}`,{ reason })} onDone={() => { selected.reload(); refresh() }} /></div>
       {data.user.sync_pending && <p className="bo-error">Synchronisation Auth en attente. Le compte reste bloqué.</p>}

@@ -276,7 +276,7 @@ export default function Register() {
                 Je confirme avoir au moins 15 ans et j’autorise les écoles recommandées à recevoir mes coordonnées, mon profil scolaire, mes réponses et mon bilan, même sans vote (facultatif, révocable depuis mon profil).
               </span>
             </label>
-            <p className="register-terms">En validant mon inscription, j’accepte les <Link to="/legal/conditions">conditions du service</Link> et je reconnais avoir lu la <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link>.</p>
+            <p className="register-terms">En validant mon inscription, j’accepte les <Link to="/legal/conditions">conditions du service</Link>. Je reconnais avoir lu la <Link to="/legal/conditions#confidentialite">politique de confidentialité</Link>, les <Link to="/legal/mentions-legales">mentions légales</Link> et la <Link to="/legal/partenaires">liste partenaires</Link>.</p>
           </div>
 
           {error && <div className="auth-feedback auth-feedback--error" role="alert"><p>{error}</p></div>}
